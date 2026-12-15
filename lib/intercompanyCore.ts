@@ -1,15 +1,25 @@
 // Inter-company charges (11 Dec 2026): the plain rules, no database, so tests call them directly.
 // PSG and TWS charge each other each month from set rules; see docs/INTERCOMPANY_PLAN.md.
 
-export type Co = "PSG" | "TWS";
-export const COS: Co[] = ["PSG", "TWS"];
-export const other = (c: Co): Co => (c === "PSG" ? "TWS" : "PSG");
+// Apps development stage 7 (15 Dec 2026): a third company, Ticketnest Ltd ("TKN"). PSG charges each of the others in
+// its own pair of months: PSG ↔ TWS (as before) and PSG ↔ Ticketnest Ltd. "partner" is the other company of a pair.
+export type Co = "PSG" | "TWS" | "TKN";
+export type Partner = "TWS" | "TKN";
+export const COS: Co[] = ["PSG", "TWS", "TKN"];
+export const PARTNERS: Partner[] = ["TWS", "TKN"];
+export const goodPartner = (p: unknown): p is Partner => p === "TWS" || p === "TKN";
+/** A partner from a query or body; anything else is TWS, as every month was before stage 7. */
+export const readPartner = (p: unknown): Partner => (goodPartner(p) ? p : "TWS");
+/** The other company of the pair. */
+export const other = (c: Co, partner: Partner = "TWS"): Co => (c === "PSG" ? partner : "PSG");
+export const CO_NAME: Record<Co, string> = { PSG: "Production Solutions Group", TWS: "The Workshop Stoke", TKN: "Ticketnest Ltd" };
+export const CO_SHORT: Record<Co, string> = { PSG: "PSG", TWS: "TWS", TKN: "Ticketnest" };
 
-export type RuleKind = "staff" | "mgmt" | "fixed" | "storage" | "bill" | "ads" | "mkt_team" | "mkt_tool";
-export const RULE_KINDS: RuleKind[] = ["staff", "mgmt", "fixed", "storage", "bill", "ads", "mkt_team", "mkt_tool"];
+export type RuleKind = "staff" | "mgmt" | "fixed" | "storage" | "bill" | "ads" | "mkt_team" | "mkt_tool" | "dev";
+export const RULE_KINDS: RuleKind[] = ["staff", "mgmt", "fixed", "storage", "bill", "ads", "mkt_team", "mkt_tool", "dev"];
 
 /** What each kind of rule needs, in words for the page. */
-export const KIND_INFO: Record<RuleKind, { label: string; group: "staff" | "fixed" | "marketing" | "bills"; amount?: string; percent?: boolean; match?: boolean; brand?: boolean }> = {
+export const KIND_INFO: Record<RuleKind, { label: string; group: "staff" | "fixed" | "marketing" | "bills" | "dev"; amount?: string; percent?: boolean; match?: boolean; brand?: boolean; app?: boolean }> = {
   staff: { label: "Shared person", group: "staff", amount: "Monthly cost (salary, NI, pension)", percent: true },
   mgmt: { label: "Directors' management time", group: "staff", amount: "Agreed amount a month" },
   fixed: { label: "Fixed amount", group: "fixed", amount: "Amount a month" },
@@ -18,17 +28,20 @@ export const KIND_INFO: Record<RuleKind, { label: string; group: "staff" | "fixe
   ads: { label: "Ads (actual spend)", group: "marketing", brand: true },
   mkt_team: { label: "Marketing person", group: "marketing", amount: "Monthly cost (salary, NI, pension)", percent: true },
   mkt_tool: { label: "Marketing tools", group: "marketing", percent: true, match: true },
+  // build weeks on the Apps dev schedule × the weekly rate (amount); no rate yet = nothing charged
+  dev: { label: "Build weeks", group: "dev", amount: "Weekly rate", app: true },
 };
 
-export const GROUPS: { key: "staff" | "fixed" | "marketing" | "bills"; title: string; blurb: string }[] = [
+export const GROUPS: { key: "staff" | "fixed" | "marketing" | "bills" | "dev"; title: string; blurb: string }[] = [
   { key: "staff", title: "Shared staff and management time", blurb: "A fixed % of each shared person's monthly cost (salary, NI, pension), charged by the company that employs them to the other. Management time is an agreed amount a month." },
   { key: "fixed", title: "Fixed amounts", blurb: "The same amount every month until it's changed." },
   { key: "marketing", title: "Marketing", blurb: "Ads are charged at what was actually spent for the brand in the Marketing section. The marketing person and tools are a fixed % split." },
   { key: "bills", title: "Bills split by %", blurb: "When a matching bill comes in (filed in the Hub, or from a Sage upload), the other company's share is added to that month." },
+  { key: "dev", title: "App build time", blurb: "Each week the Apps dev schedule shows as planned (solid) for the app is one build week, charged at the weekly rate to the company that owns the app. Pencilled weeks don't count. No weekly rate yet = nothing charged." },
 ];
 
 export type RuleInput = {
-  kind: RuleKind; name: string; detail: string | null; from: Co;
+  kind: RuleKind; name: string; detail: string | null; from: Co; partner: Partner; appKey: string | null;
   amount: number | null; percent: number | null; supplierId: number | null; matchText: string | null; brandId: number | null;
   vatRate: number; salesNominal: string | null; purchaseNominal: string | null;
 };
@@ -53,11 +66,17 @@ export function readRule(b: Record<string, unknown>, keep?: Partial<RuleInput>):
   const info = KIND_INFO[kind];
   const name = str(b.name ?? keep?.name, 120);
   if (!name) return { error: "Give the charge a name" };
+  const pv = b.partner ?? keep?.partner ?? "TWS";
+  if (!goodPartner(pv)) return { error: "Say which company it's between PSG and" };
+  const partner = pv;
   const from = (b.from ?? keep?.from ?? "PSG") as Co;
-  if (!COS.includes(from)) return { error: "Say which company charges" };
+  if (from !== "PSG" && from !== partner) return { error: "Say which company charges" };
   const amount = num(b.amount !== undefined ? b.amount : keep?.amount);
   if (amount === "bad" || (amount != null && amount < 0)) return { error: "The amount must be a number of pounds, 0 or more" };
-  if (info.amount && amount == null) return { error: `Fill in the ${info.amount.toLowerCase()}` };
+  // build weeks may wait for their weekly rate: nothing is charged until there is one
+  if (info.amount && amount == null && kind !== "dev") return { error: `Fill in the ${info.amount.toLowerCase()}` };
+  const appKey = info.app ? str(b.appKey !== undefined ? b.appKey : keep?.appKey, 60) : null;
+  if (info.app && (!appKey || !/^[a-z0-9-]+$/.test(appKey))) return { error: "Pick the app whose build weeks are charged" };
   const percent = num(b.percent !== undefined ? b.percent : keep?.percent);
   if (percent === "bad" || (percent != null && (percent < 0 || percent > 100))) return { error: "The share must be a % between 0 and 100" };
   if (info.percent && percent == null) return { error: "Fill in the share charged, as a %" };
@@ -72,8 +91,8 @@ export function readRule(b: Record<string, unknown>, keep?: Partial<RuleInput>):
   const purchaseNominal = code(b.purchaseNominal !== undefined ? b.purchaseNominal : keep?.purchaseNominal);
   if (salesNominal === "bad" || purchaseNominal === "bad") return { error: "Sage nominal codes are 4 to 8 digits" };
   return {
-    kind, name, detail: str(b.detail !== undefined ? b.detail : keep?.detail, 200), from,
-    amount: info.amount ? r2(amount!) : null, percent: info.percent ? r2(percent!) : null,
+    kind, name, detail: str(b.detail !== undefined ? b.detail : keep?.detail, 200), from, partner, appKey,
+    amount: info.amount && amount != null ? r2(amount) : null, percent: info.percent ? r2(percent!) : null,
     supplierId: info.match && typeof supplierId === "number" ? supplierId : null,
     matchText: info.match ? matchText : null,
     brandId: info.brand && typeof brandId === "number" ? brandId : null,
@@ -90,6 +109,7 @@ export function ruleTerms(r: Pick<RuleInput, "kind" | "amount" | "percent">): st
     case "mgmt": case "fixed": case "storage": return `${money(r.amount ?? 0)} a month`;
     case "bill": case "mkt_tool": return `${r.percent ?? 0}% of each bill`;
     case "ads": return "Actual spend";
+    case "dev": return r.amount == null ? "No weekly rate yet: nothing charged" : `${money(r.amount)} a build week`;
   }
 }
 
@@ -101,7 +121,7 @@ export function monthlyAmount(r: Pick<RuleInput, "kind" | "amount" | "percent">)
 }
 
 const LABELS: Partial<Record<keyof RuleInput, string>> = {
-  name: "name", detail: "details", from: "who charges", amount: "amount", percent: "share", supplierId: "supplier",
+  name: "name", detail: "details", from: "who charges", partner: "between PSG and", appKey: "app", amount: "amount", percent: "share", supplierId: "supplier",
   matchText: "bill name", brandId: "brand", vatRate: "VAT", salesNominal: "sales code", purchaseNominal: "purchase code",
 };
 const show = (k: keyof RuleInput, v: unknown) =>
@@ -156,18 +176,35 @@ export function ruleLine(r: Pick<RuleInput, "kind" | "name" | "detail" | "from" 
   };
 }
 
+/** The Mondays ("YYYY-MM-DD") of the weeks that start in a month. A build week belongs to the month its Monday is in. */
+export const weeksIn = (month: string, mondays: string[]) => [...new Set(mondays.filter(w => w.startsWith(month + "-")))].sort();
+
+/** The line a dev rule makes on a month: its build weeks × the weekly rate. None without a rate or weeks. */
+export function devLine(r: { id: number; kind: string; name: string; from: string; amount: number | null; vatRate: number; salesNominal: string | null; purchaseNominal: string | null; appKey: string | null }, weeks: string[], appName?: string) {
+  if (r.kind !== "dev" || r.amount == null || r.amount <= 0 || !weeks.length) return null;
+  const net = r2(weeks.length * r.amount);
+  const wc = weeks.map(w => new Date(`${w}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })).join(", ");
+  return {
+    ruleId: r.id, kind: "dev", from: r.from, name: r.name,
+    detail: `${appName ?? r.appKey}: ${weeks.length} build week${weeks.length === 1 ? "" : "s"} × ${money(r.amount)} (w/c ${wc})`.slice(0, 200),
+    base: r2(r.amount), percent: null, net, vat: r2((net * r.vatRate) / 100), vatRate: r.vatRate,
+    salesNominal: r.salesNominal ?? null, purchaseNominal: r.purchaseNominal ?? null, source: "dev", sourceKey: `dev:${r.id}`, sourceId: r.id,
+  };
+}
+
 export type Side = { net: number; vat: number; gross: number; count: number };
+/** tws = the other company's side of the pair, whichever it is (TWS or Ticketnest Ltd) */
 export type Totals = { psg: Side; tws: Side; owes: Co | null; netDue: number };
 /** Both ways' totals and the net: who owes whom, after the two invoices are set against each other. */
-export function totals(lines: { from: string; net: number; vat: number; excluded?: boolean }[]): Totals {
+export function totals(lines: { from: string; net: number; vat: number; excluded?: boolean }[], partner: Partner = "TWS"): Totals {
   const side = (c: Co): Side => {
     const ls = lines.filter(l => l.from === c && !l.excluded);
     const net = r2(ls.reduce((s, l) => s + l.net, 0)), vat = r2(ls.reduce((s, l) => s + l.vat, 0));
     return { net, vat, gross: r2(net + vat), count: ls.length };
   };
-  const psg = side("PSG"), tws = side("TWS");
+  const psg = side("PSG"), tws = side(partner);
   const diff = r2(psg.gross - tws.gross);
-  return { psg, tws, owes: diff > 0 ? "TWS" : diff < 0 ? "PSG" : null, netDue: Math.abs(diff) };
+  return { psg, tws, owes: diff > 0 ? partner : diff < 0 ? "PSG" : null, netDue: Math.abs(diff) };
 }
 
 // ── Feeds (stage 3) ──────────────────────────────────────────────────────────

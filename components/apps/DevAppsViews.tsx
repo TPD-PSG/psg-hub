@@ -7,11 +7,12 @@ import Image from "next/image";
 import { useMemo, useState } from "react";
 import { ArrowRight, ExternalLink, Pin, PinOff, Pencil } from "lucide-react";
 import { fmtTime } from "@/lib/format";
-import { DEV_GROUPS, DEV_STAGES, groupLabel, linksFor, nextStage, stageLabel, type DevAppView, type DevGroup, type DevStage, type RoadmapItemView, type WorkItemView, type ReportView, type ReleaseView, type AppRevenueView, type CostLineView, type DomainView, type LaunchItemView, launchProgress, pounds, revenueMonthly, reportOpen, weekText, workLabel } from "@/lib/devAppsCore";
+import { DEV_GROUPS, DEV_STAGES, groupLabel, linksFor, nextStage, stageLabel, type DevAppView, type DevGroup, type DevStage, type RoadmapItemView, type WorkItemView, type ReportView, type ReleaseView, type AppRevenueView, type CostLineView, type DomainView, type LaunchItemView, type NumbersView, launchProgress, pounds, revenueMonthly, reportOpen, weekText, workLabel } from "@/lib/devAppsCore";
 import { RoadmapTab } from "@/components/apps/DevRoadmap";
 import { WorkTab } from "@/components/apps/DevWork";
 import { ReleasesTab } from "@/components/apps/DevReports";
 import { LaunchTab } from "@/components/apps/DevLaunch";
+import { NumbersTab } from "@/components/apps/DevNumbers";
 import { Panel, SidePanel, Tile, btnGhost, btnGhostStyle, btnSolid, btnSolidStyle, card, inputCls, inputStyle, muted, bad } from "@/components/apps/AppsUi";
 
 // ── Small pieces ──────────────────────────────────────────────────────────────────────────────────────────
@@ -229,8 +230,8 @@ const Ext = ({ href, children }: { href: string; children: React.ReactNode }) =>
   <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 no-underline" style={{ color: "#C9D2F0" }}>{children}<ExternalLink size={12} aria-hidden /></a>
 );
 
-export function AppPage({ initial, apps, history: firstHistory, canManage, base, tab, roadmap, whiteboardReady, work = [], workOpen = null, reports = [], releases = [], reportOpenId = null, origin = "", launch }: { initial: DevAppView; apps: DevAppView[]; history: HistoryLine[]; canManage: boolean; base: string; tab: string; roadmap: RoadmapItemView[]; whiteboardReady: number; work?: WorkItemView[]; workOpen?: number | null; reports?: ReportView[]; releases?: ReleaseView[]; reportOpenId?: number | null; origin?: string;
-  launch?: { items: LaunchItemView[]; costs: { lines: CostLineView[]; monthly: number; missing: number }; domains: DomainView[]; revenue: AppRevenueView } }) {
+export function AppPage({ initial, apps, history: firstHistory, canManage, base, tab, roadmap, whiteboardReady, work = [], workOpen = null, reports = [], releases = [], reportOpenId = null, origin = "", launch, numbers = null }: { initial: DevAppView; apps: DevAppView[]; history: HistoryLine[]; canManage: boolean; base: string; tab: string; roadmap: RoadmapItemView[]; whiteboardReady: number; work?: WorkItemView[]; workOpen?: number | null; reports?: ReportView[]; releases?: ReleaseView[]; reportOpenId?: number | null; origin?: string;
+  launch?: { items: LaunchItemView[]; costs: { lines: CostLineView[]; monthly: number; missing: number }; domains: DomainView[]; revenue: AppRevenueView }; numbers?: NumbersView | null }) {
   const [app, setApp] = useState(initial);
   const [history, setHistory] = useState(firstHistory);
   const [editing, setEditing] = useState(false);
@@ -287,6 +288,8 @@ export function AppPage({ initial, apps, history: firstHistory, canManage, base,
         <RoadmapTab app={app} initial={roadmap} whiteboardReady={whiteboardReady} canManage={canManage} />
       ) : current.key === "launch" && launch ? (
         <LaunchTab app={app} initialItems={launch.items} initialCosts={launch.costs} initialDomains={launch.domains} revenue={launch.revenue} canManage={canManage} />
+      ) : current.key === "numbers" && numbers && launch ? (
+        <NumbersTab app={app} initial={numbers} costsMonthly={launch.costs.monthly} costsMissing={launch.costs.missing} revenue={launch.revenue} canManage={canManage} base={base} />
       ) : current.key === "releases" ? (
         <ReleasesTab app={app} initialReports={reports} initialReleases={releases} canManage={canManage} openId={reportOpenId} origin={origin} />
       ) : current.key === "work" ? (

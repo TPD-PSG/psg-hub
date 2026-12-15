@@ -107,6 +107,28 @@ Same door as the rest of the space: admins and PSG staff with the Apps tick may 
   { softwareId, sharePct }), `…/costs/<linkId>` (PATCH { sharePct }, DELETE), `…/domains` (GET, POST),
   `…/domains/<name>` (DELETE). Hosting, payments and the Sage figure go through PATCH `/api/apps/dev/<key>`.
 
+## Stage 7 (15 Dec 2026): numbers and dev recharge
+
+- Toby's answers (15 Dec): Ticketnest Ltd is a full third company in Inter-company charges (its own approvers,
+  approval from both sides and Sage numbers, like TWS); a build week is each week the dev schedule shows as planned
+  (solid) for the app, pencilled weeks don't count; the weekly rate is typed into the Hub, and nothing is charged until
+  it is.
+- Inter-company charges now has pairs: `IcMonth.partner` ("TWS" or "TKN"), one month per pair (`@@unique([month,
+  partner])`); its `tws*` columns are the partner's side, whichever it is. `IcRule.partner` and `IcRule.appKey`;
+  `IcSettings.tknEntityId` + `tknApprovers`. Everything without a partner is TWS, so PSG ↔ TWS works as before (old
+  links too). Pages and routes take `with=TKN` (GET) or `partner: "TKN"` (POST); the Finance tab and /intercompany
+  have a PSG ↔ TWS / PSG ↔ Ticketnest switch.
+- New rule kind `dev` ("Build weeks", group "App build time"): amount = the weekly rate (may be empty), appKey = the
+  app. Its line (`source: "dev"`) = planned weeks starting in the month × the rate; kept in step with the dev schedule
+  while the month is a draft (any change takes approvals off, as for other changes); can't be taken off by hand.
+- Migration data: a "Ticketnest build time" rule, PSG → Ticketnest Ltd, app ticketnest, no rate yet.
+- `DevAppNumber` (app, month, sign-ups, active users, paying, cancellations, revenue, note): typed in on the app's
+  Numbers tab; apps with a live feed show its customers and counts as well.
+- Numbers tab: tiles (paying, revenue a month, costs a month, build weeks so far), Live from the app, Each month,
+  Weeks spent (planned so far / to come / pencilled, 8 months), Build time charged (the dev rules for the app).
+- API: `/api/apps/dev/<key>/numbers` (GET with the Apps tick; PUT { month, signups, activeUsers, paying,
+  cancellations, revenue, note } with "Can act in the apps"; all empty clears the month).
+
 ## Later stages
 
 2 Roadmaps · 3 Work board and briefs · 4 Dev schedule and Hub notices · 5 Bugs, feedback, support, releases ·

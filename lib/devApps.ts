@@ -703,3 +703,51 @@ export async function revenueFor(app: DevAppView): Promise<AppRevenueView> {
   }
   return app.revenueSage != null ? { source: "sage", monthly: app.revenueSage, month: app.revenueSageMonth } : { source: "none" };
 }
+
+// ── Numbers and dev recharge (stage 7, 15 Dec 2026) ─────────────────────────────────────────────────────────
+
+/** An app's Numbers tab: its typed numbers for the last 12 months, its live feed's customers (if it has a feed),
+ *  the weeks spent on it from the dev schedule, and its build weeks charged through Inter-company charges. */
+export async function numbersFor(app: DevAppView, opts: { live?: boolean } = {}): Promise<import("@/lib/devAppsCore").NumbersView> {
+  const { monthsAround, weeksSpent, rechargeNet } = await import("@/lib/devAppsCore");
+  const { CO_NAME, readPartner, weeksIn } = await import("@/lib/intercompanyCore");
+  const today = londonToday();
+  const thisMonth = today.slice(0, 7);
+  const [rows, blocks, rules] = await Promise.all([
+    prisma.devAppNumber.findMany({ where: { appId: app.id, month: { gte: monthsAround(thisMonth, 11, 0)[0] } }, orderBy: { month: "desc" } }),
+    prisma.devScheduleBlock.findMany({ where: { appId: app.id }, select: { weekStart: true, kind: true } }),
+    prisma.icRule.findMany({ where: { archived: false, kind: "dev", appKey: app.key }, orderBy: [{ sortOrder: "asc" }, { id: "asc" }] }),
+  ]);
+  let live: import("@/lib/devAppsCore").LiveNumbers | null = null;
+  if (opts.live !== false && app.feedKey) {
+    const { APPS, isBuilding } = await import("@/lib/appsFeedCore");
+    const def = APPS.find(a => a.key === app.feedKey);
+    if (def && !isBuilding(def)) {
+      const { appResult } = await import("@/lib/appsFeed");
+      const r = await appResult(def);
+      live = r.ok ? { ok: true, ...r.data.customers, counts: r.data.counts.map(c => ({ label: c.label, value: c.value })) } : { ok: false, reason: r.reason };
+    }
+  }
+  const plannedThisMonth = weeksIn(thisMonth, blocks.filter(b => b.kind === "planned").map(b => b.weekStart)).length;
+  return {
+    thisMonth,
+    rows: rows.map(r => ({ month: r.month, signups: r.signups, activeUsers: r.activeUsers, paying: r.paying, cancellations: r.cancellations, revenue: r.revenue, note: r.note })),
+    live,
+    weeks: weeksSpent(blocks, mondayOf(today), monthsAround(thisMonth, 5, 2)),
+    recharge: rules.map(r => {
+      const partner = readPartner(r.partner);
+      return { ruleId: r.id, name: r.name, partner, company: CO_NAME[partner], rate: r.amount, vatRate: r.vatRate, month: thisMonth, weeks: plannedThisMonth, net: rechargeNet(plannedThisMonth, r.amount) };
+    }),
+  };
+}
+
+/** Saves a month's numbers for an app (one row per month; all empty removes it). */
+export async function saveNumbers(appId: number, patch: import("@/lib/devAppsCore").NumberRowView, by: DevActor) {
+  const { monthShort } = await import("@/lib/devAppsCore");
+  const { month, ...data } = patch;
+  const empty = Object.values(data).every(v => v == null);
+  if (empty) await prisma.devAppNumber.deleteMany({ where: { appId, month } });
+  else await prisma.devAppNumber.upsert({ where: { appId_month: { appId, month } }, create: { appId, month, ...data, updatedBy: by.id }, update: { ...data, updatedBy: by.id } });
+  const parts = [data.signups != null && `${data.signups} sign-ups`, data.activeUsers != null && `${data.activeUsers} active`, data.paying != null && `${data.paying} paying`, data.cancellations != null && `${data.cancellations} cancelled`, data.revenue != null && `£${data.revenue.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} revenue`].filter(Boolean);
+  await log(appId, by, "numbers", `Numbers for ${monthShort(month)} ${empty ? "cleared" : `saved: ${parts.join(", ")}`}`);
+}

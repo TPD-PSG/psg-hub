@@ -711,3 +711,72 @@ export type AppRevenueView =
   | { source: "none" };
 /** Revenue a month for the sums: the app's recurring figure, or the Sage one. */
 export const revenueMonthly = (r: AppRevenueView) => (r.source === "feed" ? r.recurring : r.source === "sage" ? r.monthly : null);
+
+// ── Numbers and dev recharge (stage 7, 15 Dec 2026) ─────────────────────────────────────────────────────────
+// An app's numbers each month (typed in; apps with a live feed show theirs too), the weeks spent on it from the
+// dev schedule, and its build weeks charged to the company that owns it through Inter-company charges.
+
+export type NumberRowView = { month: string; signups: number | null; activeUsers: number | null; paying: number | null; cancellations: number | null; revenue: number | null; note: string | null };
+export const NUMBER_FIELDS = [
+  { key: "signups", label: "Sign-ups" }, { key: "activeUsers", label: "Active users" }, { key: "paying", label: "Paying customers" }, { key: "cancellations", label: "Cancellations" },
+] as const;
+type CountKey = (typeof NUMBER_FIELDS)[number]["key"];
+
+/** A month's numbers from the page. Counts are whole numbers, 0 or more; revenue is £ before VAT; empty = not known. */
+export function parseNumbers(b: unknown, thisMonth: string): { patch: NumberRowView } | { error: string } {
+  const o = (b && typeof b === "object" ? b : {}) as Record<string, unknown>;
+  const month = typeof o.month === "string" ? o.month.trim() : "";
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return { error: "Pick the month" };
+  if (month > thisMonth) return { error: "Numbers are for this month or earlier" };
+  const patch: NumberRowView = { month, signups: null, activeUsers: null, paying: null, cancellations: null, revenue: null, note: null };
+  for (const f of NUMBER_FIELDS) {
+    const v = o[f.key];
+    if (v == null || v === "") continue;
+    const n = Number(String(v).replace(/[,\s]/g, ""));
+    if (!Number.isInteger(n) || n < 0 || n > 100_000_000) return { error: `${f.label} must be a whole number, 0 or more` };
+    patch[f.key as CountKey] = n;
+  }
+  if (o.revenue != null && o.revenue !== "") {
+    const n = Number(String(o.revenue).replace(/[£,\s]/g, ""));
+    if (!Number.isFinite(n) || n < 0 || n > 100_000_000) return { error: "Revenue must be an amount in pounds, 0 or more" };
+    patch.revenue = Math.round(n * 100) / 100;
+  }
+  if (typeof o.note === "string" && o.note.trim()) patch.note = o.note.trim().slice(0, 300);
+  return { patch };
+}
+
+/** "2026-12" back `back` months and on `ahead` months, oldest first. */
+export function monthsAround(month: string, back: number, ahead: number): string[] {
+  const [y, m] = month.split("-").map(Number);
+  const out: string[] = [];
+  for (let i = -back; i <= ahead; i++) {
+    const d = new Date(Date.UTC(y, m - 1 + i, 1));
+    out.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`);
+  }
+  return out;
+}
+
+export type WeeksMonth = { month: string; planned: number; pencilled: number };
+export type WeeksView = { months: WeeksMonth[]; toDate: number; ahead: number; pencilled: number; first: string | null };
+/** Weeks spent on an app from its dev schedule blocks: planned (solid) weeks up to this week, planned weeks still to
+ *  come, pencilled weeks ahead, and a count per month. A week belongs to the month its Monday is in. */
+export function weeksSpent(blocks: { weekStart: string; kind: string }[], thisMonday: string, months: string[]): WeeksView {
+  const planned = blocks.filter(b => b.kind === "planned");
+  return {
+    months: months.map(m => ({ month: m, planned: planned.filter(b => b.weekStart.startsWith(m + "-")).length, pencilled: blocks.filter(b => b.kind === "pencilled" && b.weekStart.startsWith(m + "-")).length })),
+    toDate: planned.filter(b => b.weekStart <= thisMonday).length,
+    ahead: planned.filter(b => b.weekStart > thisMonday).length,
+    pencilled: blocks.filter(b => b.kind === "pencilled" && b.weekStart > thisMonday).length,
+    first: planned.map(b => b.weekStart).sort()[0] ?? null,
+  };
+}
+
+export type RechargeView = { ruleId: number; name: string; partner: "TWS" | "TKN"; company: string; rate: number | null; vatRate: number; month: string; weeks: number; net: number | null };
+/** What a month's build weeks come to under a dev rule: weeks × the weekly rate (none without a rate). */
+export const rechargeNet = (weeks: number, rate: number | null) => (rate == null ? null : Math.round(weeks * rate * 100) / 100);
+
+export type LiveNumbers = { ok: true; paying: number; trial: number; total: number; newThisMonth: number; counts: { label: string; value: number }[] } | { ok: false; reason: string };
+export type NumbersView = { thisMonth: string; rows: NumberRowView[]; live: LiveNumbers | null; weeks: WeeksView; recharge: RechargeView[] };
+
+/** "2026-12" → "Dec 2026". */
+export const monthShort = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });

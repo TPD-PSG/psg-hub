@@ -1,5 +1,13 @@
 [
  {
+  "key": "apps-dev-numbers-and-recharge",
+  "shippedAt": "2026-12-19T03:30:00.000Z",
+  "area": "hub",
+  "link": "/apps",
+  "title": "PSG Apps: numbers, weeks spent and Ticketnest build time charged",
+  "summary": "Each app's Numbers tab shows its customers and revenue each month (typed in, and live from the app where it has a feed), its costs a month, and the weeks spent on it from the dev schedule. Apps owned by another company have their build weeks charged across: Inter-company charges now has a second pair, PSG ↔ Ticketnest Ltd, with its own months, approvers, statements and Sage numbers, and a Build weeks rule that charges each planned week on the dev schedule at a weekly rate (pencilled weeks aren't charged)."
+ },
+ {
   "key": "apps-dev-launch-and-money",
   "shippedAt": "2026-12-19T03:20:00.000Z",
   "area": "hub",

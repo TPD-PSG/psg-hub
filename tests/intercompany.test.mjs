@@ -74,7 +74,7 @@ export default () => run("intercompany", async ({ db, users, login, results }) =
     // Use a month far back so no real month is touched
     const TM = "2001-01";
     made.month = TM;
-    await db.icMonth.deleteMany({ where: { month: TM } });
+    await db.icMonth.deleteMany({ where: { partner: "TWS", month: TM } });
     r = await send(a, "/api/finance/intercompany/rules", "POST", { kind: "fixed", name: "IC test rent", amount: 1500, from: "PSG", salesNominal: "4900", purchaseNominal: "7100" });
     const rent = await json(r); made.rules.push(rent.id);
     r = await send(a, "/api/finance/intercompany/rules", "POST", { kind: "staff", name: "IC test workshop hand", amount: 2000, percent: 10, from: "TWS" });
@@ -106,7 +106,7 @@ export default () => run("intercompany", async ({ db, users, login, results }) =
     ok((await a(`/api/finance/intercompany/lines/${L("IC test rent").id}`, { method: "DELETE" })).status === 400, "a rule's line can't be taken off on its own");
     ok((await a(`/api/finance/intercompany/lines/${one.id}`, { method: "DELETE" })).status === 200, "a one-off can");
     // locked once it isn't a draft
-    await db.icMonth.update({ where: { month: TM }, data: { status: "approved" } });
+    await db.icMonth.update({ where: { month_partner: { month: TM, partner: "TWS" } }, data: { status: "approved" } });
     ok((await send(a, `/api/finance/intercompany/months/${TM}`, "POST", { action: "redraft" })).status === 409, "an approved month can't be redrafted");
     ok((await send(a, `/api/finance/intercompany/months/${TM}/lines`, "POST", { from: "PSG", name: "X", amount: 1, note: "x" })).status === 409, "or have lines added");
 
@@ -120,7 +120,7 @@ export default () => run("intercompany", async ({ db, users, login, results }) =
     ok(C.readDay("05/12/2026")?.toISOString().startsWith("2026-12-05") && C.readDay("2026-12-05")?.getUTCDate() === 5, "Sage dates are read");
 
     const CM = C.ukMonth();
-    const hadCurrent = await db.icMonth.findUnique({ where: { month: CM } });
+    const hadCurrent = await db.icMonth.findUnique({ where: { month_partner: { month: CM, partner: "TWS" } } });
     if (hadCurrent) results.push(`SKIP  ${CM} is already drafted here, so the bill and ad spend checks were skipped`);
     else {
       await db.icSettings.update({ where: { id: 1 }, data: { psgEntityId: null, noCompanyIsPsg: true } });
@@ -176,7 +176,7 @@ export default () => run("intercompany", async ({ db, users, login, results }) =
     // ── Stage 4: approval ────────────────────────────────────────────────────
     const AM = "2001-02", BM = "2001-03";
     made.more = [AM, BM];
-    await db.icMonth.deleteMany({ where: { month: { in: made.more } } });
+    await db.icMonth.deleteMany({ where: { partner: "TWS", month: { in: made.more } } });
     await send(a, "/api/finance/intercompany/settings", "PUT", { psgApprovers: [admin.id, member.id], twsApprovers: [member.id], payByDays: 21 });
     await send(a, "/api/finance/intercompany/months", "POST", { month: AM });
     const ap = (who, month, company, action = "approve") => send(who, `/api/intercompany/months/${month}`, "POST", { action, company });
@@ -247,7 +247,7 @@ export default () => run("intercompany", async ({ db, users, login, results }) =
     ok(d.finance.numbers.psgSalesNo === "SI-102" && d.events.some(e => e.text.startsWith("Invoice numbers changed")), "a number can be corrected before it's paid, and that's in the history");
     // late
     ok(d.finance.late === false, "not late before the due date");
-    await db.icMonth.update({ where: { month: AM }, data: { dueDate: new Date(Date.now() - 3 * 86400e3) } });
+    await db.icMonth.update({ where: { month_partner: { month: AM, partner: "TWS" } }, data: { dueDate: new Date(Date.now() - 3 * 86400e3) } });
     d = await view(a, AM);
     ok(d.finance.late === true, "flagged late once the due date has passed unpaid");
     r = await fin({ action: "paid", note: "BACS 11/12" });
@@ -269,12 +269,12 @@ export default () => run("intercompany", async ({ db, users, login, results }) =
     ok(d.drafted && d.status === "paid" && d.approvals.PSG && d.approvals.TWS && d.lines.length > 0 && d.parties.PSG.name, "any past month opens with its lines and approvals, and what its statement needs");
   } finally {
     if (made.tasks?.length) await db.task.deleteMany({ where: { id: { in: made.tasks.filter(Boolean) } } });
-    if (made.more) await db.icMonth.deleteMany({ where: { month: { in: made.more } } });
+    if (made.more) await db.icMonth.deleteMany({ where: { partner: "TWS", month: { in: made.more } } });
     if (made.ci?.length) await db.companyInvoice.deleteMany({ where: { id: { in: made.ci } } });
     if (made.sup) await db.supplier.delete({ where: { id: made.sup } }).catch(() => {});
     if (made.brand) await db.marketingBrand.delete({ where: { id: made.brand } }).catch(() => {});
-    if (made.ci?.length) await db.icMonth.deleteMany({ where: { month: (await import("../lib/intercompanyCore.ts")).ukMonth() } });
-    if (made.month) await db.icMonth.deleteMany({ where: { month: made.month } });
+    if (made.ci?.length) await db.icMonth.deleteMany({ where: { partner: "TWS", month: (await import("../lib/intercompanyCore.ts")).ukMonth() } });
+    if (made.month) await db.icMonth.deleteMany({ where: { partner: "TWS", month: made.month } });
     await db.icRule.deleteMany({ where: { id: { in: made.rules.filter(Boolean) } } });
     await db.icRuleChange.deleteMany({ where: { ruleId: null, byId: admin.id } });
     if (hadSettings) await db.icSettings.update({ where: { id: 1 }, data: { psgEntityId: hadSettings.psgEntityId, twsEntityId: hadSettings.twsEntityId, psgApprovers: hadSettings.psgApprovers, twsApprovers: hadSettings.twsApprovers, financeUserId: hadSettings.financeUserId, payByDays: hadSettings.payByDays, noCompanyIsPsg: hadSettings.noCompanyIsPsg } });

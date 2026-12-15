@@ -9,7 +9,7 @@ import { canEdit } from "@/lib/hsRa";
 import { canApprove, parseIds } from "@/lib/recruitmentCore";
 import { companyLimit } from "@/lib/companyScope";
 import { isHsSignOff } from "@/lib/approvalsCore";
-import { icToApprove } from "@/lib/intercompanyMonths";
+import { icLink, icToApprove } from "@/lib/intercompanyMonths";
 import { monthName } from "@/lib/intercompanyCore";
 import { checksWaitingFor } from "@/lib/assetChecks";
 import { softwareWaitingFor } from "@/lib/software";
@@ -107,7 +107,7 @@ export async function approvalsFor(v: Viewer): Promise<{ groups: ApprovalGroup[]
       ...offers.map(o => ({ text: `Offer: ${o.applicant.name}, ${o.jobTitle} (${code.get(o.applicant.job.companyId)})`, detail: o.salary, href: `/recruitment/applicants/${o.applicant.id}`, submittedAt: o.createdAt.toISOString(), requestedAt: (o.askedAt ?? o.createdAt).toISOString() })),
     ] },
     // Inter-company charges (stage 4, 11 Dec 2026): months waiting for one of a company's named approvers
-    { key: "intercompany", title: "Inter-company charges", href: "/intercompany", items: icMonths.map(m => ({ text: `${monthName(m.month)}: approve for ${m.company}`, detail: m.net, href: `/intercompany?month=${m.month}`, ...same(m.draftedAt.toISOString()) })) },
+    { key: "intercompany", title: "Inter-company charges", href: "/intercompany", items: icMonths.map(m => ({ text: `${monthName(m.month)}: approve for ${m.company}`, detail: m.net, href: icLink(m.month, m.partner), ...same(m.draftedAt.toISOString()) })) },
     // Assets stage 2 (15 Dec 2026): overdue or failed checks on company kit, for that company's keepers (admins when none)
     { key: "assetChecks", title: "Asset checks", href: "/assets/checks", items: assetChecks.map(l => ({ text: `${l.name} ${l.status === "failed" ? "failed" : "overdue"}: ${l.number} ${l.asset}`, detail: join(l.company, l.location, l.status === "failed" ? "don't use it until it passes" : l.due && `due ${day(l.due.slice(0, 10))}`), href: `/assets/${encodeURIComponent(l.number)}`, ...same(l.due ?? l.last) })) },
     { key: "kitNotBack", title: "Company kit not back from a show", href: "/assets/out", items: kitOut.map(x => ({ text: x.text, detail: x.detail, href: x.href, ...same(x.at) })) },

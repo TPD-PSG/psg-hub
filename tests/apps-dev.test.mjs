@@ -126,6 +126,26 @@ export default async () => {
   ok(mp.patch?.hosting === "Railway" && mp.patch.revenueSage === 1250.5 && mp.patch.revenueSageMonth === "2026-11" && C.parseDevAppPatch({ revenueSage: "lots" }).error && C.parseDevAppPatch({ revenueSageMonth: "Nov" }).error && C.parseDevAppPatch({ revenueSage: "" }).patch.revenueSage === null, "hosting, payments and a Sage revenue figure");
   ok(C.revenueMonthly({ source: "feed", recurring: 900, months: [], note: null }) === 900 && C.revenueMonthly({ source: "sage", monthly: 300, month: null }) === 300 && C.revenueMonthly({ source: "none" }) === null && C.pounds(1250.5) === "£1,250.50" && C.pounds(40) === "£40", "revenue a month, from the feed or Sage");
 
+  // ── Stage 7: numbers and dev recharge ──
+  const IC = await import("../lib/intercompanyCore.ts");
+  ok(IC.readPartner("TKN") === "TKN" && IC.readPartner("ZZ") === "TWS" && IC.readPartner(undefined) === "TWS" && IC.other("PSG", "TKN") === "TKN" && IC.other("TKN", "TKN") === "PSG" && IC.other("TWS") === "PSG", "the third company: PSG pairs with TWS or Ticketnest Ltd; anything else is TWS, as before");
+  const tk = IC.totals([{ from: "PSG", net: 1000, vat: 200 }, { from: "TKN", net: 100, vat: 20 }, { from: "TWS", net: 999, vat: 0 }], "TKN");
+  ok(tk.psg.gross === 1200 && tk.tws.gross === 120 && tk.owes === "TKN" && tk.netDue === 1080, "a Ticketnest Ltd month adds up only its own pair's lines; Ticketnest owes PSG the net");
+  ok(IC.weeksIn("2027-02", ["2027-02-01", "2027-02-22", "2027-03-01", "2027-02-01", "2027-01-25"]).join() === "2027-02-01,2027-02-22", "a build week belongs to the month its Monday is in, once");
+  const dr = { id: 7, kind: "dev", name: "Ticketnest build time", from: "PSG", amount: 1500, vatRate: 20, salesNominal: null, purchaseNominal: null, appKey: "ticketnest" };
+  const dl = IC.devLine(dr, ["2027-02-01", "2027-02-08"], "Ticketnest");
+  ok(dl?.net === 3000 && dl.vat === 600 && dl.base === 1500 && dl.source === "dev" && dl.detail.startsWith("Ticketnest: 2 build weeks × £1,500.00"), "build weeks × the weekly rate: 2 × £1,500 = £3,000 + VAT");
+  ok(IC.devLine({ ...dr, amount: null }, ["2027-02-01"]) === null && IC.devLine(dr, []) === null, "no weekly rate yet, or no weeks: nothing is charged");
+  const rd = b => IC.readRule({ kind: "dev", name: "ZZ build", ...b });
+  ok(rd({ partner: "TKN", appKey: "ticketnest" }).amount === null && rd({ partner: "TKN", appKey: "ticketnest" }).partner === "TKN" && rd({ partner: "TKN" }).error && rd({ partner: "TKN", appKey: "ticketnest", from: "TWS" }).error && rd({ partner: "ZZ", appKey: "ticketnest" }).error, "a build-weeks rule needs its app, may wait for its rate, and is charged within its own pair");
+  ok(IC.readRule({ kind: "fixed", name: "ZZ rent", amount: 100 }).partner === "TWS" && IC.readRule({ kind: "fixed", name: "ZZ rent" }).error && IC.ruleTerms({ kind: "dev", amount: null, percent: null }).startsWith("No weekly rate"), "other rules are PSG ↔ TWS unless said, and still need their amounts");
+  const pn = b => C.parseNumbers({ month: "2026-11", ...b }, "2026-12");
+  ok(pn({ signups: "1,200", paying: "40", revenue: "£2,500.50", note: " ZZ " }).patch?.signups === 1200 && pn({ revenue: "£2,500.50" }).patch.revenue === 2500.5 && pn({ activeUsers: "" }).patch.activeUsers === null && pn({ paying: "4.5" }).error && pn({ cancellations: "-1" }).error && C.parseNumbers({ month: "2027-01" }, "2026-12").error && pn({ month: "Nov" }).error, "a month's numbers: whole counts, money in pounds, empty = not known, not in the future");
+  ok(C.monthsAround("2026-12", 2, 1).join() === "2026-10,2026-11,2026-12,2027-01", "months either side");
+  const ws = C.weeksSpent([{ weekStart: "2026-11-30", kind: "planned" }, { weekStart: "2026-12-07", kind: "planned" }, { weekStart: "2026-12-21", kind: "planned" }, { weekStart: "2026-12-28", kind: "pencilled" }], "2026-12-14", ["2026-11", "2026-12"]);
+  ok(ws.toDate === 2 && ws.ahead === 1 && ws.pencilled === 1 && ws.first === "2026-11-30" && ws.months[1].planned === 2 && ws.months[1].pencilled === 1, "weeks spent: planned so far and to come, pencilled apart, by month");
+  ok(C.rechargeNet(3, 1500) === 4500 && C.rechargeNet(3, null) === null, "what a month's build weeks come to");
+
   // ── Through the API (needs the dev server) ──
   const api = await run("apps-dev", async ({ db, users, login, anon, check, results: r }) => {
     const member = users.find(u => u.role === "member");
@@ -354,6 +374,48 @@ export default async () => {
       await db.devAppLog.deleteMany({ where: { appId: { in: [foyer.id, house?.id ?? 0] }, action: { in: ["launch", "cost", "domain", "edit"] }, userId: { in: users.map(u => u.id) } } });
       if (!hadSeed) { await db.devLaunchItem.deleteMany({ where: { appId: foyer.id } }); await db.setting.deleteMany({ where: { key: seededKey } }); }
       else await db.devLaunchItem.update({ where: { id: lc.items[0].id }, data: { done: lc.items[0].done, doneAt: lc.items[0].doneAt ? new Date(lc.items[0].doneAt) : null, doneBy: lc.items[0].doneBy } });
+
+      // Stage 7: numbers, weeks spent and build weeks charged to the owning company (PSG ↔ Ticketnest Ltd)
+      const TKM = "2001-03";
+      const hadIc = await db.icSettings.findUnique({ where: { id: 1 } });
+      const zrule = await db.icRule.create({ data: { kind: "dev", name: "ZZ foyer build time", from: "PSG", partner: "TKN", appKey: "the-foyer", amount: 500, vatRate: 20 } });
+      try {
+        await db.devScheduleBlock.createMany({ data: [{ appId: foyer.id, weekStart: "2001-03-05", kind: "planned" }, { appId: foyer.id, weekStart: "2001-03-12", kind: "planned" }, { appId: foyer.id, weekStart: "2001-03-19", kind: "pencilled" }] });
+        await check("admin", "draft a PSG ↔ Ticketnest Ltd month", admin("/api/finance/intercompany/months", { method: "POST", body: JSON.stringify({ month: TKM, partner: "TKN" }) }), 201);
+        let tkv = await (await admin(`/api/intercompany/months?month=${TKM}&with=TKN`)).json();
+        const zl = tkv.lines?.find(l => l.ruleId === zrule.id);
+        r.push(`${tkv.partner === "TKN" && zl?.source === "dev" && zl.net === 1000 && zl.vat === 200 && tkv.totals.owes === "TKN" && tkv.totals.netDue === 1200 ? "PASS" : "FAIL"}  The Foyer's 2 planned weeks show as £1,000 + VAT charged to Ticketnest Ltd; the pencilled week isn't charged`);
+        const twsv = await (await admin(`/api/intercompany/months?month=${TKM}`)).json();
+        r.push(`${twsv.partner === "TWS" && !twsv.drafted ? "PASS" : "FAIL"}  the PSG ↔ TWS month for the same month is apart, not drafted`);
+        await db.devScheduleBlock.create({ data: { appId: foyer.id, weekStart: "2001-03-26", kind: "planned" } });
+        tkv = await (await admin(`/api/intercompany/months?month=${TKM}&with=TKN`)).json();
+        const zl2 = tkv.lines?.find(l => l.ruleId === zrule.id);
+        r.push(`${zl2?.net === 1500 && tkv.events?.some(e => e.text.includes("Build weeks updated")) ? "PASS" : "FAIL"}  a week added to the dev schedule follows onto the draft (3 weeks, £1,500)`);
+        await check("admin", "take a build-weeks line off by hand", admin(`/api/finance/intercompany/lines/${zl2.id}`, { method: "DELETE" }), 400);
+        await db.icSettings.upsert({ where: { id: 1 }, update: { tknApprovers: JSON.stringify([member.id]) }, create: { id: 1, tknApprovers: JSON.stringify([member.id]) } });
+        const mm = await login(member.email);
+        await check("member", "approve the Ticketnest Ltd month for TWS", mm(`/api/intercompany/months/${TKM}`, { method: "POST", body: JSON.stringify({ action: "approve", company: "TWS", partner: "TKN" }) }), 400);
+        await check("member", "approve it for Ticketnest Ltd as its named approver", mm(`/api/intercompany/months/${TKM}`, { method: "POST", body: JSON.stringify({ action: "approve", company: "TKN", partner: "TKN" }) }), 200);
+        const past = await (await mm(`/api/intercompany/history?with=TKN`)).json();
+        r.push(`${past.months?.some(x => x.month === TKM && x.approvals.TKN?.by) && !(await (await mm("/api/intercompany/history")).json()).months?.some(x => x.month === TKM) ? "PASS" : "FAIL"}  Past months show Ticketnest Ltd's months on their own`);
+        const nv = await (await m("/api/apps/dev/the-foyer/numbers")).json();
+        const zr = nv.recharge?.find(x => x.ruleId === zrule.id);
+        r.push(`${zr?.rate === 500 && zr.company === "Ticketnest Ltd" && typeof nv.weeks?.toDate === "number" && nv.weeks.first === "2001-03-05" ? "PASS" : "FAIL"}  the Numbers tab shows weeks spent and the build time charged`);
+        await check("member", "save numbers without Can act", m("/api/apps/dev/the-foyer/numbers", { method: "PUT", body: JSON.stringify({ month: nv.thisMonth, paying: 3 }) }), 403);
+        await check("admin", "save numbers that aren't whole", admin("/api/apps/dev/the-foyer/numbers", { method: "PUT", body: JSON.stringify({ month: nv.thisMonth, paying: "3.5" }) }), 400);
+        const saved = await (await admin("/api/apps/dev/the-foyer/numbers", { method: "PUT", body: JSON.stringify({ month: nv.thisMonth, signups: "12", paying: "3", revenue: "£90", note: "ZZ first venue" }) })).json();
+        r.push(`${saved.rows?.[0]?.paying === 3 && saved.rows[0].revenue === 90 && saved.rows[0].month === nv.thisMonth ? "PASS" : "FAIL"}  a month's numbers are saved`);
+        const cleared = await (await admin("/api/apps/dev/the-foyer/numbers", { method: "PUT", body: JSON.stringify({ month: nv.thisMonth }) })).json();
+        r.push(`${!cleared.rows?.some(x => x.month === nv.thisMonth) ? "PASS" : "FAIL"}  clearing every box removes the month`);
+      } finally {
+        await db.icMonth.deleteMany({ where: { month: TKM, partner: "TKN" } });
+        await db.icRule.deleteMany({ where: { id: zrule.id } });
+        await db.devScheduleBlock.deleteMany({ where: { appId: foyer.id, weekStart: { gte: "2001-03-01", lte: "2001-03-31" } } });
+        await db.devAppNumber.deleteMany({ where: { appId: foyer.id, note: { startsWith: "ZZ" } } });
+        if (hadIc) await db.icSettings.update({ where: { id: 1 }, data: { tknApprovers: hadIc.tknApprovers } });
+        else await db.icSettings.deleteMany({ where: { id: 1 } });
+        await db.devAppLog.deleteMany({ where: { appId: foyer.id, action: "numbers", userId: { in: users.map(u => u.id) } } });
+      }
     } finally {
       await db.devAppCost.deleteMany({ where: { softwareId: { in: (await db.software.findMany({ where: { name: { startsWith: "ZZ" } }, select: { id: true } })).map(x => x.id) } } }).catch(() => {});
       await db.software.deleteMany({ where: { name: { startsWith: "ZZ" } } }).catch(() => {});

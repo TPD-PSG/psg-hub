@@ -6,7 +6,7 @@
 // Each bill goes on once, ever; one taken off a month is kept there, excluded, so it isn't added again.
 import { prisma } from "@/lib/prisma";
 import { parseCsv } from "@/lib/teamtrackImportCore";
-import { EDITABLE, billMatches, calcLine, prevMonth, readDay, readSageBills, ukMonth } from "@/lib/intercompanyCore";
+import { EDITABLE, billMatches, calcLine, prevMonth, readDay, readSageBills, ukMonth, type Partner } from "@/lib/intercompanyCore";
 import { icSettings } from "@/lib/intercompany";
 import { changed, logEvent } from "@/lib/intercompanyEvents";
 
@@ -18,11 +18,11 @@ const lineFields = (r: { id: number; kind: string; name: string; from: string; p
 });
 
 /** Adds new matching bills and last month's ad spend to the month, if it's this UK month's draft. */
-export async function syncFeeds(month: string, now: Date = new Date()) {
+export async function syncFeeds(month: string, now: Date = new Date(), partner: Partner = "TWS") {
   if (month !== ukMonth(now)) return { added: 0 };
-  const m = await prisma.icMonth.findUnique({ where: { month } });
+  const m = await prisma.icMonth.findUnique({ where: { month_partner: { month, partner } } });
   if (!m || !EDITABLE.has(m.status)) return { added: 0 };
-  const rules = await prisma.icRule.findMany({ where: { archived: false, kind: { in: ["bill", "mkt_tool", "ads"] } }, orderBy: [{ sortOrder: "asc" }, { id: "asc" }] });
+  const rules = await prisma.icRule.findMany({ where: { archived: false, partner, kind: { in: ["bill", "mkt_tool", "ads"] } }, orderBy: [{ sortOrder: "asc" }, { id: "asc" }] });
   let added = 0;
 
   // ── Bills filed in the Hub: PSG's (or with no company, if that's set), from the start of last month on
@@ -84,13 +84,13 @@ export async function syncFeeds(month: string, now: Date = new Date()) {
 
 /** A CSV of bills exported from Sage onto a draft month: rows matched to bill rules by supplier name or
  *  Sage account code. Says what went on, what was there already and what matched no rule. */
-export async function uploadSage(month: string, text: string, by: string) {
-  const m = await prisma.icMonth.findUnique({ where: { month } });
+export async function uploadSage(month: string, text: string, by: string, partner: Partner = "TWS") {
+  const m = await prisma.icMonth.findUnique({ where: { month_partner: { month, partner } } });
   if (!m) return { error: "That month hasn't been drafted", status: 404 };
   if (!EDITABLE.has(m.status)) return { error: "This month is approved, so it can't change", status: 409 };
   const read = readSageBills(parseCsv(text));
   if ("error" in read) return { error: read.error, status: 400 };
-  const rules = (await prisma.icRule.findMany({ where: { archived: false, kind: { in: ["bill", "mkt_tool"] }, from: "PSG" }, orderBy: [{ sortOrder: "asc" }, { id: "asc" }] }));
+  const rules = (await prisma.icRule.findMany({ where: { archived: false, partner, kind: { in: ["bill", "mkt_tool"] }, from: "PSG" }, orderBy: [{ sortOrder: "asc" }, { id: "asc" }] }));
   const sups = await prisma.supplier.findMany({ where: { id: { in: rules.map(r => r.supplierId).filter((x): x is number => x != null) } }, select: { id: true, name: true, accountRef: true } });
   // a Sage row is the rule's supplier when its account code or name is that supplier's
   const supplierOf = (b: { account: string | null; name: string | null }) => sups.find(s => (b.account && s.accountRef && s.accountRef.toUpperCase() === b.account.toUpperCase()) || (b.name && s.name.toLowerCase() === b.name.toLowerCase()))?.id ?? null;

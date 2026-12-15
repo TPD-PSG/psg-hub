@@ -8,6 +8,10 @@ director from each company to approve, then hands it to finance to raise one inv
 company's Sage and net them off. The Hub doesn't post to Sage; it records when finance has invoiced and
 when the net is paid.
 
+**Since 15 Dec 2026 (Apps development stage 7):** a second pair, PSG ↔ Ticketnest Ltd, works the same way with its
+own months, approvers, statement and Sage numbers, plus a "Build weeks" rule that charges an app's planned dev-schedule
+weeks at a weekly rate. See docs/APPS_DEV.md, stage 7.
+
 ## Answers (11 Dec 2026)
 
 - **Bills**: both feeds. PSG's supplier bills filed in the Hub (Finance › Purchase) are matched by

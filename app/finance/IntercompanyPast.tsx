@@ -3,12 +3,12 @@
 // invoice numbers. Open goes to the month (lines, steps, history); Statement saves its PDF.
 import { useEffect, useState } from "react";
 import { fmtDate, fmtMoney } from "@/lib/format";
-import { monthName, other, type Co, type Totals } from "@/lib/intercompanyCore";
-import { STATUS, saveStatement, type MonthView } from "./IntercompanyMonth";
+import { CO_SHORT as S, monthName, other, type Co, type Partner, type Totals } from "@/lib/intercompanyCore";
+import { STATUS, monthUrl, saveStatement, type MonthView } from "./IntercompanyMonth";
 
 type Row = {
   month: string; status: string; totals: Totals; late: boolean;
-  approvals: Record<Co, { by: string | null; at: string } | null>;
+  approvals: Partial<Record<Co, { by: string | null; at: string } | null>>;
   dueDate: string | null; sentAt: string | null; invoicedAt: string | null; paidAt: string | null;
   numbers: Record<string, string | null>;
 };
@@ -24,17 +24,19 @@ const TONE: Record<string, { backgroundColor: string; color: string }> = {
   invoiced: { backgroundColor: "#2A2410", color: "#F2C46B" }, paid: { backgroundColor: "#123B2C", color: "#7FE0A8" },
 };
 
-export default function IntercompanyPast({ onOpen }: { onOpen: (month: string) => void }) {
+export default function IntercompanyPast({ onOpen, partner = "TWS" }: { onOpen: (month: string) => void; partner?: Partner }) {
+  const P = partner;
   const [rows, setRows] = useState<Row[] | null>(null);
   const [err, setErr] = useState("");
   const [making, setMaking] = useState<string | null>(null);
   useEffect(() => {
-    fetch("/api/intercompany/history").then(async r => { const d = await r.json().catch(() => ({})); if (!r.ok) setErr(d.error ?? "Couldn't load the months"); else setRows(d.months); }).catch(() => setErr("Couldn't load the months"));
-  }, []);
+    // a new pair is a new component (keyed by partner), so it starts empty
+    fetch(`/api/intercompany/history${P === "TWS" ? "" : `?with=${P}`}`).then(async r => { const d = await r.json().catch(() => ({})); if (!r.ok) setErr(d.error ?? "Couldn't load the months"); else setRows(d.months); }).catch(() => setErr("Couldn't load the months"));
+  }, [P]);
   const statement = async (month: string) => {
     setMaking(month); setErr("");
     try {
-      const r = await fetch(`/api/intercompany/months?month=${month}`);
+      const r = await fetch(monthUrl(month, P));
       const v = await r.json() as MonthView;
       if (!r.ok || !v.drafted) { setErr("Couldn't make that statement"); return; }
       await saveStatement(v);
@@ -43,8 +45,8 @@ export default function IntercompanyPast({ onOpen }: { onOpen: (month: string) =
   if (err && !rows) return <p className="text-sm text-red-400" role="alert">{err}</p>;
   if (!rows) return <p className="text-sm" style={muted}>Loading…</p>;
   if (!rows.length) return <div className="rounded-lg border p-4 text-sm" style={card}><p className="text-white">No months yet.</p><p style={muted}>Each month appears here once it&apos;s drafted, and stays with its statement, approvals and invoice numbers.</p></div>;
-  const net = (t: Totals) => (t.owes ? `${t.owes} pays ${other(t.owes)} ${fmtMoney(t.netDue)}` : "Nothing to pay");
-  const approved = (r: Row) => (["PSG", "TWS"] as Co[]).map(c => <span key={c} className="block">{c}: {r.approvals[c] ? r.approvals[c]!.by : "not yet"}</span>);
+  const net = (t: Totals) => (t.owes ? `${S[t.owes]} pays ${S[other(t.owes, P)]} ${fmtMoney(t.netDue)}` : "Nothing to pay");
+  const approved = (r: Row) => (["PSG", P] as Co[]).map(c => <span key={c} className="block">{S[c]}: {r.approvals[c] ? r.approvals[c]!.by : "not yet"}</span>);
   const invoices = (r: Row) => [r.numbers.psgSalesNo, r.numbers.twsSalesNo, r.numbers.contraRef && `contra ${r.numbers.contraRef}`].filter(Boolean).join(", ");
   const badge = (r: Row) => (
     <span className="inline-flex gap-1 flex-wrap">
@@ -61,7 +63,7 @@ export default function IntercompanyPast({ onOpen }: { onOpen: (month: string) =
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs uppercase tracking-wider" style={muted}>
-              <th className="py-2 pr-3 font-medium">Month</th><th className="py-2 pr-3 font-medium text-right whitespace-nowrap">PSG → TWS</th><th className="py-2 pr-3 font-medium text-right whitespace-nowrap">TWS → PSG</th>
+              <th className="py-2 pr-3 font-medium">Month</th><th className="py-2 pr-3 font-medium text-right whitespace-nowrap">PSG → {S[P]}</th><th className="py-2 pr-3 font-medium text-right whitespace-nowrap">{S[P]} → PSG</th>
               <th className="py-2 pr-3 font-medium">Net</th><th className="py-2 pr-3 font-medium">Status</th><th className="py-2 pr-3 font-medium">Approved</th><th className="py-2 font-medium"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
@@ -91,7 +93,7 @@ export default function IntercompanyPast({ onOpen }: { onOpen: (month: string) =
           <li key={r.month} className="border-t pt-3 text-sm" style={bd}>
             <div className="flex justify-between items-start gap-2"><strong className="text-white">{monthName(r.month)}</strong>{badge(r)}</div>
             <p className="text-white mt-1">{net(r.totals)}</p>
-            <p className="text-xs" style={muted}>PSG → TWS {fmtMoney(r.totals.psg.gross)} · TWS → PSG {fmtMoney(r.totals.tws.gross)}</p>
+            <p className="text-xs" style={muted}>PSG → {S[P]} {fmtMoney(r.totals.psg.gross)} · {S[P]} → PSG {fmtMoney(r.totals.tws.gross)}</p>
             <div className="text-xs" style={muted}>{approved(r)}</div>
             {invoices(r) && <p className="text-xs" style={muted}>{invoices(r)}</p>}
             <div className="flex gap-2 mt-2">

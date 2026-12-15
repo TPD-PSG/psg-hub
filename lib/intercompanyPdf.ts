@@ -4,14 +4,15 @@
 import jsPDF from "jspdf";
 import { drawPsgLogo, fetchLogoAsset, pdfSafe, type LogoAsset } from "@/lib/exports";
 import { loadInvoiceFonts, type InvoiceFonts } from "@/lib/salesInvoicePdf";
-import { monthName, other, totals, type Co } from "@/lib/intercompanyCore";
+import { CO_SHORT, monthName, other, totals, type Co, type Partner } from "@/lib/intercompanyCore";
 
 type Party = { name: string; shortName: string | null; address: string | null; companyNumber: string | null; vatNumber: string | null; logoUrl: string | null };
 export type IcStatementData = {
   month: string; status: string;
-  parties: Record<Co, Party>;
+  partner?: Partner; // the other company of the pair (Apps stage 7); none = TWS, as before
+  parties: Partial<Record<Co, Party>> & { PSG: Party };
   lines: { from: string; name: string; detail: string | null; base: number | null; percent: number | null; net: number; vatRate: number; vat: number; excluded?: boolean; note?: string | null }[];
-  approvals: Record<Co, { by: string | null; at: string } | null>;
+  approvals: Partial<Record<Co, { by: string | null; at: string } | null>>;
   dueDate: string | null;
   numbers?: { psgSalesNo: string | null; twsPurchaseNo: string | null; twsSalesNo: string | null; psgPurchaseNo: string | null; contraRef: string | null };
 };
@@ -36,7 +37,10 @@ export function buildIcStatement(d: IcStatementData, logo?: LogoAsset, fonts?: I
   const rule = (y: number, w = 0.2) => { doc.setLineWidth(w); doc.setDrawColor(60, 60, 70); doc.line(L, y, R, y); };
   const right = (t: string, x: number, y: number) => doc.text(t, x, y, { align: "right" });
   const lines = d.lines.filter(l => !l.excluded);
-  const t = totals(lines);
+  const P: Partner = d.partner ?? "TWS";
+  const t = totals(lines, P);
+  const party = (c: Co): Party => d.parties[c] ?? { name: CO_SHORT[c], shortName: CO_SHORT[c], address: null, companyNumber: null, vatNumber: null, logoUrl: null };
+  const sh = (c: Co) => party(c).shortName ?? CO_SHORT[c];
 
   // Title and logo
   ink(); font(true, 15);
@@ -52,7 +56,7 @@ export function buildIcStatement(d: IcStatementData, logo?: LogoAsset, fonts?: I
   // The two companies
   let y = 36;
   const partyBox = (c: Co, x: number) => {
-    const p = d.parties[c];
+    const p = party(c);
     let yy = y;
     ink(); font(true, 9); doc.text(p.name, x, yy); yy += 4.2;
     font(false, 8.5);
@@ -62,7 +66,7 @@ export function buildIcStatement(d: IcStatementData, logo?: LogoAsset, fonts?: I
     if (p.vatNumber) { doc.text(`VAT reg. ${p.vatNumber}`, x, yy); yy += 3.9; }
     return yy;
   };
-  y = Math.max(partyBox("PSG", L), partyBox("TWS", 108)) + 4;
+  y = Math.max(partyBox("PSG", L), partyBox(P, 108)) + 4;
   rule(y, 0.4);
   y += 7;
 
@@ -72,7 +76,7 @@ export function buildIcStatement(d: IcStatementData, logo?: LogoAsset, fonts?: I
     const ls = lines.filter(l => l.from === c);
     ensure(20);
     ink(); font(true, 10.5);
-    doc.text(`${d.parties[c].shortName ?? c} charges ${d.parties[other(c)].shortName ?? other(c)}`, L, y);
+    doc.text(`${sh(c)} charges ${sh(other(c, P))}`, L, y);
     y += 5.5;
     font(true, 8); grey();
     doc.text("Charge", cols.charge, y); doc.text("What", cols.what, y); right("Net", cols.net, y); right("VAT", cols.vat, y); right("Total", cols.gross, y);
@@ -99,25 +103,25 @@ export function buildIcStatement(d: IcStatementData, logo?: LogoAsset, fonts?: I
     y += 9;
   };
   section("PSG");
-  section("TWS");
+  section(P);
 
   // The net
   ensure(40);
   rule(y - 3, 0.4);
   font(false, 9.5); ink();
   const row = (k: string, v: string, bold = false) => { font(bold, bold ? 10.5 : 9.5); doc.text(k, L, y); right(v, R, y); y += 6; };
-  row(`${d.parties.PSG.shortName ?? "PSG"} charges ${d.parties.TWS.shortName ?? "TWS"} (inc. VAT)`, `£${num(t.psg.gross)}`);
-  row(`${d.parties.TWS.shortName ?? "TWS"} charges ${d.parties.PSG.shortName ?? "PSG"} (inc. VAT)`, `£${num(t.tws.gross)}`);
-  row(t.owes ? `Net: ${d.parties[t.owes].shortName ?? t.owes} pays ${d.parties[other(t.owes)].shortName ?? other(t.owes)}` : "Net", `£${num(t.netDue)}`, true);
+  row(`${sh("PSG")} charges ${sh(P)} (inc. VAT)`, `£${num(t.psg.gross)}`);
+  row(`${sh(P)} charges ${sh("PSG")} (inc. VAT)`, `£${num(t.tws.gross)}`);
+  row(t.owes ? `Net: ${sh(t.owes)} pays ${sh(other(t.owes, P))}` : "Net", `£${num(t.netDue)}`, true);
   font(false, 8.5); grey();
   doc.text("One invoice each way in each company's Sage, set against each other, so only the net amount is paid.", L, y); y += 4.5;
   if (d.dueDate) { doc.text(`Due by ${day(d.dueDate)}.`, L, y); y += 4.5; }
   y += 3;
   font(true, 9); ink(); doc.text("Approved", L, y); y += 4.6;
   font(false, 8.5);
-  for (const c of ["PSG", "TWS"] as Co[]) {
+  for (const c of ["PSG", P] as Co[]) {
     const a = d.approvals[c];
-    doc.text(`${d.parties[c].name}: ${a ? `${a.by ?? "?"}, ${day(a.at)}` : "not yet"}`, L, y); y += 4.2;
+    doc.text(`${party(c).name}: ${a ? `${a.by ?? "?"}, ${day(a.at)}` : "not yet"}`, L, y); y += 4.2;
   }
 
   const nums = d.numbers;
@@ -125,7 +129,8 @@ export function buildIcStatement(d: IcStatementData, logo?: LogoAsset, fonts?: I
     y += 3; ensure(30);
     font(true, 9); ink(); doc.text("Invoiced in Sage", L, y); y += 4.6;
     font(false, 8.5);
-    for (const [k, label] of [["psgSalesNo", "PSG sales invoice to TWS"], ["twsPurchaseNo", "TWS purchase invoice"], ["twsSalesNo", "TWS sales invoice to PSG"], ["psgPurchaseNo", "PSG purchase invoice"], ["contraRef", "Contra"]] as const) {
+    const ps = CO_SHORT[P];
+    for (const [k, label] of [["psgSalesNo", `PSG sales invoice to ${ps}`], ["twsPurchaseNo", `${ps} purchase invoice`], ["twsSalesNo", `${ps} sales invoice to PSG`], ["psgPurchaseNo", "PSG purchase invoice"], ["contraRef", "Contra"]] as const) {
       if (nums[k]) { doc.text(`${label}: ${nums[k]}`, L, y); y += 4.2; }
     }
   }
@@ -136,7 +141,7 @@ export function buildIcStatement(d: IcStatementData, logo?: LogoAsset, fonts?: I
   return doc;
 }
 
-export const icStatementName = (d: IcStatementData) => `Inter-company statement ${d.month} PSG-TWS${d.status === "draft" ? " DRAFT" : ""}.pdf`;
+export const icStatementName = (d: IcStatementData) => `Inter-company statement ${d.month} PSG-${d.partner === "TKN" ? "Ticketnest" : "TWS"}${d.status === "draft" ? " DRAFT" : ""}.pdf`;
 
 export async function makeIcStatement(d: IcStatementData) {
   const [logo, fonts] = await Promise.all([fetchLogoAsset(d.parties.PSG.logoUrl ?? undefined), loadInvoiceFonts()]);

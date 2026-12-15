@@ -9494,6 +9494,60 @@ model DevApp {
   supportEmail   String? // e.g. support@ticketnest.uk: emails to it are filed under this app (stage 5)
   reports        DevReport[]
   releases       DevRelease[]
+  hosting        String? // stage 6: where it runs, e.g. "Railway (EU West)", "DigitalOcean App Platform"
+  payments       String? // stage 6: how it takes money, e.g. "Square", "Stripe Connect"
+  revenueSage    Float? // stage 6: revenue a month typed from Sage, for apps with no live feed (£, before VAT)
+  revenueSageMonth String? // stage 6: the month that figure is for, "YYYY-MM"
+  launchItems    DevLaunchItem[]
+  costLinks      DevAppCost[]
+  domainRows     DevDomain[]
+}
+
+// Apps development stage 6 (15 Dec 2026): an app's launch checklist. Starts from a standard list; editable.
+model DevLaunchItem {
+  id        Int       @id @default(autoincrement())
+  appId     Int
+  app       DevApp    @relation(fields: [appId], references: [id], onDelete: Cascade)
+  title     String
+  note      String?
+  done      Boolean   @default(false)
+  doneAt    DateTime?
+  doneBy    String?
+  sortOrder Int       @default(0)
+  createdAt DateTime  @default(now())
+
+  @@index([appId, sortOrder])
+}
+
+// Apps development stage 6: which Software & subscriptions rows an app's costs come from. A subscription linked to
+// several apps is split equally unless a share is set. softwareId points at Software (no foreign key: the register
+// is the Assets area's; a removed subscription simply drops out).
+model DevAppCost {
+  id         Int      @id @default(autoincrement())
+  appId      Int
+  app        DevApp   @relation(fields: [appId], references: [id], onDelete: Cascade)
+  softwareId Int
+  sharePct   Float? // null = equal split across the apps it's linked to
+  createdAt  DateTime @default(now())
+
+  @@unique([appId, softwareId])
+  @@index([softwareId])
+}
+
+// Apps development stage 6: an app's domain, where it's registered and when it renews (stage 9 reminds 30 days ahead).
+model DevDomain {
+  id        Int      @id @default(autoincrement())
+  appId     Int
+  app       DevApp   @relation(fields: [appId], references: [id], onDelete: Cascade)
+  name      String   @unique // e.g. "ticketnest.uk"
+  registrar String? // e.g. "Squarespace"
+  renewsOn  String? // "YYYY-MM-DD"
+  autoRenew Boolean  @default(true)
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([appId])
 }
 
 // Apps development stage 2 (15 Dec 2026): an app's roadmap, Now / Next / Later (and Done)

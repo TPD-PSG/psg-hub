@@ -2,7 +2,7 @@
 // "Can act in the apps" (checked again by /api/apps/dev/<key>).
 import { notFound } from "next/navigation";
 import { appsSpacePage } from "@/lib/appsSpace";
-import { devAppHistory, getDevApp, listDevApps, roadmapFor, whiteboardImport, workFor, reportsFor, releasesFor } from "@/lib/devApps";
+import { devAppHistory, getDevApp, listDevApps, roadmapFor, whiteboardImport, workFor, reportsFor, releasesFor, launchFor, costsFor, domainsFor, revenueFor } from "@/lib/devApps";
 import { AppPage } from "@/components/apps/DevAppsViews";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +19,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!app) notFound();
   const [apps, history, roadmap, wb, work] = await Promise.all([listDevApps(), devAppHistory(app.id), roadmapFor(app.id), app.roadmapMovedAt ? null : whiteboardImport(app.key), workFor(app.id)]);
   const [reports, releases] = await Promise.all([reportsFor(app.id), releasesFor(app.id)]);
+  const [items, costs, domains, revenue] = await Promise.all([launchFor(app.id), costsFor(app.id), domainsFor(app.id, app.domains), tab === "launch" || !tab || tab === "overview" ? revenueFor(app) : Promise.resolve({ source: "none" as const })]);
   const origin = (process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group").replace(/\/$/, "");
-  return <div className="p-4 sm:p-6"><AppPage key={app.key} initial={app} apps={apps} history={history} canManage={user.canManage} base={base} tab={tab ?? "overview"} roadmap={roadmap} whiteboardReady={wb?.items.length ?? 0} work={work} workOpen={Number(item) || null} reports={reports} releases={releases} reportOpenId={Number(report) || null} origin={origin} /></div>;
+  return <div className="p-4 sm:p-6"><AppPage key={app.key} initial={app} apps={apps} history={history} canManage={user.canManage} base={base} tab={tab ?? "overview"} roadmap={roadmap} whiteboardReady={wb?.items.length ?? 0} work={work} workOpen={Number(item) || null} reports={reports} releases={releases} reportOpenId={Number(report) || null} origin={origin} launch={{ items, costs, domains, revenue }} /></div>;
 }

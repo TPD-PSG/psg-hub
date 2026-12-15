@@ -85,6 +85,28 @@ Same door as the rest of the space: admins and PSG staff with the Apps tick may 
   `/api/apps/dev/reports/<id>` (PATCH, DELETE), `…/reports/<id>/roadmap` (POST), `/api/apps/dev/<key>/releases`
   (GET, POST) and `…/releases/<id>` (PATCH, DELETE).
 
+## Stage 6 (15 Dec 2026): launch and money
+
+- Toby's answers (15 Dec): everyone with the Apps tick sees each app's costs (the Software register's own page still
+  shows amounts only to Finance and directors); a subscription linked to several apps is split equally unless a
+  share is set on the link.
+- `DevLaunchItem` (the app's launch checklist: standard 12 items put in the first time it's opened, once per app via
+  Setting `devapps.launchSeeded.<appId>`; tick records who and when). `DevAppCost` (app ↔ Software row, optional
+  `sharePct`; no foreign key to Software, so a removed subscription just drops out). `DevDomain` (name unique across
+  apps, registrar, renewsOn, autoRenew, note; saving one also adds it to the app's `domains` list). `DevApp.hosting`,
+  `payments`, `revenueSage` + `revenueSageMonth` (typed in from Sage for apps with no live feed).
+- Costs: monthly = yearly ÷ 12; app share = `sharePct` or 100 ÷ number of apps linked; cancelled subscriptions count
+  nothing; subscriptions with no cost typed in are flagged ("the total is short").
+- Revenue: the app's live feed (`feedKey`, its Square billing: recurring a month and the last 3 months paid), else
+  the Sage figure, else none. Feeds without a token are never called.
+- Migration data: hosting for psg-hub / stage-door (Railway), nightrun / stagecycle (DigitalOcean); payments Square
+  for the four live apps; "Hub hosting (Railway)" linked to PSG Hub, "DigitalOcean (Night Run, Stagecycle)" to both.
+- Pages: the app's "Launch and money" tab; Overview "Money" panel (costs, revenue, checklist progress); All apps tiles
+  "Open bugs and feedback" and "App costs a month".
+- API: `/api/apps/dev/<key>/launch` (GET, POST), `…/launch/<id>` (PATCH, DELETE), `…/costs` (GET, POST
+  { softwareId, sharePct }), `…/costs/<linkId>` (PATCH { sharePct }, DELETE), `…/domains` (GET, POST),
+  `…/domains/<name>` (DELETE). Hosting, payments and the Sage figure go through PATCH `/api/apps/dev/<key>`.
+
 ## Later stages
 
 2 Roadmaps · 3 Work board and briefs · 4 Dev schedule and Hub notices · 5 Bugs, feedback, support, releases ·

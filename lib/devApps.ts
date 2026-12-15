@@ -6,6 +6,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DEV_APPS_SEED, WHITEBOARDS, columnLabel, describeChange, parseRoadmapImport, toRoadView, toView, type DevAppPatch, type DevAppView, type RoadColumn, type RoadmapPatch, type RoadmapImport, type RoadmapItemView, toWorkView, weeksTaken, workLabel, type WorkItemView, type WorkPatch, type WorkStatus, addDays, dayText, mondayOf, noticeTeamsText, rangeText, toNoticeView, weeksFrom, DEFAULT_EMERGENCIES, type BlockKind, type BlockView, type ClosedWeekView, type NoticePatch, type NoticeView } from "@/lib/devAppsCore";
 import { londonToday } from "@/lib/today";
+import { HOSTING, LAUNCH_CHECKLIST, PAYMENTS, costLine, costTotal, costsMissing, mergeDomains, type AppRevenueView, type CostLineView, type DomainPatch, type DomainView, type LaunchItemView, type LaunchPatch } from "@/lib/devAppsCore";
 import { SUPPORT_EMAILS, matchApp, releaseWhatsNew, reportKindLabel, reportOpen, reportStatusLabel, type ReleasePatch, type ReleaseView, type ReportKind, type ReportPatch, type ReportView } from "@/lib/devAppsCore";
 
 let seeded = false;
@@ -17,7 +18,7 @@ export async function ensureDevApps(): Promise<void> {
       const { domains, ...rest } = s;
       await prisma.devApp.upsert({
         where: { key: s.key }, update: {},
-        create: { ...rest, domains: JSON.stringify(domains ?? []), whiteboardUrl: WHITEBOARDS[s.key] ?? null, supportEmail: SUPPORT_EMAILS[s.key] ?? null, sortOrder: (i + 1) * 10, stageChangedAt: new Date() } as Parameters<typeof prisma.devApp.create>[0]["data"],
+        create: { ...rest, domains: JSON.stringify(domains ?? []), whiteboardUrl: WHITEBOARDS[s.key] ?? null, supportEmail: SUPPORT_EMAILS[s.key] ?? null, hosting: HOSTING[s.key] ?? null, payments: PAYMENTS[s.key] ?? null, sortOrder: (i + 1) * 10, stageChangedAt: new Date() } as Parameters<typeof prisma.devApp.create>[0]["data"],
       });
     }
     await prisma.devAppLog.create({ data: { action: "created", detail: `The ${DEV_APPS_SEED.length} starting apps added`, source: "hub" } });
@@ -548,4 +549,157 @@ export async function deleteRelease(appId: number, id: number, by: DevActor): Pr
   await prisma.devRelease.delete({ where: { id } });
   await log(appId, by, "release", `Release ${rel.version}: removed`);
   return true;
+}
+
+// ── Stage 6: launch and money ──────────────────────────────────────────────────────────────────────────────
+const toLaunchView = (r: { id: number; title: string; note: string | null; done: boolean; doneAt: Date | null; doneBy: string | null; sortOrder: number }): LaunchItemView =>
+  ({ ...r, doneAt: r.doneAt?.toISOString() ?? null });
+
+/** The app's launch checklist. The standard list is put in the first time it's opened (once: removing every item
+ *  doesn't bring them back). */
+export async function launchFor(appId: number): Promise<LaunchItemView[]> {
+  const key = `devapps.launchSeeded.${appId}`;
+  if (!(await prisma.setting.findUnique({ where: { key } }))) {
+    const made = await prisma.setting.create({ data: { key, value: new Date().toISOString() } }).catch(() => null);
+    if (made && !(await prisma.devLaunchItem.count({ where: { appId } })))
+      await prisma.devLaunchItem.createMany({ data: LAUNCH_CHECKLIST.map((title, i) => ({ appId, title, sortOrder: (i + 1) * 10 })) });
+  }
+  return (await prisma.devLaunchItem.findMany({ where: { appId }, orderBy: [{ sortOrder: "asc" }, { id: "asc" }] })).map(toLaunchView);
+}
+
+/** Launch progress for every app that has a checklist (for the All apps board and Overview). */
+export async function launchCounts(): Promise<Record<number, { done: number; total: number }>> {
+  const rows = await prisma.devLaunchItem.groupBy({ by: ["appId", "done"], _count: { _all: true } });
+  const out: Record<number, { done: number; total: number }> = {};
+  for (const r of rows) { const o = (out[r.appId] ??= { done: 0, total: 0 }); o.total += r._count._all; if (r.done) o.done += r._count._all; }
+  return out;
+}
+
+export async function addLaunchItem(appId: number, patch: LaunchPatch, by: DevActor): Promise<LaunchItemView> {
+  const last = await prisma.devLaunchItem.findFirst({ where: { appId }, orderBy: { sortOrder: "desc" }, select: { sortOrder: true } });
+  const r = await prisma.devLaunchItem.create({ data: { appId, title: patch.title!, note: patch.note ?? null, sortOrder: (last?.sortOrder ?? 0) + 10, ...(patch.done ? { done: true, doneAt: new Date(), doneBy: by.name } : {}) } });
+  await log(appId, by, "launch", `Launch checklist: added "${r.title}"`);
+  return toLaunchView(r);
+}
+
+export async function updateLaunchItem(appId: number, id: number, patch: LaunchPatch, by: DevActor): Promise<LaunchItemView | null> {
+  const before = await prisma.devLaunchItem.findFirst({ where: { id, appId } });
+  if (!before) return null;
+  const ticking = patch.done !== undefined && patch.done !== before.done;
+  const r = await prisma.devLaunchItem.update({ where: { id }, data: { ...patch, ...(ticking ? (patch.done ? { doneAt: new Date(), doneBy: by.name } : { doneAt: null, doneBy: null }) : {}) } });
+  if (ticking) await log(appId, by, "launch", `Launch checklist: "${r.title}" ${r.done ? "done" : "not done"}`);
+  return toLaunchView(r);
+}
+
+export async function deleteLaunchItem(appId: number, id: number, by: DevActor): Promise<boolean> {
+  const r = await prisma.devLaunchItem.findFirst({ where: { id, appId } });
+  if (!r) return false;
+  await prisma.devLaunchItem.delete({ where: { id } });
+  await log(appId, by, "launch", `Launch checklist: removed "${r.title}"`);
+  return true;
+}
+
+const SW_SELECT = { id: true, name: true, vendor: true, status: true, period: true, cost: true } as const;
+
+/** Every app's subscriptions from Software & subscriptions, each with its share, plus each app's monthly total. */
+export async function appCosts(appIds?: number[]): Promise<Map<number, { lines: CostLineView[]; monthly: number; missing: number }>> {
+  const links = await prisma.devAppCost.findMany({ orderBy: { id: "asc" } });
+  const sws = new Map((await prisma.software.findMany({ where: { id: { in: [...new Set(links.map(l => l.softwareId))] } }, select: SW_SELECT })).map(s => [s.id, s]));
+  const linkedApps = new Map<number, number>();
+  for (const l of links) if (sws.has(l.softwareId)) linkedApps.set(l.softwareId, (linkedApps.get(l.softwareId) ?? 0) + 1);
+  const out = new Map<number, { lines: CostLineView[]; monthly: number; missing: number }>();
+  for (const l of links) {
+    if (appIds && !appIds.includes(l.appId)) continue;
+    const sw = sws.get(l.softwareId);
+    if (!sw) continue; // the subscription was removed from the register
+    const o = out.get(l.appId) ?? { lines: [], monthly: 0, missing: 0 };
+    o.lines.push(costLine(l, sw, linkedApps.get(l.softwareId) ?? 1));
+    out.set(l.appId, o);
+  }
+  for (const o of out.values()) { o.lines.sort((a, b) => (b.appMonthly ?? -1) - (a.appMonthly ?? -1) || a.name.localeCompare(b.name)); o.monthly = costTotal(o.lines); o.missing = costsMissing(o.lines); }
+  return out;
+}
+export async function costsFor(appId: number) {
+  return (await appCosts([appId])).get(appId) ?? { lines: [], monthly: 0, missing: 0 };
+}
+
+/** The subscriptions an app can be linked to (not cancelled ones). */
+export async function softwareChoices() {
+  return prisma.software.findMany({ where: { status: { not: "cancelled" } }, select: SW_SELECT, orderBy: { name: "asc" } });
+}
+
+export async function linkCost(appId: number, softwareId: number, sharePct: number | null, by: DevActor): Promise<{ ok: true } | { error: string }> {
+  const sw = await prisma.software.findUnique({ where: { id: softwareId }, select: { name: true } });
+  if (!sw) return { error: "That subscription isn't in Software & subscriptions" };
+  if (await prisma.devAppCost.findUnique({ where: { appId_softwareId: { appId, softwareId } } })) return { error: `${sw.name} is already on this app` };
+  await prisma.devAppCost.create({ data: { appId, softwareId, sharePct } });
+  await log(appId, by, "cost", `Cost added: ${sw.name}${sharePct != null ? ` (${sharePct}% share)` : ""}`);
+  return { ok: true };
+}
+
+export async function setCostShare(appId: number, linkId: number, sharePct: number | null, by: DevActor): Promise<boolean> {
+  const l = await prisma.devAppCost.findFirst({ where: { id: linkId, appId } });
+  if (!l) return false;
+  await prisma.devAppCost.update({ where: { id: linkId }, data: { sharePct } });
+  const sw = await prisma.software.findUnique({ where: { id: l.softwareId }, select: { name: true } });
+  await log(appId, by, "cost", `${sw?.name ?? "Subscription"} share: ${sharePct == null ? "split equally" : `${sharePct}%`}`);
+  return true;
+}
+
+export async function unlinkCost(appId: number, linkId: number, by: DevActor): Promise<boolean> {
+  const l = await prisma.devAppCost.findFirst({ where: { id: linkId, appId } });
+  if (!l) return false;
+  await prisma.devAppCost.delete({ where: { id: linkId } });
+  const sw = await prisma.software.findUnique({ where: { id: l.softwareId }, select: { name: true } });
+  await log(appId, by, "cost", `Cost removed: ${sw?.name ?? "a subscription"}`);
+  return true;
+}
+
+/** The app's domains with where they're registered and when they renew. */
+export async function domainsFor(appId: number, names: string[]): Promise<DomainView[]> {
+  const rows = await prisma.devDomain.findMany({ where: { appId }, orderBy: { name: "asc" } });
+  return mergeDomains(names, rows.map(r => ({ id: r.id, name: r.name, registrar: r.registrar, renewsOn: r.renewsOn, autoRenew: r.autoRenew, note: r.note })));
+}
+
+/** Add or change a domain. It also goes on the app's domain list (used to match support emails). */
+export async function saveDomain(appId: number, patch: DomainPatch, by: DevActor): Promise<DomainView | { error: string }> {
+  const other = await prisma.devDomain.findUnique({ where: { name: patch.name } });
+  if (other && other.appId !== appId) return { error: `${patch.name} is already on another app` };
+  const app = await prisma.devApp.findUnique({ where: { id: appId }, select: { domains: true } });
+  if (!app) return { error: "No such app" };
+  const r = await prisma.devDomain.upsert({ where: { name: patch.name }, create: { appId, ...patch }, update: patch });
+  let names: string[] = [];
+  try { names = JSON.parse(app.domains); } catch { /* none */ }
+  if (!names.includes(patch.name)) await prisma.devApp.update({ where: { id: appId }, data: { domains: JSON.stringify([...names, patch.name].slice(0, 12)) } });
+  await log(appId, by, "domain", `Domain ${other ? "changed" : "added"}: ${patch.name}${patch.renewsOn ? `, renews ${dayText(patch.renewsOn, true)}` : ""}`);
+  return { id: r.id, name: r.name, registrar: r.registrar, renewsOn: r.renewsOn, autoRenew: r.autoRenew, note: r.note };
+}
+
+export async function deleteDomain(appId: number, name: string, by: DevActor): Promise<boolean> {
+  const app = await prisma.devApp.findUnique({ where: { id: appId }, select: { domains: true } });
+  if (!app) return false;
+  let names: string[] = [];
+  try { names = JSON.parse(app.domains); } catch { /* none */ }
+  const row = await prisma.devDomain.findFirst({ where: { appId, name } });
+  if (!row && !names.includes(name)) return false;
+  if (row) await prisma.devDomain.delete({ where: { id: row.id } });
+  if (names.includes(name)) await prisma.devApp.update({ where: { id: appId }, data: { domains: JSON.stringify(names.filter(n => n !== name)) } });
+  await log(appId, by, "domain", `Domain removed: ${name}`);
+  return true;
+}
+
+/** The app's revenue: from its live feed (the money it takes through Square) where it has one, otherwise the
+ *  monthly figure typed in from Sage. Amounts in pounds. */
+export async function revenueFor(app: DevAppView): Promise<AppRevenueView> {
+  if (app.feedKey) {
+    const { APPS, isBuilding } = await import("@/lib/appsFeedCore");
+    const def = APPS.find(a => a.key === app.feedKey);
+    if (def && !isBuilding(def)) {
+      const { appResult } = await import("@/lib/appsFeed");
+      const r = await appResult(def);
+      if (r.ok) return { source: "feed", recurring: r.data.money.recurringPence == null ? null : r.data.money.recurringPence / 100, months: r.data.money.months.slice(-3).map(m => ({ month: m.month, paid: m.paidPence / 100, billed: m.billedPence / 100 })), note: r.data.money.note ?? null };
+      if (app.revenueSage == null) return { source: "feed-off", reason: r.reason };
+    }
+  }
+  return app.revenueSage != null ? { source: "sage", monthly: app.revenueSage, month: app.revenueSageMonth } : { source: "none" };
 }

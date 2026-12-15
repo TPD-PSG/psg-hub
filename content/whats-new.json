@@ -1,5 +1,13 @@
 [
  {
+  "key": "apps-dev-launch-and-money",
+  "shippedAt": "2026-12-19T03:20:00.000Z",
+  "area": "hub",
+  "link": "/apps",
+  "title": "PSG Apps: launch checklist, costs, revenue and domains",
+  "summary": "Each app's Launch and money tab has a launch checklist to tick off, its costs a month from Software & subscriptions (a subscription shared by several apps is split equally, or by a share you set), its revenue (from the app itself through Square, or typed in from Sage), where it's hosted, how it takes payments, and its domains with when they renew. The app's Overview shows its costs and revenue a month, and All apps shows the total app costs and open bugs."
+ },
+ {
   "key": "apps-dev-bugs-feedback-releases",
   "shippedAt": "2026-12-19T03:10:00.000Z",
   "area": "hub",

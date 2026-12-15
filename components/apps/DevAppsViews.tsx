@@ -7,10 +7,11 @@ import Image from "next/image";
 import { useMemo, useState } from "react";
 import { ArrowRight, ExternalLink, Pin, PinOff, Pencil } from "lucide-react";
 import { fmtTime } from "@/lib/format";
-import { DEV_GROUPS, DEV_STAGES, groupLabel, linksFor, nextStage, stageLabel, type DevAppView, type DevGroup, type DevStage, type RoadmapItemView, type WorkItemView, type ReportView, type ReleaseView, reportOpen, weekText, workLabel } from "@/lib/devAppsCore";
+import { DEV_GROUPS, DEV_STAGES, groupLabel, linksFor, nextStage, stageLabel, type DevAppView, type DevGroup, type DevStage, type RoadmapItemView, type WorkItemView, type ReportView, type ReleaseView, type AppRevenueView, type CostLineView, type DomainView, type LaunchItemView, launchProgress, pounds, revenueMonthly, reportOpen, weekText, workLabel } from "@/lib/devAppsCore";
 import { RoadmapTab } from "@/components/apps/DevRoadmap";
 import { WorkTab } from "@/components/apps/DevWork";
 import { ReleasesTab } from "@/components/apps/DevReports";
+import { LaunchTab } from "@/components/apps/DevLaunch";
 import { Panel, SidePanel, Tile, btnGhost, btnGhostStyle, btnSolid, btnSolidStyle, card, inputCls, inputStyle, muted, bad } from "@/components/apps/AppsUi";
 
 // ── Small pieces ──────────────────────────────────────────────────────────────────────────────────────────
@@ -55,7 +56,7 @@ function AppCard({ app, href, draggable, onDragStart, extra }: { app: DevAppView
 }
 
 // ── All apps ──────────────────────────────────────────────────────────────────────────────────────────────
-export function AllAppsBoard({ initial, canManage, base }: { initial: DevAppView[]; canManage: boolean; base: string }) {
+export function AllAppsBoard({ initial, canManage, base, money }: { initial: DevAppView[]; canManage: boolean; base: string; money?: { costs: number; missing: number; open: number; urgent: number } }) {
   const [apps, setApps] = useState(initial);
   const [view, setView] = useState<"stage" | "group">("stage");
   const [dragKey, setDragKey] = useState<string | null>(null);
@@ -96,11 +97,13 @@ export function AllAppsBoard({ initial, canManage, base }: { initial: DevAppView
           ))}
         </div>
       </header>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className={`grid grid-cols-2 gap-3 ${money ? "lg:grid-cols-3 xl:grid-cols-6" : "lg:grid-cols-4"}`}>
         <Tile label="Apps" value={apps.length} sub={`${apps.length - psgCount} apps + ${psgCount} PSG products`} />
         <Tile label="Launching" value={launching.length} sub={launching.map(a => a.name).join(", ") || "none"} />
         <Tile label="Live" value={live.length} sub={live.map(a => a.name).join(", ") || "none"} />
         <Tile label="Being built" value={apps.filter(a => a.stage === "building").length} sub={apps.filter(a => a.stage === "building").map(a => a.name).join(", ") || "none"} />
+        {money && <Tile label="Open bugs and feedback" value={money.open} sub={money.urgent ? `${money.urgent} urgent` : "none urgent"} />}
+        {money && <Tile label="App costs a month" value={pounds(money.costs)} sub={money.missing ? `${money.missing} subscription${money.missing > 1 ? "s" : ""} with no cost yet` : "from Software & subscriptions"} />}
       </div>
       {error && <p role="alert" className="text-sm m-0" style={bad}>{error}</p>}
       {view === "stage" ? (
@@ -226,7 +229,8 @@ const Ext = ({ href, children }: { href: string; children: React.ReactNode }) =>
   <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 no-underline" style={{ color: "#C9D2F0" }}>{children}<ExternalLink size={12} aria-hidden /></a>
 );
 
-export function AppPage({ initial, apps, history: firstHistory, canManage, base, tab, roadmap, whiteboardReady, work = [], workOpen = null, reports = [], releases = [], reportOpenId = null, origin = "" }: { initial: DevAppView; apps: DevAppView[]; history: HistoryLine[]; canManage: boolean; base: string; tab: string; roadmap: RoadmapItemView[]; whiteboardReady: number; work?: WorkItemView[]; workOpen?: number | null; reports?: ReportView[]; releases?: ReleaseView[]; reportOpenId?: number | null; origin?: string }) {
+export function AppPage({ initial, apps, history: firstHistory, canManage, base, tab, roadmap, whiteboardReady, work = [], workOpen = null, reports = [], releases = [], reportOpenId = null, origin = "", launch }: { initial: DevAppView; apps: DevAppView[]; history: HistoryLine[]; canManage: boolean; base: string; tab: string; roadmap: RoadmapItemView[]; whiteboardReady: number; work?: WorkItemView[]; workOpen?: number | null; reports?: ReportView[]; releases?: ReleaseView[]; reportOpenId?: number | null; origin?: string;
+  launch?: { items: LaunchItemView[]; costs: { lines: CostLineView[]; monthly: number; missing: number }; domains: DomainView[]; revenue: AppRevenueView } }) {
   const [app, setApp] = useState(initial);
   const [history, setHistory] = useState(firstHistory);
   const [editing, setEditing] = useState(false);
@@ -281,6 +285,8 @@ export function AppPage({ initial, apps, history: firstHistory, canManage, base,
 
       {current.key === "roadmap" ? (
         <RoadmapTab app={app} initial={roadmap} whiteboardReady={whiteboardReady} canManage={canManage} />
+      ) : current.key === "launch" && launch ? (
+        <LaunchTab app={app} initialItems={launch.items} initialCosts={launch.costs} initialDomains={launch.domains} revenue={launch.revenue} canManage={canManage} />
       ) : current.key === "releases" ? (
         <ReleasesTab app={app} initialReports={reports} initialReleases={releases} canManage={canManage} openId={reportOpenId} origin={origin} />
       ) : current.key === "work" ? (
@@ -323,6 +329,18 @@ export function AppPage({ initial, apps, history: firstHistory, canManage, base,
                 </li>)}
               </ul>
             </Panel>
+            {launch && (() => {
+              const p = launchProgress(launch.items), rev = revenueMonthly(launch.revenue);
+              return (
+                <Panel title="Money" right={<Link href={`${base}/apps/app/${app.key}?tab=launch`} className="text-sm font-bold no-underline" style={{ color: "#C9D2F0" }}>Launch and money →</Link>}>
+                  <dl className="text-sm m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                    <dt style={muted}>Costs a month</dt><dd className="m-0 text-white font-bold">{pounds(launch.costs.monthly)}{launch.costs.missing ? <span className="font-normal text-xs" style={muted}> ({launch.costs.missing} without a cost yet)</span> : null}</dd>
+                    <dt style={muted}>Revenue a month</dt><dd className="m-0 text-white">{rev == null ? "—" : pounds(rev)}{launch.revenue.source === "sage" ? <span className="text-xs" style={muted}> from Sage</span> : null}</dd>
+                    {(app.stage === "launching" || p.done > 0) && <><dt style={muted}>Launch checklist</dt><dd className="m-0 text-white">{p.done} of {p.total} done</dd></>}
+                  </dl>
+                </Panel>
+              );
+            })()}
             <Panel title="Bugs and feedback" right={<Link href={`${base}/apps/app/${app.key}?tab=releases`} className="text-sm font-bold no-underline" style={{ color: "#C9D2F0" }}>All →</Link>}
               note={openReports.length ? undefined : `Nothing open.${releases[0] ? ` Last release ${releases[0].version}.` : ""}`}>
               {openReports.length > 0 && <p className="text-sm m-0 text-white">{openReports.filter(r => r.kind === "bug").length} bugs, {openReports.filter(r => r.kind === "feedback").length} feedback, {openReports.filter(r => r.kind === "support").length} support{openReports.some(r => r.urgent) ? <strong style={{ color: "#FFB4A8" }}> · {openReports.filter(r => r.urgent).length} urgent</strong> : null}{releases[0] ? <span style={muted}> · last release {releases[0].version}</span> : null}</p>}

@@ -111,6 +111,21 @@ export default async () => {
   const wn = C.releaseWhatsNew({ name: "PSG Hub" }, { version: "v2.3", notes: ["Dev schedule", "Hub notices."] });
   ok(wn.title === "PSG Hub v2.3" && wn.summary === "Dev schedule. Hub notices.", "a PSG Hub release's What's new note");
 
+  // ── Stage 6: launch and money ──
+  const sw = (cost, period = "month", status = "keep") => ({ name: "ZZ sub", vendor: null, status, period, cost });
+  const cl1 = C.costLine({ id: 1, softwareId: 9, sharePct: null }, sw(60), 2), cl2 = C.costLine({ id: 2, softwareId: 8, sharePct: null }, sw(120, "year"), 1);
+  ok(cl1.sharePct === 50 && cl1.appMonthly === 30 && !cl1.shareSet && cl2.monthly === 10 && cl2.appMonthly === 10 && C.costTotal([cl1, cl2]) === 40, "a subscription on two apps is split equally; yearly costs count a twelfth a month");
+  const cl3 = C.costLine({ id: 3, softwareId: 9, sharePct: 25 }, sw(60), 2), cl4 = C.costLine({ id: 4, softwareId: 7, sharePct: null }, sw(50, "month", "cancelled"), 1), cl5 = C.costLine({ id: 5, softwareId: 6, sharePct: null }, sw(null), 1);
+  ok(cl3.appMonthly === 15 && cl3.shareSet && cl4.appMonthly === null && cl5.appMonthly === null && C.costsMissing([cl3, cl4, cl5]) === 1 && C.costTotal([cl3, cl4, cl5]) === 15, "a set share wins; cancelled counts nothing; no cost typed in is flagged");
+  ok(C.parseShare("").sharePct === null && C.parseShare("33.3%").sharePct === 33.3 && C.parseShare("0").error && C.parseShare("150").error, "shares are 1 to 100%, empty = split equally");
+  ok(C.parseDomain({ name: "https://Ticketnest.uk/orders", renewsOn: "2027-03-01", autoRenew: false }).patch?.name === "ticketnest.uk" && C.parseDomain({ name: "nope" }).error && C.parseDomain({ name: "a.uk", renewsOn: "1 March" }).error, "domains checked (https and the page taken off), with a renewal date");
+  const md = C.mergeDomains(["a.uk", "b.uk"], [{ id: 1, name: "b.uk", registrar: "Squarespace", renewsOn: "2027-01-01", autoRenew: true, note: null }, { id: 2, name: "c.uk", registrar: null, renewsOn: null, autoRenew: true, note: null }]);
+  ok(md.map(d => d.name).join() === "a.uk,b.uk,c.uk" && md[0].id === null && md[1].registrar === "Squarespace", "the app's domain list and the renewal details come together");
+  ok(C.LAUNCH_CHECKLIST.length >= 10 && C.parseLaunchItem({ title: "" }, true).error && C.parseLaunchItem({ done: true }).patch.done === true && C.launchProgress([{ done: true }, { done: false }]).done === 1, "the launch checklist and its items");
+  const mp = C.parseDevAppPatch({ hosting: "Railway", payments: "Square", revenueSage: "£1,250.50", revenueSageMonth: "2026-11" });
+  ok(mp.patch?.hosting === "Railway" && mp.patch.revenueSage === 1250.5 && mp.patch.revenueSageMonth === "2026-11" && C.parseDevAppPatch({ revenueSage: "lots" }).error && C.parseDevAppPatch({ revenueSageMonth: "Nov" }).error && C.parseDevAppPatch({ revenueSage: "" }).patch.revenueSage === null, "hosting, payments and a Sage revenue figure");
+  ok(C.revenueMonthly({ source: "feed", recurring: 900, months: [], note: null }) === 900 && C.revenueMonthly({ source: "sage", monthly: 300, month: null }) === 300 && C.revenueMonthly({ source: "none" }) === null && C.pounds(1250.5) === "£1,250.50" && C.pounds(40) === "£40", "revenue a month, from the feed or Sage");
+
   // ── Through the API (needs the dev server) ──
   const api = await run("apps-dev", async ({ db, users, login, anon, check, results: r }) => {
     const member = users.find(u => u.role === "member");
@@ -288,7 +303,62 @@ export default async () => {
       if (note) await db.releaseNote.delete({ where: { id: note.id } });
       await db.devApp.update({ where: { id: foyer.id }, data: { supportEmail: oldSupport } });
       await check("admin", "remove a report", admin(`/api/apps/dev/reports/${lost.report.id}`, { method: "DELETE" }), 200);
+
+      // Stage 6: launch checklist, costs from Software & subscriptions, domains, hosting and revenue
+      const seededKey = `devapps.launchSeeded.${foyer.id}`;
+      const hadSeed = !!(await db.setting.findUnique({ where: { key: seededKey } }));
+      const lc = await (await m("/api/apps/dev/the-foyer/launch")).json();
+      r.push(`${lc.items?.length >= 10 ? "PASS" : "FAIL"}  the launch checklist starts with the standard list (${lc.items?.length})`);
+      await check("member", "tick a launch item without Can act", m(`/api/apps/dev/the-foyer/launch/${lc.items[0].id}`, { method: "PATCH", body: JSON.stringify({ done: true }) }), 403);
+      const tick = await (await admin(`/api/apps/dev/the-foyer/launch/${lc.items[0].id}`, { method: "PATCH", body: JSON.stringify({ done: true }) })).json();
+      r.push(`${tick.item?.done && tick.item.doneBy && tick.item.doneAt ? "PASS" : "FAIL"}  ticking an item records who and when`);
+      const added = await (await admin("/api/apps/dev/the-foyer/launch", { method: "POST", body: JSON.stringify({ title: "ZZ press night tickets" }) })).json();
+      await check("admin", "remove a launch item", admin(`/api/apps/dev/the-foyer/launch/${added.item.id}`, { method: "DELETE" }), 200);
+      const s1 = await db.software.create({ data: { name: "ZZ shared hosting", cost: 60, period: "month" } });
+      const s2 = await db.software.create({ data: { name: "ZZ foyer domain", cost: 120, period: "year" } });
+      const house = await db.devApp.findUnique({ where: { key: "house-seats" } });
+      await check("member", "see The Foyer's costs with the Apps tick", m("/api/apps/dev/the-foyer/costs"), 200);
+      await check("member", "link a subscription without Can act", m("/api/apps/dev/the-foyer/costs", { method: "POST", body: JSON.stringify({ softwareId: s1.id }) }), 403);
+      await check("admin", "link shared hosting to The Foyer", admin("/api/apps/dev/the-foyer/costs", { method: "POST", body: JSON.stringify({ softwareId: s1.id }) }), 201);
+      await check("admin", "…and to House Seats", admin("/api/apps/dev/house-seats/costs", { method: "POST", body: JSON.stringify({ softwareId: s1.id }) }), 201);
+      await check("admin", "…but not twice", admin("/api/apps/dev/the-foyer/costs", { method: "POST", body: JSON.stringify({ softwareId: s1.id }) }), 400);
+      const c2 = await (await admin("/api/apps/dev/the-foyer/costs", { method: "POST", body: JSON.stringify({ softwareId: s2.id }) })).json();
+      r.push(`${c2.costs?.monthly === 40 ? "PASS" : "FAIL"}  The Foyer costs £40 a month: half the £60 hosting plus £120 a year (${c2.costs?.monthly})`);
+      const viewC = await (await m("/api/apps/dev/the-foyer/costs")).json();
+      r.push(`${viewC.costs?.monthly === 40 && viewC.costs.lines.every(l => l.cost != null) && viewC.choices.length === 0 ? "PASS" : "FAIL"}  everyone with the Apps tick sees the costs (Toby, 15 Dec)`);
+      const hostLink = c2.costs.lines.find(l => l.softwareId === s1.id);
+      const shared = await (await admin(`/api/apps/dev/the-foyer/costs/${hostLink.linkId}`, { method: "PATCH", body: JSON.stringify({ sharePct: 25 }) })).json();
+      r.push(`${shared.costs?.monthly === 25 ? "PASS" : "FAIL"}  a 25% share of the hosting makes it £25`);
+      await check("admin", "a share over 100%", admin(`/api/apps/dev/the-foyer/costs/${hostLink.linkId}`, { method: "PATCH", body: JSON.stringify({ sharePct: 120 }) }), 400);
+      const pageHtml = await (await admin("/api/apps/dev/the-foyer/costs")).json();
+      r.push(`${pageHtml.costs.lines.length === 2 ? "PASS" : "FAIL"}  both subscriptions are on The Foyer`);
+      await db.software.update({ where: { id: s1.id }, data: { status: "cancelled" } });
+      const afterCancel = await (await admin("/api/apps/dev/the-foyer/costs")).json();
+      r.push(`${afterCancel.costs?.monthly === 10 ? "PASS" : "FAIL"}  a cancelled subscription stops counting`);
+      const un = await (await admin(`/api/apps/dev/the-foyer/costs/${hostLink.linkId}`, { method: "DELETE" })).json();
+      r.push(`${un.costs?.lines.length === 1 && await db.software.count({ where: { id: s1.id } }) === 1 ? "PASS" : "FAIL"}  taking a subscription off the app leaves it in the register`);
+      const oldFoyer = await db.devApp.findUnique({ where: { id: foyer.id }, select: { domains: true, hosting: true, payments: true, revenueSage: true, revenueSageMonth: true } });
+      const dom = await (await admin("/api/apps/dev/the-foyer/domains", { method: "POST", body: JSON.stringify({ name: "zz-foyer-test.example", registrar: "Squarespace", renewsOn: "2027-01-10" }) })).json();
+      const foyerNow = await db.devApp.findUnique({ where: { id: foyer.id } });
+      r.push(`${dom.domain?.renewsOn === "2027-01-10" && JSON.parse(foyerNow.domains).includes("zz-foyer-test.example") ? "PASS" : "FAIL"}  a domain with its renewal date joins the app's domains`);
+      await check("admin", "the same domain on another app", admin("/api/apps/dev/house-seats/domains", { method: "POST", body: JSON.stringify({ name: "zz-foyer-test.example" }) }), 400);
+      await check("member", "add a domain without Can act", m("/api/apps/dev/the-foyer/domains", { method: "POST", body: JSON.stringify({ name: "zz-other.example" }) }), 403);
+      await check("admin", "remove the domain", admin("/api/apps/dev/the-foyer/domains/zz-foyer-test.example", { method: "DELETE" }), 200);
+      const foyerAfter = await db.devApp.findUnique({ where: { id: foyer.id } });
+      r.push(`${!JSON.parse(foyerAfter.domains).includes("zz-foyer-test.example") && !(await db.devDomain.count({ where: { name: "zz-foyer-test.example" } })) ? "PASS" : "FAIL"}  …and it's gone from both`);
+      const money = await (await admin("/api/apps/dev/the-foyer", { method: "PATCH", body: JSON.stringify({ hosting: "ZZ Railway", payments: "Square", revenueSage: "250", revenueSageMonth: "2026-11" }) })).json();
+      r.push(`${money.app?.hosting === "ZZ Railway" && money.app.revenueSage === 250 ? "PASS" : "FAIL"}  hosting, payments and Sage revenue saved on the app`);
+      await db.devApp.update({ where: { id: foyer.id }, data: oldFoyer });
+      await db.devAppCost.deleteMany({ where: { softwareId: { in: [s1.id, s2.id] } } });
+      await db.software.deleteMany({ where: { id: { in: [s1.id, s2.id] } } });
+      await db.devAppLog.deleteMany({ where: { appId: { in: [foyer.id, house?.id ?? 0] }, action: { in: ["launch", "cost", "domain", "edit"] }, userId: { in: users.map(u => u.id) } } });
+      if (!hadSeed) { await db.devLaunchItem.deleteMany({ where: { appId: foyer.id } }); await db.setting.deleteMany({ where: { key: seededKey } }); }
+      else await db.devLaunchItem.update({ where: { id: lc.items[0].id }, data: { done: lc.items[0].done, doneAt: lc.items[0].doneAt ? new Date(lc.items[0].doneAt) : null, doneBy: lc.items[0].doneBy } });
     } finally {
+      await db.devAppCost.deleteMany({ where: { softwareId: { in: (await db.software.findMany({ where: { name: { startsWith: "ZZ" } }, select: { id: true } })).map(x => x.id) } } }).catch(() => {});
+      await db.software.deleteMany({ where: { name: { startsWith: "ZZ" } } }).catch(() => {});
+      await db.devDomain.deleteMany({ where: { name: { startsWith: "zz-" } } }).catch(() => {});
+      await db.devLaunchItem.deleteMany({ where: { title: { startsWith: "ZZ" } } }).catch(() => {});
       await db.notification.deleteMany({ where: { title: { contains: "ZZ" }, kind: "app_report" } }).catch(() => {});
       await db.devReport.deleteMany({ where: { OR: [{ title: { startsWith: "ZZ" } }, { fromEmail: { startsWith: "zz-" } }] } });
       await db.devRelease.deleteMany({ where: { version: { startsWith: "ZZ" } } });

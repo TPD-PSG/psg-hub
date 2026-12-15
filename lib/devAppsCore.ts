@@ -40,10 +40,14 @@ export type DevAppView = {
   feedKey: string | null; pinned: boolean; sortOrder: number; stageChangedAt: string | null; updatedAt: string;
   whiteboardUrl: string | null; roadmapMovedAt: string | null; // stage 2
   supportEmail: string | null; // stage 5
+  hosting: string | null; payments: string | null; revenueSage: number | null; revenueSageMonth: string | null; // stage 6
 };
 
 /** Support addresses known when the apps were first added (stage 5); the rest are typed on each app's page. */
 export const SUPPORT_EMAILS: Record<string, string> = { ticketnest: "support@ticketnest.uk" };
+/** Stage 6: where the running apps are hosted and how they take money, where known (new databases). */
+export const HOSTING: Record<string, string> = { "psg-hub": "Railway (EU West, Amsterdam)", "stage-door": "Railway (EU West, Amsterdam)", nightrun: "DigitalOcean App Platform", stagecycle: "DigitalOcean App Platform" };
+export const PAYMENTS: Record<string, string> = { "x-over": "Square", "stage-door": "Square", stagecycle: "Square", nightrun: "Square" };
 
 /** Initials for an app without an icon: "Ticketnest" → "TN" is given; otherwise first letters of up to two words. */
 export function initialsFor(name: string, given?: string | null): string {
@@ -146,12 +150,13 @@ export function linksFor(key: string): { other: string; note: string; dir: "out"
 }
 
 // ── Checking an edit ──────────────────────────────────────────────────────────────────────────────────────
-const TEXT_FIELDS = ["name", "tagline", "whatItDoes", "whoUses", "money", "company", "repo", "nextMilestone", "target", "initials"] as const;
+const TEXT_FIELDS = ["name", "tagline", "whatItDoes", "whoUses", "money", "company", "repo", "nextMilestone", "target", "initials", "hosting", "payments"] as const;
 const URL_FIELDS = ["testUrl", "liveUrl"] as const;
 export const FIELD_LABEL: Record<string, string> = {
   name: "Name", tagline: "Short line", whatItDoes: "What it does", whoUses: "Who uses it", money: "Money", company: "Company",
   repo: "Repo", nextMilestone: "Next milestone", target: "Target", initials: "Initials", testUrl: "Test link", liveUrl: "Live link",
   domains: "Domains", stage: "Stage", group: "Group", pinned: "Pinned", iconUrl: "Icon", colour: "Colour", supportEmail: "Support email",
+  hosting: "Hosting", payments: "Payments", revenueSage: "Revenue a month (Sage)", revenueSageMonth: "Sage month",
 };
 const clean = (v: unknown, max: number): string | null => {
   if (v == null) return null;
@@ -184,6 +189,7 @@ export type DevAppPatch = Partial<{
   name: string; tagline: string | null; whatItDoes: string | null; whoUses: string | null; money: string | null; company: string | null;
   repo: string | null; nextMilestone: string | null; target: string | null; initials: string | null; testUrl: string | null; liveUrl: string | null;
   domains: string; stage: DevStage; group: DevGroup; pinned: boolean; colour: string | null; supportEmail: string | null;
+  hosting: string | null; payments: string | null; revenueSage: number | null; revenueSageMonth: string | null;
 }>;
 /** Turn what the browser sent into a safe change, or say what's wrong. Unknown fields are ignored. */
 export function parseDevAppPatch(body: unknown): { patch: DevAppPatch } | { error: string } {
@@ -214,6 +220,17 @@ export function parseDevAppPatch(body: unknown): { patch: DevAppPatch } | { erro
     if (e && !isEmail(e)) return { error: "Support email doesn't look like an email address" };
     patch.supportEmail = e;
   }
+  if ("revenueSage" in b) {
+    const raw = b.revenueSage == null ? "" : String(b.revenueSage).replace(/[£,\s]/g, "");
+    const n = raw === "" ? null : Number(raw);
+    if (n !== null && (!Number.isFinite(n) || n < 0 || n > 1e7)) return { error: "Revenue a month is a sum of money" };
+    patch.revenueSage = n === null ? null : Math.round(n * 100) / 100;
+  }
+  if ("revenueSageMonth" in b) {
+    const m = clean(b.revenueSageMonth, 7);
+    if (m && !/^\d{4}-(0[1-9]|1[0-2])$/.test(m)) return { error: "Pick the month the Sage figure is for" };
+    patch.revenueSageMonth = m;
+  }
   if ("colour" in b) { const c = clean(b.colour, 7); if (c && !/^#[0-9a-fA-F]{6}$/.test(c)) return { error: "Colour should be like #1FA6A0" }; patch.colour = c; }
   return Object.keys(patch).length ? { patch } : { error: "Nothing to save" };
 }
@@ -234,13 +251,14 @@ export function describeChange(before: Record<string, unknown>, patch: DevAppPat
 }
 
 /** The database row as the pages see it. */
-export function toView(r: { id: number; key: string; name: string; group: string; stage: string; tagline: string | null; whatItDoes: string | null; whoUses: string | null; money: string | null; company: string | null; domains: string; repo: string | null; testUrl: string | null; liveUrl: string | null; iconUrl: string | null; initials: string | null; colour: string | null; nextMilestone: string | null; target: string | null; feedKey: string | null; pinned: boolean; sortOrder: number; stageChangedAt: Date | null; updatedAt: Date; whiteboardUrl?: string | null; roadmapMovedAt?: Date | null; supportEmail?: string | null }): DevAppView {
+export function toView(r: { id: number; key: string; name: string; group: string; stage: string; tagline: string | null; whatItDoes: string | null; whoUses: string | null; money: string | null; company: string | null; domains: string; repo: string | null; testUrl: string | null; liveUrl: string | null; iconUrl: string | null; initials: string | null; colour: string | null; nextMilestone: string | null; target: string | null; feedKey: string | null; pinned: boolean; sortOrder: number; stageChangedAt: Date | null; updatedAt: Date; whiteboardUrl?: string | null; roadmapMovedAt?: Date | null; supportEmail?: string | null; hosting?: string | null; payments?: string | null; revenueSage?: number | null; revenueSageMonth?: string | null }): DevAppView {
   let domains: string[] = [];
   try { const d = JSON.parse(r.domains); if (Array.isArray(d)) domains = d.filter(x => typeof x === "string"); } catch { /* keep none */ }
   return {
     ...r, group: (GROUP_KEYS.includes(r.group as DevGroup) ? r.group : "psg") as DevGroup, stage: (STAGE_KEYS.includes(r.stage as DevStage) ? r.stage : "ideas") as DevStage,
     domains, initials: initialsFor(r.name, r.initials), stageChangedAt: r.stageChangedAt?.toISOString() ?? null, updatedAt: r.updatedAt.toISOString(),
     whiteboardUrl: r.whiteboardUrl ?? null, roadmapMovedAt: r.roadmapMovedAt?.toISOString() ?? null, supportEmail: r.supportEmail ?? null,
+    hosting: r.hosting ?? null, payments: r.payments ?? null, revenueSage: r.revenueSage ?? null, revenueSageMonth: r.revenueSageMonth ?? null,
   };
 }
 
@@ -614,3 +632,82 @@ export function parseRelease(body: unknown, create = false): { patch: ReleasePat
 export function releaseWhatsNew(app: { name: string }, r: { version: string; notes: string[] }): { title: string; summary: string } {
   return { title: `${app.name} ${r.version}`.slice(0, 120), summary: r.notes.map(n => (/[.!?]$/.test(n) ? n : `${n}.`)).join(" ").slice(0, 1200) };
 }
+
+// ── Stage 6: launch and money ──────────────────────────────────────────────────────────────────────────────
+/** The standard launch checklist every app starts with (edit, add or remove on the app's page). */
+export const LAUNCH_CHECKLIST: string[] = [
+  "Domain bought and pointing at the live site",
+  "Secure address (https) working on every domain",
+  "Privacy policy and terms published (with version and date)",
+  "Payments taking real money: a test purchase made and refunded",
+  "Support email set up and reaching the Hub",
+  "Report a problem link in the app",
+  "Backups switched on and a restore tried",
+  "Uptime check set up",
+  "Sign-up, sign-in and password reset tried on a phone",
+  "App Store and Google Play listings (if it's a phone app)",
+  "Cookie banner and analytics",
+  "Launch announcement ready with Marketing",
+];
+
+export type LaunchItemView = { id: number; title: string; note: string | null; done: boolean; doneAt: string | null; doneBy: string | null; sortOrder: number };
+export type LaunchPatch = Partial<{ title: string; note: string | null; done: boolean }>;
+export function parseLaunchItem(body: unknown, creating = false): { patch: LaunchPatch } | { error: string } {
+  if (!body || typeof body !== "object") return { error: "Nothing to save" };
+  const b = body as Record<string, unknown>;
+  const patch: LaunchPatch = {};
+  if ("title" in b || creating) { const t = clean(b.title, 200); if (!t) return { error: "Say what needs doing" }; patch.title = t; }
+  if ("note" in b) patch.note = clean(b.note, 600);
+  if ("done" in b) patch.done = b.done === true;
+  return Object.keys(patch).length ? { patch } : { error: "Nothing to save" };
+}
+export const launchProgress = (items: { done: boolean }[]) => ({ done: items.filter(i => i.done).length, total: items.length });
+
+/** One subscription's line on an app: its monthly cost (yearly ÷ 12), this app's share, and what that comes to.
+ *  No share set = split equally across the apps it's linked to. A cancelled subscription counts nothing. */
+export type CostLineView = { linkId: number; softwareId: number; name: string; vendor: string | null; status: string; period: string; cost: number | null; monthly: number | null; sharePct: number; shareSet: boolean; linkedApps: number; appMonthly: number | null };
+export function costLine(link: { id: number; softwareId: number; sharePct: number | null }, sw: { name: string; vendor: string | null; status: string; period: string; cost: number | null }, linkedApps: number): CostLineView {
+  const monthly = sw.cost == null ? null : sw.period === "year" ? sw.cost / 12 : sw.cost;
+  const sharePct = link.sharePct ?? Math.round((100 / Math.max(1, linkedApps)) * 100) / 100;
+  const appMonthly = monthly == null || sw.status === "cancelled" ? null : Math.round(monthly * (sharePct / 100) * 100) / 100;
+  return { linkId: link.id, softwareId: link.softwareId, name: sw.name, vendor: sw.vendor, status: sw.status, period: sw.period, cost: sw.cost, monthly: monthly == null ? null : Math.round(monthly * 100) / 100, sharePct, shareSet: link.sharePct != null, linkedApps, appMonthly };
+}
+export const costTotal = (lines: CostLineView[]) => Math.round(lines.reduce((t, l) => t + (l.appMonthly ?? 0), 0) * 100) / 100;
+/** Lines with no cost typed in yet (so the total is short). */
+export const costsMissing = (lines: CostLineView[]) => lines.filter(l => l.status !== "cancelled" && l.cost == null).length;
+
+export function parseShare(v: unknown): { sharePct: number | null } | { error: string } {
+  if (v == null || v === "") return { sharePct: null };
+  const n = Number(String(v).replace(/[%\s]/g, ""));
+  if (!Number.isFinite(n) || n <= 0 || n > 100) return { error: "A share is between 1 and 100%" };
+  return { sharePct: Math.round(n * 100) / 100 };
+}
+
+export const pounds = (n: number | null | undefined) => n == null ? "—" : `£${n.toLocaleString("en-GB", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
+
+export type DomainView = { id: number | null; name: string; registrar: string | null; renewsOn: string | null; autoRenew: boolean; note: string | null };
+export type DomainPatch = { name: string; registrar: string | null; renewsOn: string | null; autoRenew: boolean; note: string | null };
+export function parseDomain(body: unknown): { patch: DomainPatch } | { error: string } {
+  if (!body || typeof body !== "object") return { error: "Nothing to save" };
+  const b = body as Record<string, unknown>;
+  const name = cleanDomain(b.name);
+  if (!name) return { error: "A domain looks like ticketnest.uk" };
+  const renewsOn = clean(b.renewsOn, 10);
+  if (renewsOn && (!/^\d{4}-\d{2}-\d{2}$/.test(renewsOn) || Number.isNaN(Date.parse(renewsOn)))) return { error: "Pick the renewal date" };
+  return { patch: { name, registrar: clean(b.registrar, 80), renewsOn, autoRenew: b.autoRenew !== false, note: clean(b.note, 400) } };
+}
+/** The app's domains: every name on the app (stage 1's list) with its renewal details where they've been added. */
+export function mergeDomains(names: string[], rows: DomainView[]): DomainView[] {
+  const by = new Map(rows.map(r => [r.name, r]));
+  const list = names.map(n => by.get(n) ?? { id: null, name: n, registrar: null, renewsOn: null, autoRenew: true, note: null });
+  for (const r of rows) if (!names.includes(r.name)) list.push(r);
+  return list;
+}
+
+export type AppRevenueView =
+  | { source: "feed"; recurring: number | null; months: { month: string; paid: number; billed: number }[]; note: string | null }
+  | { source: "feed-off"; reason: string }
+  | { source: "sage"; monthly: number; month: string | null }
+  | { source: "none" };
+/** Revenue a month for the sums: the app's recurring figure, or the Sage one. */
+export const revenueMonthly = (r: AppRevenueView) => (r.source === "feed" ? r.recurring : r.source === "sage" ? r.monthly : null);

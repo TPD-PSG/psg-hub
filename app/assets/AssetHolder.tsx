@@ -60,6 +60,9 @@ export default function AssetHolder({ asset, issues, onChange }: { asset: AssetR
             : <span style={{ color: "#F2C46B" }}>Not signed for yet{open.userId ? ": it's in their Waiting on you." : "."}</span>}
         </p>
       ) : <p className="text-sm m-0" style={muted}>No one: it&apos;s {asset.location ? `at ${asset.location}` : "not issued"}.</p>}
+      {!open && asset.setAsides?.[0] && (
+        <p className="text-sm m-0" style={{ color: "#C9D2F0" }}>Set aside for {asset.setAsides[0].personName}{asset.setAsides[0].startDate ? `, starting ${fmtDate(asset.setAsides[0].startDate)}` : ""}. Issue it to them on the day (see <Link href="/assets/starters" style={{ color: "#C9D2F0" }}>Starters and leavers</Link>).</p>
+      )}
 
       {mode === "issue" && (
         <form onSubmit={issue} className="grid gap-3 p-3 rounded-lg" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", background: "rgba(255,255,255,0.04)" }}>

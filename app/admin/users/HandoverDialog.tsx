@@ -6,7 +6,7 @@ import { Modal } from "@/components/Modal";
 import type { User } from "./UsersView";
 
 type Kind = { key: string; label: string; count: number; byDefault: boolean };
-type Summary = { kinds: Kind[]; trainerOn: string[] };
+type Summary = { kinds: Kind[]; trainerOn: string[]; kit?: { number: string; name: string }[] };
 
 export default function HandoverDialog({ user, users, onClose, onDone }: { user: User; users: User[]; onClose: () => void; onDone: (message: string) => void }) {
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -25,6 +25,7 @@ export default function HandoverDialog({ user, users, onClose, onDone }: { user:
 
   const takers = users.filter(u => u.id !== user.id && !u.deactivatedAt && u.role !== "client");
   const nothing = summary && summary.kinds.length === 0;
+  const kitOut = (summary?.kit?.length ?? 0) > 0; // Assets stage 4
 
   async function submit() {
     if (!nothing && !toUserId) { setError("Pick who takes over"); return; }
@@ -33,7 +34,7 @@ export default function HandoverDialog({ user, users, onClose, onDone }: { user:
     try {
       res = nothing
         ? await fetch(`/api/users/${user.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deactivated: true }) })
-        : await fetch(`/api/users/${user.id}/handover`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ toUserId: Number(toUserId), kinds: picked, deactivate }) });
+        : await fetch(`/api/users/${user.id}/handover`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ toUserId: Number(toUserId), kinds: picked, deactivate: deactivate && !kitOut }) });
     } catch {
       setBusy(false);
       setError("Couldn't reach the Hub. Check your connection and try again.");
@@ -79,9 +80,16 @@ export default function HandoverDialog({ user, users, onClose, onDone }: { user:
             They&apos;re a named trainer on {summary.trainerOn.join(", ")}. Trainers aren&apos;t moved automatically: add a qualified trainer on each machine.
           </p>
         )}
+        {summary && (summary.kit?.length ?? 0) > 0 && (
+          <div className="rounded px-3 py-2 text-xs" style={{ backgroundColor: "rgba(251,191,36,0.1)", color: "#fbbf24" }}>
+            <p className="m-0 font-semibold">Company kit to get back before they can be deactivated:</p>
+            <ul className="m-0 pl-4 mt-1">{summary.kit!.map(k => <li key={k.number}><a href={`/assets/${k.number}`} style={{ color: "#fde68a" }}>{k.number} {k.name}</a></li>)}</ul>
+            <p className="m-0 mt-1">Open each one and press &ldquo;It&apos;s come back&rdquo;.</p>
+          </div>
+        )}
         {summary && !user.deactivatedAt && !nothing && (
           <label className="flex items-center gap-2 text-white">
-            <input type="checkbox" checked={deactivate} onChange={e => setDeactivate(e.target.checked)} />
+            <input type="checkbox" checked={deactivate && !kitOut} disabled={kitOut} onChange={e => setDeactivate(e.target.checked)} />
             Also deactivate {user.name} (they can&apos;t sign in; their history stays)
           </label>
         )}
@@ -89,7 +97,7 @@ export default function HandoverDialog({ user, users, onClose, onDone }: { user:
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" onClick={onClose} className="px-3 py-2 rounded text-sm" style={{ color: "var(--psg-muted)" }}>Cancel</button>
           {summary && (!nothing || !user.deactivatedAt) && (
-            <button type="button" onClick={submit} disabled={busy || (!nothing && picked.length === 0 && !deactivate)} className="px-4 py-2 rounded text-sm font-medium text-white disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>
+            <button type="button" onClick={submit} disabled={busy || (nothing ? kitOut : picked.length === 0 && !(deactivate && !kitOut))} className="px-4 py-2 rounded text-sm font-medium text-white disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>
               {busy ? "Saving…" : nothing ? `Deactivate ${user.name}` : "Hand over"}
             </button>
           )}

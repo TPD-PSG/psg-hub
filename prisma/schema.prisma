@@ -9075,6 +9075,7 @@ model Asset {
   @@index([type])
   checks           AssetCheck[] // stage 2: PAT, service, guard, lifting…
   issues           AssetIssue[] // stage 3: who has it
+  setAsides        AssetSetAside[] // stage 4: kept for a new starter
 }
 
 // A photo, receipt or other paper on an asset
@@ -9191,4 +9192,20 @@ model AssetIssue {
 
   @@index([assetId, returnedAt])
   @@index([userId, returnedAt])
+}
+
+// Assets stage 4 (15 Dec 2026): kit set aside for a new starter before day one (from Recruitment),
+// issued and signed for on the day. One set-aside per asset at a time.
+model AssetSetAside {
+  id          Int      @id @default(autoincrement())
+  assetId     Int      @unique
+  asset       Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  applicantId Int? // RecApplicant, when it's from Recruitment
+  personName  String
+  startDate   DateTime?
+  setById     Int?
+  setByName   String?
+  createdAt   DateTime @default(now())
+
+  @@index([applicantId])
 }

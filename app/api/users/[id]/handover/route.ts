@@ -5,6 +5,8 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { handOver, handoverSummary } from "@/lib/handover";
 import { notify } from "@/lib/clientPortal";
+import { kitOut } from "@/lib/assetStarters";
+import { kitOutText } from "@/lib/assetStartersCore";
 
 async function admin() {
   const session = await auth();
@@ -16,7 +18,9 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   if (!(await admin())) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const id = Number((await params).id);
   if (!Number.isInteger(id) || !(await prisma.user.findUnique({ where: { id }, select: { id: true } }))) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  return NextResponse.json(await handoverSummary(id));
+  // Assets stage 4: the company kit they still have, to get back before they're deactivated
+  const kit = (await kitOut(id)).map(k => ({ number: k.asset.number, name: k.asset.name }));
+  return NextResponse.json({ ...(await handoverSummary(id)), kit });
 }
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -34,6 +38,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!taker || taker.id === from) return NextResponse.json({ error: "Pick who takes over" }, { status: 400 });
   if (taker.deactivatedAt || taker.role === "client") return NextResponse.json({ error: "Hand over to someone active on the PSG team" }, { status: 400 });
   if (body.deactivate && from === me) return NextResponse.json({ error: "You can't deactivate yourself" }, { status: 400 });
+  if (body.deactivate) { const out = kitOutText(await kitOut(from)); if (out) return NextResponse.json({ error: out, kitOut: true }, { status: 409 }); }
 
   const moved = await handOver(from, to, kinds);
   if (body.deactivate) await prisma.user.update({ where: { id: from }, data: { deactivatedAt: new Date() } });

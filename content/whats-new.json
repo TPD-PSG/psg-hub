@@ -24,6 +24,15 @@
   "summary": "Admin › Users has a new tick for freelancers: Can use Materials & kit. With it, a freelancer can add and change stock in their company's space (such as TWS), book it in and out, scan out to a build, do stock takes and print labels. Purchase orders stay with staff."
  },
  {
+  "key": "assets-starters-leavers",
+  "shippedAt": "2026-12-19T01:10:00Z",
+  "area": "hub",
+  "link": "/assets/starters",
+  "access": "staff",
+  "title": "Assets: kit for starters, and leavers hand it back",
+  "summary": "Set a kit list for each role in Assets › Starters and leavers. New starters from Recruitment show there with their role's kit: set spare kit aside for them before day one (it ticks Kit and PPE on their onboarding checklist), then issue it on the day and they sign for it. A leaver can't be deactivated or deleted in Admin › Users while they still have company kit; their Leaving… box lists what to get back."
+ },
+ {
   "key": "assets-issue-return",
   "shippedAt": "2026-12-19T01:00:00Z",
   "area": "hub",

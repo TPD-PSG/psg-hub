@@ -46,6 +46,7 @@ export const ASSET_SELECT = {
   files: { select: { id: true, kind: true, name: true, mime: true, createdAt: true }, orderBy: { id: "asc" as const } },
   // Stage 3: who has it now
   issues: { where: { returnedAt: null }, take: 1, orderBy: { id: "desc" as const }, select: { id: true, userId: true, personName: true, issuedAt: true, signedAt: true, dueBack: true } },
+  setAsides: { select: { id: true, personName: true, startDate: true } }, // stage 4: kept for a new starter
 } as const;
 
 /** Book value is for Finance and directors only. */

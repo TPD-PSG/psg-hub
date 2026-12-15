@@ -6,6 +6,8 @@ import { blanked } from "@/lib/required";
 import { hash } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
+import { kitOut } from "@/lib/assetStarters";
+import { kitOutText } from "@/lib/assetStartersCore";
 
 async function requireAdmin() {
   const session = await auth();
@@ -86,6 +88,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
   if (typeof body.deactivated !== "boolean") return NextResponse.json({ error: "Say whether to deactivate" }, { status: 400 });
   if (body.deactivated && id === Number((session!.user as { id?: string }).id)) return NextResponse.json({ error: "You can't deactivate yourself" }, { status: 400 });
+  // Assets stage 4 (15 Dec 2026): a leaver can't be closed off with company kit still out
+  if (body.deactivated) { const out = kitOutText(await kitOut(id)); if (out) return NextResponse.json({ error: out, kitOut: true }, { status: 409 }); }
   const u = await prisma.user.update({ where: { id }, data: { deactivatedAt: body.deactivated ? new Date() : null }, select: { id: true, deactivatedAt: true, name: true, email: true } }).catch(() => null);
   if (!u) return NextResponse.json({ error: "Not found" }, { status: 404 });
   await audit({ area: "users", action: body.deactivated ? "deactivated" : "reactivated", targetType: "user", targetId: id, label: u.name ?? u.email }, session);
@@ -113,6 +117,8 @@ export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id:
   if (kept.length) {
     return NextResponse.json({ error: `They have ${kept.join(", ")}, which would be lost. Deactivate them instead: they can't sign in, and their history stays.`, canDeactivate: true }, { status: 409 });
   }
+  const out = kitOutText(await kitOut(uid)); // Assets stage 4: not while they have company kit
+  if (out) return NextResponse.json({ error: out, kitOut: true }, { status: 409 });
   const gone = await prisma.user.delete({ where: { id: uid }, select: { name: true, email: true, role: true } });
   await audit({ area: "users", action: "login deleted", targetType: "user", targetId: uid, label: gone.name ?? gone.email, detail: `${gone.email}, ${gone.role}` });
   return NextResponse.json({ ok: true });

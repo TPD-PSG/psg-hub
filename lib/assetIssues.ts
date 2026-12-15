@@ -74,6 +74,7 @@ export async function issueAsset(assetId: number, b: Record<string, unknown>, v:
     select: ISSUE_SELECT,
   });
   await prisma.asset.update({ where: { id: assetId }, data: { status: "in_use" } });
+  await (await import("@/lib/assetStarters")).clearOnIssue(assetId, v); // stage 4
   await logEvent(assetId, "issued", `Issued to ${personName}${signature ? `, signed for under use policy v${policy!.version}` : ", to sign for in the Hub"}`, v);
   return issue;
 }

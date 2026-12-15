@@ -18,6 +18,7 @@ export type AssetRow = {
   entity: { id: number; name: string; shortName: string | null }; supplier: { id: number; name: string } | null;
   files: { id: number; kind: string; name: string; mime: string; createdAt: string }[];
   issues: { id: number; userId: number | null; personName: string; issuedAt: string; signedAt: string | null; dueBack: string | null }[];
+  setAsides?: { id: number; personName: string; startDate: string | null }[]; // stage 4
 };
 export type AssetEventRow = { id: number; at: string; kind: string; text: string; userName: string | null };
 
@@ -33,6 +34,7 @@ const TABS = [
   { href: "/assets", label: "Register" },
   { href: "/assets/checks", label: "Checks due" }, // stage 2
   { href: "/assets/checks/settings", label: "Types and keepers" },
+  { href: "/assets/starters", label: "Starters and leavers" }, // stage 4
   { href: "/assets/mine", label: "My kit" }, // stage 3
   { href: "/assets/policy", label: "Use policy" },
   { href: "/assets/import", label: "Import" },
@@ -70,7 +72,7 @@ export function AssetTable({ assets, picked, onPick, empty }: { assets: AssetRow
               <td className="py-2 pr-3"><strong className="text-white">{a.name}</strong>{(a.make || a.model || a.serial) && <span className="block text-xs" style={{ color: "var(--psg-muted)" }}>{[a.make, a.model].filter(Boolean).join(" ")}{a.serial ? ` · S/N ${a.serial}` : ""}</span>}</td>
               <td className="py-2 pr-3">{companyShort(a.entity)}</td>
               <td className="py-2 pr-3">{typeLabel(a.type)}</td>
-              <td className="py-2 pr-3">{a.issues?.[0] ? <><strong className="text-white">{a.issues[0].personName}</strong>{!a.issues[0].signedAt && <span className="block text-xs" style={{ color: "#F2C46B" }}>not signed for yet</span>}</> : a.location ?? <span style={{ color: "var(--psg-muted)" }}>Not set</span>}</td>
+              <td className="py-2 pr-3">{a.issues?.[0] ? <><strong className="text-white">{a.issues[0].personName}</strong>{!a.issues[0].signedAt && <span className="block text-xs" style={{ color: "#F2C46B" }}>not signed for yet</span>}</> : a.setAsides?.[0] ? <span style={{ color: "#C9D2F0" }}>Set aside for {a.setAsides[0].personName}</span> : a.location ?? <span style={{ color: "var(--psg-muted)" }}>Not set</span>}</td>
               <td className="py-2 pr-3">{a.boughtAt ? fmtDate(a.boughtAt) : "—"}{a.cost != null && <span className="block text-xs" style={{ color: "var(--psg-muted)" }}>{fmtMoney(a.cost)}</span>}</td>
               <td className="py-2"><StatusBadge s={a.status} /></td>
             </tr>

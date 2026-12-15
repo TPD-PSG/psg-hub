@@ -7,7 +7,7 @@ import { staffInSpace } from "@/lib/spaceAccess";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }) {
-  const s = await staffInSpace((await params).slug);
+  const s = await staffInSpace((await params).slug, { materials: true });
   if ("error" in s) return s.error;
   const b = await req.json().catch(() => ({}));
   const kind = b.kind === "return" ? "return" : b.kind === "book_out" ? "book_out" : null;

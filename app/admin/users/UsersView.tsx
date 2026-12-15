@@ -48,7 +48,7 @@ const MODULES = [
   { key: "apps", label: "Apps", note: "PSG's software: support, requests and billing across x-over, Stage Door, Stagecycle and Nightrun" },
 ];
 
-type Permissions = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean; financeViewOnly?: boolean; projections?: boolean; seeSalaries?: boolean; appsManage?: boolean; appsSupportSignIn?: boolean; storageDelete?: boolean };
+type Permissions = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean; financeViewOnly?: boolean; projections?: boolean; seeSalaries?: boolean; appsManage?: boolean; appsSupportSignIn?: boolean; storageDelete?: boolean; materials?: boolean };
 export type User = {
   id: number; name: string; email: string; role: string; avatarUrl?: string | null;
   color?: string | null; permissions: string | null; createdAt: string; costDayRate?: number | null; homeEntityId?: number | null; clientId?: number | null;
@@ -536,6 +536,18 @@ export default function UsersView({ initial }: { initial: UsersInitial }) {
               </div>
 
               <RoleTemplates role={form.role} perms={perms} onApply={(role, p) => { setForm(f => ({ ...f, role })); setPerms(p); }} />
+              {/* Freelancers in a company space (15 Dec 2026): Materials & kit as well as My work */}
+              {form.role === "freelancer" && (
+                <div className="border-t pt-4" style={{ borderColor: "var(--psg-card-border)" }}>
+                  <label className="flex items-start gap-3 cursor-pointer">
+                    <input type="checkbox" checked={!!perms.materials} onChange={e => setPerms(p => ({ ...p, materials: e.target.checked }))} className="w-4 h-4 rounded mt-0.5" />
+                    <div>
+                      <div className="text-sm font-medium">Can use Materials &amp; kit</div>
+                      <div className="text-xs" style={{ color: "var(--psg-muted)" }}>In their company&apos;s space (e.g. TWS): add and change stock, book it in and out, scan out to a build, stock takes and labels. Not purchase orders.</div>
+                    </div>
+                  </label>
+                </div>
+              )}
               {form.role !== "admin" && (
                 <>
                   <div className="border-t pt-4" style={{ borderColor: "var(--psg-card-border)" }}>

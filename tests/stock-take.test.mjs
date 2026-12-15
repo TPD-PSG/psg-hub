@@ -73,6 +73,28 @@ export default () => run("stock-take", async ({ db, users, login, results }) => 
     ok(r.status === 201 && t2.number === 2 && (await db.stockTakeLine.count({ where: { takeId: t2.id } })) === 1, "a stock take of one section has just that section");
     ok((await send(a, `/api/stock-takes/${t2.id}`, { action: "cancel" })).status === 200 && (await db.stockTake.findUnique({ where: { id: t2.id } })).status === "cancelled", "a manager can cancel one");
     ok((await f(`${S}/stock-takes`)).status === 403, "freelancers can't see stock takes");
+
+    // …unless ticked "Can use Materials & kit" in Admin › Users, in their own company's space (15 Dec 2026)
+    const was = await db.user.findUnique({ where: { id: free.id }, select: { permissions: true, homeEntityId: true } });
+    try {
+      await db.user.update({ where: { id: free.id }, data: { homeEntityId: E, permissions: JSON.stringify({ modules: ["productions", "tasks"], allProductions: false, entityIds: [E], materials: true }) } });
+      const f2 = await login(free.email);
+      mat = await (await f2(`${S}/materials`)).json();
+      ok(mat.items?.length >= 3 && mat.canPo === false && mat.pos.length === 0 && mat.canImport === false && mat.canApprove === false, "a freelancer with the Materials tick sees the stock, but no purchase orders");
+      r = await send(f2, `${S}/stock`, { name: "ZZ freelancer timber", unit: "lengths", quantity: 4, unitCost: 3, section: "Sheet" });
+      const fx = await r.json();
+      ok(r.status === 201, "…adds a stock item");
+      ok((await f2(`/api/stock/${fx.id}`, { method: "PATCH", body: JSON.stringify({ reorderLevel: 2 }) })).ok && (await send(f2, `/api/stock/${fx.id}/moves`, { kind: "count", quantity: 7 })).ok && (await db.stockItem.findUnique({ where: { id: fx.id } })).quantity === 7, "…changes it and counts it");
+      ok((await send(f2, `${S}/materials/scan-out`, { kind: "book_out", jobId: made.job.id, lines: [{ itemId: fx.id, quantity: 1 }] })).ok && (await f2(`/api/stock/${fx.id}/qr`)).ok, "…scans out to a build and prints labels");
+      ok((await f2(`${S}/stock-takes`)).ok, "…and sees stock takes");
+      ok((await send(f2, `${S}/purchase-orders`, { supplierName: "ZZ Timber", lines: [{ description: "Ply", quantity: 1, unitCost: 10 }], submit: true })).status === 403, "…but can't raise a purchase order");
+      ok((await f2("/spaces/stock-take-test/materials", { headers: { accept: "text/html" }, redirect: "manual" })).status === 200, "…and the Materials page opens for them");
+      await db.user.update({ where: { id: free.id }, data: { permissions: JSON.stringify({ modules: ["productions", "tasks"], allProductions: false, entityIds: [E] }) } });
+      const f3 = await login(free.email);
+      ok((await f3(`${S}/materials`)).status === 403 && (await f3("/spaces/stock-take-test/materials", { headers: { accept: "text/html" }, redirect: "manual" })).status === 307, "without the tick they're sent back to My work");
+    } finally {
+      await db.user.update({ where: { id: free.id }, data: { permissions: was.permissions, homeEntityId: was.homeEntityId } });
+    }
   } finally {
     if (made.entity) {
       await db.stockTake.deleteMany({ where: { entityId: made.entity.id } }).catch(() => {});

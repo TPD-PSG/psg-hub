@@ -3,8 +3,8 @@ import { NextResponse } from "next/server";
 import { spaceBySlug, canSeeSpace } from "@/lib/spaces";
 import { requirePoUser, type PoUser } from "@/lib/purchaseOrders";
 
-export async function staffInSpace(slug: string): Promise<{ user: PoUser; space: NonNullable<Awaited<ReturnType<typeof spaceBySlug>>> } | { error: NextResponse }> {
-  const user = await requirePoUser();
+export async function staffInSpace(slug: string, opts: { materials?: boolean } = {}): Promise<{ user: PoUser; space: NonNullable<Awaited<ReturnType<typeof spaceBySlug>>> } | { error: NextResponse }> {
+  const user = await requirePoUser(opts);
   if ("error" in user) return user;
   const space = await spaceBySlug(slug);
   if (!space) return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };

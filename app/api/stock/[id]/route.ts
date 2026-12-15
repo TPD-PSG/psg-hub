@@ -6,7 +6,7 @@ import { stockFields } from "@/lib/stockFields";
 import { canSeeCompanyRecord } from "@/lib/spaces";
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const u = await requirePoUser();
+  const u = await requirePoUser({ materials: true });
   if ("error" in u) return u.error;
   const id = parseInt((await params).id);
   const item = await prisma.stockItem.findUnique({ where: { id }, select: { entityId: true } });

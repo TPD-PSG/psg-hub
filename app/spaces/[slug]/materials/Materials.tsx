@@ -27,7 +27,7 @@ export type PO = {
   emailedInvoices?: { id: number; invoiceNumber: string | null; net: number | null; gross: number | null }[];
 };
 export type MaterialsData = {
-  space: SpaceTheme; limit: number; canApprove: boolean; isAdmin: boolean; me: number; canImport?: boolean;
+  space: SpaceTheme; limit: number; canApprove: boolean; isAdmin: boolean; me: number; canImport?: boolean; canPo?: boolean;
   items: Item[]; pos: PO[]; jobs: { id: number; number: string; title: string }[]; suppliers: Opt[];
 };
 
@@ -141,10 +141,10 @@ export default function Materials({ initial, start }: { initial: MaterialsData; 
         <div className="flex flex-wrap justify-between items-end gap-4">
           <div className="flex flex-col gap-1">
             <h1 style={{ margin: 0, fontSize: 30, lineHeight: "36px", fontWeight: 800 }}>Materials &amp; kit</h1>
-            <span className="text-sm" style={muted}>{items.length} stock item{items.length === 1 ? "" : "s"} · {low.length} low · {pos.filter(p => !["delivered", "cancelled", "draft"].includes(p.status)).length} purchase orders open</span>
+            <span className="text-sm" style={muted}>{items.length} stock item{items.length === 1 ? "" : "s"} · {low.length} low{data.canPo !== false && <> · {pos.filter(p => !["delivered", "cancelled", "draft"].includes(p.status)).length} purchase orders open</>}</span>
           </div>
           <div className="flex gap-3 flex-wrap">
-            <button type="button" onClick={() => setPoForm({ supplierId: "", supplierName: "", jobId: "", notes: "", lines: [blankLine()] })} style={btnSolid}>+ Raise PO</button>
+            {data.canPo !== false && <button type="button" onClick={() => setPoForm({ supplierId: "", supplierName: "", jobId: "", notes: "", lines: [blankLine()] })} style={btnSolid}>+ Raise PO</button>}
             <button type="button" onClick={() => newItem(section === "all" || section === NO_SECTION ? "" : section)} style={btnLine}>+ Stock item</button>
             <Link href={`${base}/materials/scan`} style={{ ...btnLine, textDecoration: "none" }}>Scan out to a build</Link>
             <Link href={`${base}/materials/stock-take`} style={{ ...btnLine, textDecoration: "none" }}>Stock take</Link>
@@ -306,7 +306,7 @@ export default function Materials({ initial, start }: { initial: MaterialsData; 
           </section>
 
           {/* Purchase orders */}
-          <section style={card} className="xl:col-span-3 flex flex-col gap-3 min-w-0" aria-label="Purchase orders">
+          <section style={card} className={`xl:col-span-3 ${data.canPo === false ? "hidden" : "flex"} flex-col gap-3 min-w-0`} aria-label="Purchase orders">
             <div className="flex justify-between items-baseline gap-3 flex-wrap">
               <h2 style={h2}>Purchase orders</h2>
               {limitEdit == null ? (

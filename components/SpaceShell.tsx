@@ -19,7 +19,8 @@ const capsFont = "var(--tws-caps-font), var(--tws-font), sans-serif";
 // staff = PSG staff (admin or member). Anyone else in the space (freelancers) gets My work and the
 // shared pages only (freelancer logins, 27 Nov 2026).
 // appsManage: in an Apps space, may this person act in the apps (shows New account in the menu)
-export default function SpaceShell({ space, staff = true, appsManage = false, children }: { space: SpaceTheme; staff?: boolean; appsManage?: boolean; children: React.ReactNode }) {
+// materials: a freelancer with the Materials & kit tick also gets that page (15 Dec 2026)
+export default function SpaceShell({ space, staff = true, appsManage = false, materials = false, children }: { space: SpaceTheme; staff?: boolean; appsManage?: boolean; materials?: boolean; children: React.ReactNode }) {
   const pathname = usePathname() ?? "";
   const [menu, setMenu] = useState(false);
   const base = `/spaces/${space.slug}`;
@@ -64,6 +65,7 @@ export default function SpaceShell({ space, staff = true, appsManage = false, ch
     { href: `${base}/roadmap`, label: "Roadmap" },
   ] : [
     { href: `${base}/my-work`, label: "My work" },
+    ...(materials && space.kind !== "rentals" ? [{ href: `${base}/materials`, label: "Materials & kit" }] : []),
     { href: `${base}/safety`, label: "Safety" },
     { href: `${base}/noticeboard`, label: "Noticeboard" },
     { href: `${base}/fun`, label: "Fun Corner" },

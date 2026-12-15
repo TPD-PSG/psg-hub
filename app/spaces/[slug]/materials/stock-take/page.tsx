@@ -9,7 +9,7 @@ export const metadata = { title: "Stock take · PSG Hub" };
 export default async function StockTakesPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   if (!/^[a-z0-9-]{2,30}$/.test(slug)) notFound();
-  await staffPageOrMyWork(slug);
+  await staffPageOrMyWork(slug, { materials: true });
   const data = await serverApi<TakesData & { error?: string }>(`/api/spaces/${slug}/stock-takes`);
   if (!data || !("space" in data)) notFound();
   return <StockTakes initial={data} />;

@@ -15,7 +15,7 @@ export default async function StockLabels({ params, searchParams }: { params: Pr
   const { slug } = await params;
   const sp = await searchParams;
   if (!/^[a-z0-9-]{2,30}$/.test(slug)) notFound();
-  await staffPageOrMyWork(slug);
+  await staffPageOrMyWork(slug, { materials: true });
   const data = await serverApi<{ space?: SpaceTheme; items?: Item[] }>(`/api/spaces/${slug}/materials`);
   if (!data?.space || !data.items) notFound();
   const space = data.space, base = `/spaces/${slug}`;

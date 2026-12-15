@@ -62,7 +62,7 @@ export function permissionChanges(beforeRaw: string | null | undefined, afterRaw
   flags.delete("allProductions");
   const words: Record<string, string> = {
     editProductions: "edit productions", financeViewOnly: "Finance view only", projections: "Projections", seeSalaries: "see salaries",
-    appsManage: "manage apps", appsSupportSignIn: "support sign-in to apps", storageDelete: "delete storage items",
+    appsManage: "manage apps", appsSupportSignIn: "support sign-in to apps", storageDelete: "delete storage items", materials: "Materials & kit",
   };
   for (const k of [...flags].sort()) if (!!a[k] !== !!b[k]) out.push(`${words[k] ?? k} ${b[k] ? "on" : "off"}`);
   return out.join("; ");

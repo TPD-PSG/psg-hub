@@ -5,7 +5,7 @@ import { requirePoUser } from "@/lib/purchaseOrders";
 import { canSeeCompanyRecord } from "@/lib/spaces";
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const u = await requirePoUser();
+  const u = await requirePoUser({ materials: true });
   if ("error" in u) return u.error;
   const item = await prisma.stockItem.findUnique({ where: { id: parseInt((await params).id) } });
   if (!item) return NextResponse.json({ error: "Not found" }, { status: 404 });

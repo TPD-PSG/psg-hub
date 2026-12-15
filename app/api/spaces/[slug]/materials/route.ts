@@ -9,7 +9,7 @@ import { ensureCodes } from "@/lib/stockCodes";
 export const dynamic = "force-dynamic";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
-  const s = await staffInSpace((await params).slug);
+  const s = await staffInSpace((await params).slug, { materials: true });
   if ("error" in s) return s.error;
   const { space, user } = s;
   await ensureCodes(space.id); // QR codes for every item (8 Dec 2026)
@@ -25,17 +25,18 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
     poApprovalLimit(),
     isWorkshopManager(user.userId, user.role, space.id), // Import from Flex (8 Dec 2026)
   ]);
+  const canPo = user.role === "admin" || user.role === "member"; // freelancers with the Materials tick: stock only
   return NextResponse.json({
-    space, limit, canImport, canApprove: user.canApprove, isAdmin: user.role === "admin", me: user.userId,
+    space, limit, canImport: canPo && canImport, canApprove: user.canApprove, isAdmin: user.role === "admin", me: user.userId, canPo,
     items: items.map(i => ({ ...i, low: i.reorderLevel != null && i.quantity <= i.reorderLevel })),
-    pos: pos.map(p => ({ ...p, total: poTotal(p.lines) })),
+    pos: canPo ? pos.map(p => ({ ...p, total: poTotal(p.lines) })) : [],
     jobs, suppliers,
   });
 }
 
 /** Admins set the PO approval limit and the standard workshop day rate (£, ex VAT). */
 export async function PUT(req: Request, { params }: { params: Promise<{ slug: string }> }) {
-  const s = await staffInSpace((await params).slug);
+  const s = await staffInSpace((await params).slug, { materials: true });
   if ("error" in s) return s.error;
   if (s.user.role !== "admin") return NextResponse.json({ error: "Only admins can change these" }, { status: 403 });
   const body = await req.json().catch(() => ({}));

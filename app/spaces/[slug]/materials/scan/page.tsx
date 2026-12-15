@@ -11,7 +11,7 @@ export default async function ScanOutPage({ params, searchParams }: { params: Pr
   const { slug } = await params;
   const sp = await searchParams;
   if (!/^[a-z0-9-]{2,30}$/.test(slug)) notFound();
-  await staffPageOrMyWork(slug);
+  await staffPageOrMyWork(slug, { materials: true });
   const data = await serverApi<MaterialsData & { error?: string }>(`/api/spaces/${slug}/materials`);
   if (!data || !("space" in data)) notFound();
   return <ScanOut space={data.space} jobs={data.jobs} items={data.items} startJob={sp.job && /^\d+$/.test(sp.job) ? sp.job : ""} />;

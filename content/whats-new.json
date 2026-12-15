@@ -1,5 +1,13 @@
 [
  {
+  "key": "tws-materials-freelancers",
+  "shippedAt": "2026-12-18T23:55:00Z",
+  "area": "hub",
+  "link": "/admin/users",
+  "title": "Freelancers can use Materials & kit",
+  "summary": "Admin › Users has a new tick for freelancers: Can use Materials & kit. With it, a freelancer can add and change stock in their company's space (such as TWS), book it in and out, scan out to a build, do stock takes and print labels. Purchase orders stay with staff."
+ },
+ {
   "key": "tv-money-apps-ticks",
   "shippedAt": "2026-12-19T00:20:00Z",
   "area": "hub",

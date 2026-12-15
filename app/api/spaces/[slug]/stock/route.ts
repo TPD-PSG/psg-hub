@@ -6,7 +6,7 @@ import { stockFields } from "@/lib/stockFields";
 import { nextCode } from "@/lib/stockCodes";
 
 export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }) {
-  const s = await staffInSpace((await params).slug);
+  const s = await staffInSpace((await params).slug, { materials: true });
   if ("error" in s) return s.error;
   const f = await stockFields(await req.json(), true);
   if ("error" in f) return NextResponse.json({ error: f.error }, { status: 400 });

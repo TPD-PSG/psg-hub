@@ -9,7 +9,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { canAccess, parsePerms } from "@/lib/permissions";
+import { canAccess, parsePerms, canUseSpaceMaterials } from "@/lib/permissions";
 
 export { PO_STATUS } from "@/lib/poStatus";
 export const DEFAULT_PO_LIMIT = 250;
@@ -76,11 +76,13 @@ export async function tellFinanceOfPo(poId: number) {
 }
 
 export type PoUser = { userId: number; role: string; canApprove: boolean };
-/** PSG staff only (stock and POs). */
-export async function requirePoUser(): Promise<PoUser | { error: NextResponse }> {
+/** PSG staff only (stock and POs). With { materials: true } (stock, not POs), also a freelancer with the
+ *  Materials & kit tick (15 Dec 2026); they never approve. */
+export async function requirePoUser(opts: { materials?: boolean } = {}): Promise<PoUser | { error: NextResponse }> {
   const session = await auth();
   const u = session?.user as { id?: string; role?: string; permissions?: string | null } | undefined;
   if (!u?.id) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
+  if (opts.materials && u.role === "freelancer" && canUseSpaceMaterials(u.role, u.permissions)) return { userId: Number(u.id), role: u.role, canApprove: false };
   if (u.role !== "admin" && u.role !== "member") return { error: NextResponse.json({ error: "PSG staff only" }, { status: 403 }) };
   return { userId: Number(u.id), role: u.role, canApprove: canApprovePOs(u) };
 }

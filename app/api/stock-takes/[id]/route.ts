@@ -13,7 +13,7 @@ import { ensureCodes } from "@/lib/stockCodes";
 export const dynamic = "force-dynamic";
 
 async function load(idRaw: string) {
-  const u = await requirePoUser();
+  const u = await requirePoUser({ materials: true });
   if ("error" in u) return { error: u.error };
   const take = await prisma.stockTake.findUnique({ where: { id: parseInt(idRaw) || 0 }, select: TAKE_SELECT });
   if (!take) return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };

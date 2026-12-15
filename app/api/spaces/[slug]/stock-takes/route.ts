@@ -9,7 +9,7 @@ import { startTake, TAKE_SELECT } from "@/lib/stockTake";
 export const dynamic = "force-dynamic";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
-  const s = await staffInSpace((await params).slug);
+  const s = await staffInSpace((await params).slug, { materials: true });
   if ("error" in s) return s.error;
   const [takes, items, canApprove] = await Promise.all([
     prisma.stockTake.findMany({ where: { entityId: s.space.id }, select: TAKE_SELECT, orderBy: { number: "desc" }, take: 50 }),
@@ -20,7 +20,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
 }
 
 export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }) {
-  const s = await staffInSpace((await params).slug);
+  const s = await staffInSpace((await params).slug, { materials: true });
   if ("error" in s) return s.error;
   const b = await req.json().catch(() => ({}));
   const section = typeof b.section === "string" && b.section.trim() ? b.section.trim().slice(0, 40) : null;

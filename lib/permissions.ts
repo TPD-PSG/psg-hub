@@ -7,7 +7,7 @@
 // Projections tick; pay in its staff plan only for admins and those with See salaries too.
 // appsManage (13 Dec 2026): with the Apps section, can act in PSG's apps (create accounts, reply, approve, account
 // actions). appsSupportSignIn: can sign in to a customer's account to help, when the customer allows it.
-export type UserPerms = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean; financeViewOnly?: boolean; projections?: boolean; seeSalaries?: boolean; appsManage?: boolean; appsSupportSignIn?: boolean; storageDelete?: boolean };
+export type UserPerms = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean; financeViewOnly?: boolean; projections?: boolean; seeSalaries?: boolean; appsManage?: boolean; appsSupportSignIn?: boolean; storageDelete?: boolean; materials?: boolean };
 
 /** How much of Finance › Projections this login has: "edit", "view" (Finance view only) or null. */
 export function projectionsLevel(role: string | null | undefined, rawPerms: string | null | undefined): "edit" | "view" | null {
@@ -102,6 +102,13 @@ export function canDeleteStorageItems(role: string | null | undefined, rawPerms:
   if (role !== "member") return false;
   const p = parsePerms(rawPerms);
   return p.modules.includes("storage") && p.storageDelete === true;
+}
+
+/** A company space's Materials & kit page (15 Dec 2026, Toby): PSG staff, and freelancers with the
+ *  "Can use Materials & kit" tick in Admin › Users (stock, booking out, stock takes, labels; not POs). */
+export function canUseSpaceMaterials(role: string | null | undefined, rawPerms: string | null | undefined): boolean {
+  if (role === "admin" || role === "member") return true;
+  return role === "freelancer" && parsePerms(rawPerms).materials === true;
 }
 
 /** Who can add, edit and import suppliers (10 Dec 2026): admins, and PSG staff with the Suppliers tick.

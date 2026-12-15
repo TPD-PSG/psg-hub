@@ -1,5 +1,6 @@
 // A company space's own chrome (TWS mockups, 25 Nov 2026): its top bar, sidebar, type and colours.
 // The rest of the Hub stays one click away under "Shared with PSG".
+import { canUseSpaceMaterials } from "@/lib/permissions";
 import type { Metadata } from "next";
 import { Montserrat, Josefin_Sans } from "next/font/google";
 import { auth } from "@/auth";
@@ -33,7 +34,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function SpaceLayout({ children, params }: { children: React.ReactNode; params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const session = await auth();
-  const user = session?.user as { id?: string; role?: string; name?: string } | undefined;
+  const user = session?.user as { id?: string; role?: string; name?: string; permissions?: string | null } | undefined;
   const space = /^[a-z0-9-]{2,30}$/.test(slug) ? await spaceBySlug(slug).catch(() => null) : null;
   const allowed = space && user?.id ? await canSeeSpace({ id: Number(user.id), role: user.role ?? "member" }, space.id) : false;
   if (!space || !allowed) return <>{children}</>;
@@ -41,7 +42,7 @@ export default async function SpaceLayout({ children, params }: { children: Reac
   const apps = space.kind === "apps" ? await appsViewer() : null;
   return (
     <div className={`${body.variable} ${capsFace.variable}`} style={{ ...tokensForSpace(space), fontFamily: "var(--tws-font), system-ui, sans-serif" } as React.CSSProperties}>
-      <SpaceShell space={space} staff={user?.role === "admin" || user?.role === "member"} appsManage={!!apps?.canManage}>{children}</SpaceShell>
+      <SpaceShell space={space} staff={user?.role === "admin" || user?.role === "member"} appsManage={!!apps?.canManage} materials={canUseSpaceMaterials(user?.role, user?.permissions)}>{children}</SpaceShell>
     </div>
   );
 }

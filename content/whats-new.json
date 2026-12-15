@@ -1,5 +1,13 @@
 [
  {
+  "key": "freelancer-po-quoted-days",
+  "shippedAt": "2026-12-19T01:17:00.000Z",
+  "area": "hub",
+  "link": "/finance",
+  "title": "Freelancer POs pay every day as quoted",
+  "summary": "On a crew job made from a quote, each freelancer day on the PO is now paid as the quote charges it, on every day of a quote line, not only its first. A long day quoted as one day is paid as one day, not a day and a half."
+ },
+ {
   "key": "stock-label-ticks",
   "shippedAt": "2026-12-19T01:15:00.000Z",
   "area": "hub",

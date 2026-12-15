@@ -14,7 +14,7 @@ import { readPlan } from "@/lib/crewPlanCore";
 import { rateFor } from "@/lib/crewPayCardCore";
 import { FILLS, readIds } from "@/lib/crewPickCore";
 import { submitStatus, tellFinanceOfPo } from "@/lib/purchaseOrders";
-import { freelancerPoLines, sameLines, checkAgainstPo } from "@/lib/freelancerPoCore";
+import { freelancerPoLines, sameLines, checkAgainstPo, quotedDayUnits } from "@/lib/freelancerPoCore";
 import { saveFile } from "@/lib/storage";
 import { logInvoice } from "@/lib/invoiceHistory";
 import { askForApproval, ownerOfPo } from "@/lib/purchaseApproval";
@@ -71,8 +71,10 @@ export async function syncFreelancerPos(planId: number, opts: { ask?: number[] }
   const picks = allPicks.filter(k => booked.has(k.crewId!) ? PO_STATUSES.includes(k.status) : asked.has(k.crewId!));
   const invoiced = await invoicedOn(existing.map(p => p.id));
   // A crew job from a quote: each day is paid as its "× days" on the quote (11 Dec 2026)
-  const quoted = plan.hireId ? await prisma.rentalHireCharge.findMany({ where: { hireId: plan.hireId, crewRole: { not: null }, crewDayUnits: { not: null } }, select: { crewRole: true, crewDate: true, crewDayUnits: true } }) : [];
-  const unitsOf = (role: string, date: string) => quoted.find(c => c.crewRole!.trim().toLowerCase() === role.trim().toLowerCase() && c.crewDate?.toISOString().slice(0, 10) === date)?.crewDayUnits ?? null;
+  // (15 Dec 2026: every day of each crew line, from its first day as the quote works it out)
+  const hire = plan.hireId ? await prisma.rentalHire.findUnique({ where: { id: plan.hireId }, select: { outDate: true, sections: { select: { id: true, outDate: true } }, charges: { where: { crewRole: { not: null } }, orderBy: { sortOrder: "asc" }, select: { crewRole: true, crewDate: true, crewDays: true, crewDayUnits: true, crewUnit: true, sectionId: true } } } }) : null;
+  const unitsOf = quotedDayUnits((hire?.charges ?? []).filter(c => c.crewUnit !== "hour").map(c => ({ ...c,
+    first: (c.crewDate ?? hire!.sections.find(s => s.id === c.sectionId)?.outDate ?? hire!.outDate).toISOString().slice(0, 10) })));
   const card = await prisma.crewPayRate.findMany({ select: { position: true, dayRate: true, halfDayRate: true, hourRate: true, overtimeAfter: true, overtimeRate: true, minHours: true, notes: true } });
   const byId = plan.pmId ?? plan.createdById;
   const entityId = planEntity(plan);

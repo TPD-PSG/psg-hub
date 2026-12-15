@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { run, BASE } from "./lib.mjs";
-import { freelancerPoLines, checkAgainstPo, readFreelancerInvoice, sameLines } from "../lib/freelancerPoCore.ts";
+import { freelancerPoLines, checkAgainstPo, readFreelancerInvoice, sameLines, quotedDayUnits } from "../lib/freelancerPoCore.ts";
 
 // Replacing TeamTrack, stage 4b part 4 (7 Dec 2026): freelancer POs. One PO per freelancer per job,
 // raised when they're confirmed, changed when their days change, cancelled when they come off it; the
@@ -24,6 +24,12 @@ export default () => run("freelancer-pos", async ({ db, users, login, anon, resu
   const Q = freelancerPoLines(content, [{ roleId: "r", dayIds: ["a", "b"] }], () => rate, (role, date) => (date === "2099-01-01" ? 1.5 : date === "2099-01-02" ? 0.5 : null));
   ok(Q.lines[0].unitCost === 400 && Q.lines[0].description.endsWith("day and a half (as quoted)") && Q.lines[1].unitCost === 150 && Q.lines[1].description.endsWith("half day (as quoted)"), "a crew job's quoted × days: 1.5 is a day and a half, 0.5 a half day, whatever the hours");
   ok(freelancerPoLines(content, [{ roleId: "r", dayIds: ["a"] }], () => rate, () => null).lines[0].unitCost === 250, "…and with nothing quoted, the hours rule as before");
+  // 15 Dec 2026: every day of a quoted crew line counts, not only its first; no × days set is a day
+  const U = quotedDayUnits([{ crewRole: "Production Carpenter", first: "2099-01-11", crewDays: 2, crewDayUnits: null }, { crewRole: "LX", first: "2099-01-11", crewDays: 2.5, crewDayUnits: 1.5 }]);
+  ok(U("production carpenter", "2099-01-11") === 1 && U("Production Carpenter", "2099-01-12") === 1 && U("Production Carpenter", "2099-01-13") === null, "a 2-day quoted line is a day on each of its days, nothing after");
+  ok(U("LX", "2099-01-12") === 1.5 && U("LX", "2099-01-13") === 0.75, "× days on every day of the line, the half last");
+  const Long = freelancerPoLines({ ...content, cells: { ...content.cells, "r:b": cell("08:00", "22:00") } }, [{ roleId: "r", dayIds: ["b"] }], () => rate, () => 1);
+  ok(Long.lines[0].unitCost === 250 && Long.lines[0].description.endsWith("· day (as quoted)"), "a 14-hour day quoted as a day is paid a day");
   ok("error" in readFreelancerInvoice({ reference: "", net: "10", issueDate: "2027-01-01" }) && "error" in readFreelancerInvoice({ reference: "A1", net: "100", vat: "30", issueDate: "2027-01-01" }) && readFreelancerInvoice({ reference: "A1", net: "£1,000", vat: "200", issueDate: "2027-01-01" }).data?.net === 1000, "the invoice form");
 
   // ── On the Hub ──────────────────────────────────────────────────────────

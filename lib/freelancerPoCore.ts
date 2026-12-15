@@ -3,7 +3,7 @@
 // times (Toby, 7 Dec 2026: a half day at 6 hours or less, a day up to 12, a day and a half over 12). Days
 // with no rate go on at £0 and are listed, so the office can set one. When their invoice comes in, it
 // is checked against the PO. No database here.
-import { cellKey, shiftHours, type PlanContent } from "./crewPlanCore.ts";
+import { addDays, cellKey, shiftHours, type PlanContent } from "./crewPlanCore.ts";
 import { freelancePay, FREELANCE_KIND, type DayRate } from "./crewPayRules.ts";
 
 export type PoPick = { roleId: string; dayIds: string[] };
@@ -17,6 +17,21 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 export function quotedDaysPay(units: number, rate: DayRate) {
   const whole = Math.floor(units + 1e-9), half = units - whole >= 0.5 - 1e-9;
   return r2(whole * rate.dayRate + (half ? rate.halfDayRate : 0));
+}
+/** The days charged for each role on each date of a quote's crew lines, as the quote shows them (15 Dec
+ *  2026, Toby: a 14-hour day quoted as a day was paid as a day and a half). Every day of a line counts,
+ *  not just its first; no "× days" set is 1; a line ending in a half (2.5 days) has a half last. */
+export function quotedDayUnits(lines: { crewRole: string | null; first: string; crewDays: number | null; crewDayUnits: number | null }[]) {
+  const out = new Map<string, number>();
+  for (const c of lines) {
+    if (!c.crewRole) continue;
+    const units = c.crewDayUnits ?? 1;
+    for (let i = 0, left = c.crewDays ?? 1; left > 0; i++, left -= 1) {
+      const k = `${c.crewRole.trim().toLowerCase()}|${addDays(c.first, i)}`;
+      if (!out.has(k)) out.set(k, (left >= 1 ? 1 : 0.5) * units);
+    }
+  }
+  return (role: string, date: string) => out.get(`${role.trim().toLowerCase()}|${date}`) ?? null;
 }
 const unitsWords = (u: number) => (u === 0.5 ? "half day" : u === 1 ? "day" : u === 1.5 ? "day and a half" : `${u} days`);
 

@@ -138,7 +138,7 @@ export function RoadmapTab({ app, initial, whiteboardReady, canManage, onChanged
           );
         })}
       </div>
-      <p className="text-xs m-0" style={muted}>Each item will link to its work once the Work board is built (next stage).</p>
+      <p className="text-xs m-0" style={muted}>Link work to a roadmap item from the Work tab: each piece of work can name the roadmap item it delivers.</p>
     </div>
   );
 }

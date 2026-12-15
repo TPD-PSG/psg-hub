@@ -9489,6 +9489,7 @@ model DevApp {
   updatedAt      DateTime  @updatedAt
   logs           DevAppLog[]
   roadmap        DevRoadmapItem[]
+  work           DevWorkItem[]
 }
 
 // Apps development stage 2 (15 Dec 2026): an app's roadmap, Now / Next / Later (and Done)
@@ -9506,7 +9507,37 @@ model DevRoadmapItem {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  work      DevWorkItem[]
+
   @@index([appId, column, sortOrder])
+}
+
+// Apps development stage 3 (15 Dec 2026): a piece of work on an app, with its build brief for Claude Code
+model DevWorkItem {
+  id            Int             @id @default(autoincrement())
+  appId         Int
+  app           DevApp          @relation(fields: [appId], references: [id], onDelete: Cascade)
+  roadmapItemId Int?
+  roadmapItem   DevRoadmapItem? @relation(fields: [roadmapItemId], references: [id], onDelete: SetNull)
+  title         String
+  status        String          @default("to_plan") // to_plan | ready | building | testing | done
+  brief         String? // the build brief (written with Claude in chat, pasted here)
+  stageNo       Int? // e.g. 2 …
+  stageOf       Int? // … of 3
+  plannedWeek   DateTime? // the Monday of the week it's planned for
+  estimateWeeks Float?
+  actualWeeks   Float? // worked out from started → done, can be changed
+  startedAt     DateTime?
+  doneAt        DateTime?
+  note          String? // a short line on the card, e.g. "On the test site"
+  sortOrder     Int             @default(0)
+  source        String          @default("hub") // hub | claude | connector
+  createdBy     Int?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([appId, status, sortOrder])
+  @@index([plannedWeek])
 }
 
 // Every change in the Apps development area: who, what, and where it came from (the Hub, Claude, the connector)

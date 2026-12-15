@@ -7,8 +7,9 @@ import Image from "next/image";
 import { useMemo, useState } from "react";
 import { ArrowRight, ExternalLink, Pin, PinOff, Pencil } from "lucide-react";
 import { fmtTime } from "@/lib/format";
-import { DEV_GROUPS, DEV_STAGES, groupLabel, linksFor, nextStage, stageLabel, type DevAppView, type DevGroup, type DevStage, type RoadmapItemView } from "@/lib/devAppsCore";
+import { DEV_GROUPS, DEV_STAGES, groupLabel, linksFor, nextStage, stageLabel, type DevAppView, type DevGroup, type DevStage, type RoadmapItemView, type WorkItemView, weekText, workLabel } from "@/lib/devAppsCore";
 import { RoadmapTab } from "@/components/apps/DevRoadmap";
+import { WorkTab } from "@/components/apps/DevWork";
 import { Panel, SidePanel, Tile, btnGhost, btnGhostStyle, btnSolid, btnSolidStyle, card, inputCls, inputStyle, muted, bad } from "@/components/apps/AppsUi";
 
 // ── Small pieces ──────────────────────────────────────────────────────────────────────────────────────────
@@ -224,7 +225,7 @@ const Ext = ({ href, children }: { href: string; children: React.ReactNode }) =>
   <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 no-underline" style={{ color: "#C9D2F0" }}>{children}<ExternalLink size={12} aria-hidden /></a>
 );
 
-export function AppPage({ initial, apps, history: firstHistory, canManage, base, tab, roadmap, whiteboardReady }: { initial: DevAppView; apps: DevAppView[]; history: HistoryLine[]; canManage: boolean; base: string; tab: string; roadmap: RoadmapItemView[]; whiteboardReady: number }) {
+export function AppPage({ initial, apps, history: firstHistory, canManage, base, tab, roadmap, whiteboardReady, work = [], workOpen = null }: { initial: DevAppView; apps: DevAppView[]; history: HistoryLine[]; canManage: boolean; base: string; tab: string; roadmap: RoadmapItemView[]; whiteboardReady: number; work?: WorkItemView[]; workOpen?: number | null }) {
   const [app, setApp] = useState(initial);
   const [history, setHistory] = useState(firstHistory);
   const [editing, setEditing] = useState(false);
@@ -234,6 +235,7 @@ export function AppPage({ initial, apps, history: firstHistory, canManage, base,
   const byKey = new Map(apps.map(a => [a.key, a]));
   const next = nextStage(app.stage);
   const nowList = roadmap.filter(i => i.column === "now").sort((a, b) => a.sortOrder - b.sortOrder);
+  const openWork = work.filter(w => w.status === "building" || w.status === "testing");
 
   async function refreshHistory() {
     const res = await fetch(`/api/apps/dev/${app.key}`, { cache: "no-store" });
@@ -277,6 +279,8 @@ export function AppPage({ initial, apps, history: firstHistory, canManage, base,
 
       {current.key === "roadmap" ? (
         <RoadmapTab app={app} initial={roadmap} whiteboardReady={whiteboardReady} canManage={canManage} />
+      ) : current.key === "work" ? (
+        <WorkTab app={app} initial={work} roadmap={roadmap} canManage={canManage} openId={workOpen} />
       ) : current.key !== "overview" ? (
         <Panel title={current.label}><p className="text-sm m-0" style={muted}>Coming in stage {"stage" in current ? current.stage : ""} of the Apps build plan.</p></Panel>
       ) : (
@@ -306,6 +310,15 @@ export function AppPage({ initial, apps, history: firstHistory, canManage, base,
             </Panel>
           </div>
           <div className="space-y-4">
+            <Panel title="Work on now" right={<Link href={`${base}/apps/app/${app.key}?tab=work`} className="text-sm font-bold no-underline" style={{ color: "#C9D2F0" }}>Work board →</Link>}
+              note={openWork.length ? undefined : "Nothing being built or tested."}>
+              <ul className="m-0 p-0 list-none">
+                {openWork.map(w => <li key={w.id} className="py-2 text-sm border-t" style={{ borderColor: "var(--psg-card-border)" }}>
+                  <Link href={`${base}/apps/app/${app.key}?tab=work&item=${w.id}`} className="text-white no-underline hover:underline">{w.title}</Link>
+                  <span className="text-xs ml-2" style={muted}>{workLabel(w.status)}{w.plannedWeek ? ` · ${weekText(w.plannedWeek)}` : ""}</span>
+                </li>)}
+              </ul>
+            </Panel>
             <Panel title="Next steps">
               <Row label="Stage">{stageLabel(app.stage)}</Row>
               <Row label="Next milestone">{app.nextMilestone ?? "None set"}</Row>

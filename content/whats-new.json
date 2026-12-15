@@ -1,5 +1,13 @@
 [
  {
+  "key": "apps-dev-work-briefs",
+  "shippedAt": "2026-12-19T02:50:00.000Z",
+  "area": "hub",
+  "link": "/apps",
+  "title": "PSG Apps: work board and build briefs",
+  "summary": "Each app's page now has a Work tab with five columns: To plan, Ready to build, Building, Testing and Done. A piece of work can name the roadmap item it delivers, its stage (for example 2 of 3), the week it's planned for, and an estimate in weeks. Paste the build brief you wrote with Claude in chat into the work item, then press Copy for Claude Code to copy the app, its repo and links, and the brief in one go. Moving work to Building starts the clock and Done works out the weeks it took, so you can see estimates against actual. The Overview lists what's being built or tested now."
+ },
+ {
   "key": "apps-dev-roadmaps",
   "shippedAt": "2026-12-19T02:40:00.000Z",
   "area": "hub",

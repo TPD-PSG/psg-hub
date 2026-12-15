@@ -4,7 +4,7 @@
 import { prisma } from "@/lib/prisma";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { DEV_APPS_SEED, WHITEBOARDS, columnLabel, describeChange, parseRoadmapImport, toRoadView, toView, type DevAppPatch, type DevAppView, type RoadColumn, type RoadmapPatch, type RoadmapImport, type RoadmapItemView } from "@/lib/devAppsCore";
+import { DEV_APPS_SEED, WHITEBOARDS, columnLabel, describeChange, parseRoadmapImport, toRoadView, toView, type DevAppPatch, type DevAppView, type RoadColumn, type RoadmapPatch, type RoadmapImport, type RoadmapItemView, toWorkView, weeksTaken, workLabel, type WorkItemView, type WorkPatch, type WorkStatus } from "@/lib/devAppsCore";
 
 let seeded = false;
 /** Add the starting apps if there are none yet (once per server start; safe to call on every page). */
@@ -145,4 +145,82 @@ export async function moveWhiteboardIn(key: string, by: DevActor): Promise<{ add
   });
   await log(app.id, by, "roadmap", `Roadmap: ${data.items.length} items brought in from the Whiteboard`);
   return { added: data.items.length };
+}
+
+// ── Stage 3: work and build briefs ─────────────────────────────────────────────────────────────────────────
+const WORK_INCLUDE = { roadmapItem: { select: { title: true } } } as const;
+
+export async function workFor(appId: number): Promise<WorkItemView[]> {
+  const rows = await prisma.devWorkItem.findMany({ where: { appId }, include: WORK_INCLUDE, orderBy: [{ sortOrder: "asc" }, { id: "asc" }] });
+  return rows.map(toWorkView);
+}
+
+async function workEnd(appId: number, status: string) {
+  const last = await prisma.devWorkItem.findFirst({ where: { appId, status }, orderBy: { sortOrder: "desc" }, select: { sortOrder: true } });
+  return (last?.sortOrder ?? 0) + 10;
+}
+/** A roadmap item may only be linked if it's this app's. */
+async function checkRoadmapLink(appId: number, patch: WorkPatch): Promise<string | null> {
+  if (patch.roadmapItemId == null) return null;
+  const ok = await prisma.devRoadmapItem.findFirst({ where: { id: patch.roadmapItemId, appId }, select: { id: true } });
+  return ok ? null : "That roadmap item isn't on this app";
+}
+/** Started and done dates follow the column: Building starts the clock, Done stops it and works out the weeks. */
+function timing(before: { status: string; startedAt: Date | null; doneAt: Date | null; actualWeeks: number | null } | null, patch: WorkPatch) {
+  const status = patch.status ?? before?.status;
+  const now = new Date();
+  const out: { startedAt?: Date | null; doneAt?: Date | null; actualWeeks?: number | null } = {};
+  if ((status === "building" || status === "testing" || status === "done") && !before?.startedAt) out.startedAt = now;
+  if (status === "done" && before?.status !== "done") {
+    out.doneAt = now;
+    const started = before?.startedAt ?? out.startedAt ?? now;
+    if (patch.actualWeeks === undefined && before?.actualWeeks == null) out.actualWeeks = weeksTaken(started, now);
+  }
+  if (before?.status === "done" && status && status !== "done") out.doneAt = null;
+  return out;
+}
+
+export async function addWork(appId: number, patch: WorkPatch, by: DevActor): Promise<WorkItemView | { error: string }> {
+  const bad = await checkRoadmapLink(appId, patch);
+  if (bad) return { error: bad };
+  const status = patch.status ?? "to_plan";
+  const row = await prisma.devWorkItem.create({
+    data: { ...patch, title: patch.title!, status, appId, sortOrder: await workEnd(appId, status), source: by.source ?? "hub", createdBy: by.id, ...timing(null, patch) },
+    include: WORK_INCLUDE,
+  });
+  await log(appId, by, "work", `Work: added "${row.title}" to ${workLabel(status)}`);
+  return toWorkView(row);
+}
+
+export async function updateWork(appId: number, id: number, patch: WorkPatch, by: DevActor): Promise<WorkItemView | { error: string } | null> {
+  const before = await prisma.devWorkItem.findFirst({ where: { id, appId } });
+  if (!before) return null;
+  const bad = await checkRoadmapLink(appId, patch);
+  if (bad) return { error: bad };
+  const moved = patch.status && patch.status !== before.status;
+  const row = await prisma.devWorkItem.update({
+    where: { id },
+    data: { ...patch, ...timing(before, patch), ...(moved ? { sortOrder: await workEnd(appId, patch.status!) } : {}) },
+    include: WORK_INCLUDE,
+  });
+  const bits: string[] = [];
+  if (moved) bits.push(`moved "${row.title}" from ${workLabel(before.status)} to ${workLabel(row.status)}`);
+  if (patch.brief !== undefined && patch.brief !== before.brief) bits.push(`${before.brief ? "changed" : "saved"} the brief for "${row.title}"`);
+  if (!bits.length) bits.push(`changed "${row.title}"`);
+  await log(appId, by, "work", `Work: ${bits.join("; ")}`);
+  return toWorkView(row);
+}
+
+export async function reorderWork(appId: number, status: WorkStatus, ids: number[]): Promise<void> {
+  const inCol = new Set((await prisma.devWorkItem.findMany({ where: { appId, status }, select: { id: true } })).map(r => r.id));
+  const order = ids.filter(i => inCol.has(i));
+  await prisma.$transaction(order.map((id, i) => prisma.devWorkItem.update({ where: { id }, data: { sortOrder: (i + 1) * 10 } })));
+}
+
+export async function deleteWork(appId: number, id: number, by: DevActor): Promise<boolean> {
+  const before = await prisma.devWorkItem.findFirst({ where: { id, appId } });
+  if (!before) return false;
+  await prisma.devWorkItem.delete({ where: { id } });
+  await log(appId, by, "work", `Work: removed "${before.title}"`);
+  return true;
 }

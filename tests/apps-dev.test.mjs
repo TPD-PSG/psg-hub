@@ -64,6 +64,18 @@ export default async () => {
   }
   ok(C.parseRoadmapImport({ app: "x-over", items: [] }, "nightrun") === null && C.parseRoadmapImport({ app: "nightrun", items: [{ title: "" }, { title: "ok", column: "now" }] }, "nightrun").items.length === 1, "a copy for another app is refused; bad rows dropped");
 
+  // ── Stage 3: work and briefs ──
+  const Wk = (b, c = false) => C.parseWorkItem(b, c);
+  ok(Wk({ title: "Checkout 2" }, true).patch?.status === "to_plan" && Wk({ title: " " }, true).error === "Work needs a title" && Wk({ status: "shipped" }).error, "new work goes to To plan; title needed; only the five columns");
+  ok(Wk({ plannedWeek: "2026-12-17" }).patch.plannedWeek.toISOString().slice(0, 10) === "2026-12-14" && Wk({ plannedWeek: "next week" }).error, "a planned week is stored as its Monday");
+  ok(Wk({ stageNo: 4, stageOf: 3 }).error && Wk({ stageNo: 1.5 }).error && Wk({ estimateWeeks: -1 }).error && Wk({ estimateWeeks: "1.25" }).patch.estimateWeeks === 1.3, "stages whole and in range; weeks 0–52");
+  const longBrief = "Goal\n\n  - keep indents\r\n" + "x".repeat(100);
+  ok(Wk({ brief: longBrief }).patch.brief.includes("\n  - keep indents\n") && Wk({ brief: "x".repeat(60_001) }).error && Wk({ brief: "  " }).patch.brief === null, "a brief keeps its lines and indents; 60,000 characters at most");
+  ok(C.mondayOf("2026-12-20") === "2026-12-14" && C.mondayOf("2026-12-14") === "2026-12-14" && C.weekText("2026-12-14", new Date("2026-12-16T10:00:00Z")) === "This week" && C.weekText("2026-12-21", new Date("2026-12-16T10:00:00Z")) === "Next week" && C.weekText("2027-01-04", new Date("2026-12-16T10:00:00Z")) === "Week of 4 Jan", "weeks run Monday to Sunday");
+  ok(C.weeksTaken("2026-12-01", "2026-12-15") === 2 && C.weeksTaken("2026-12-01", "2026-12-02") === 0.5 && C.weeksTaken("2026-12-01", "2026-12-12") === 1.5, "weeks taken to the nearest half week");
+  const cb = C.briefForClaude({ name: "Ticketnest", repo: "TPD-PSG/ticketnest", testUrl: null, liveUrl: "https://ticketnest.co.uk" }, { title: "Checkout 2", brief: "Build the Square payment.", stageNo: 2, stageOf: 3, roadmapTitle: "Checkout", plannedWeek: null });
+  ok(cb.startsWith("# Ticketnest: Checkout 2 (stage 2 of 3)") && cb.includes("Repo: https://github.com/TPD-PSG/ticketnest") && cb.includes("Roadmap item: Checkout") && !cb.includes("Test site") && cb.endsWith("Build the Square payment."), "Copy for Claude Code: app, repo, links, then the brief");
+
   // ── Through the API (needs the dev server) ──
   const api = await run("apps-dev", async ({ db, users, login, anon, check, results: r }) => {
     const member = users.find(u => u.role === "member");
@@ -122,7 +134,34 @@ export default async () => {
           await db.devAppLog.deleteMany({ where: { appId: nr.id, userId: { in: users.map(u => u.id) } } });
         }
       } else r.push("PASS  (Nightrun's Whiteboard already brought in here: import not re-tested)");
+
+      // Stage 3: work items with briefs
+      const wk = "/api/apps/dev/the-foyer/work";
+      await check("member", "GET the work board with the Apps tick", m(wk), 200);
+      await check("member", "add work without Can act", m(wk, { method: "POST", body: JSON.stringify({ title: "ZZ no" }) }), 403);
+      const xr = await db.devRoadmapItem.findFirst({ where: { app: { key: { not: "the-foyer" } } } });
+      if (xr) await check("admin", "link work to another app's roadmap item", admin(wk, { method: "POST", body: JSON.stringify({ title: "ZZ wrong link", roadmapItemId: xr.id }) }), 400);
+      const ri = await (await admin(rm, { method: "POST", body: JSON.stringify({ title: "ZZ checkout", column: "now" }) })).json();
+      const w1 = await (await admin(wk, { method: "POST", body: JSON.stringify({ title: "ZZ checkout 2", roadmapItemId: ri.item.id, stageNo: 2, stageOf: 3, plannedWeek: "2026-12-23", estimateWeeks: 1 }) })).json();
+      r.push(`${w1.item?.roadmapTitle === "ZZ checkout" && w1.item?.plannedWeek === "2026-12-21" && w1.item?.status === "to_plan" ? "PASS" : "FAIL"}  admin      adds work linked to a roadmap item, week of 21 Dec`);
+      const brief = "Goal: take payment by Square.\n\nDone when: a test card payment goes through.";
+      await check("admin", "save a brief on the work item", admin(`${wk}/${w1.item.id}`, { method: "PATCH", body: JSON.stringify({ brief, status: "ready" }) }), 200);
+      await check("admin", "mark it building", admin(`${wk}/${w1.item.id}`, { method: "PATCH", body: JSON.stringify({ status: "building" }) }), 200);
+      const done = await (await admin(`${wk}/${w1.item.id}`, { method: "PATCH", body: JSON.stringify({ status: "done" }) })).json();
+      r.push(`${done.item?.brief === brief && done.item?.startedAt && done.item?.doneAt && done.item?.actualWeeks === 0.5 ? "PASS" : "FAIL"}  the brief is kept; Building starts the clock, Done works out the weeks (${done.item?.actualWeeks})`);
+      const back = await (await admin(`${wk}/${w1.item.id}`, { method: "PATCH", body: JSON.stringify({ status: "testing" }) })).json();
+      r.push(`${back.item?.doneAt === null && back.item?.startedAt ? "PASS" : "FAIL"}  moving back out of Done clears the done date`);
+      await check("admin", "work from another app can't be changed", admin(`/api/apps/dev/x-over/work/${w1.item.id}`, { method: "PATCH", body: JSON.stringify({ status: "done" }) }), 404);
+      await check("admin", "put Testing in order", admin(`${wk}/order`, { method: "POST", body: JSON.stringify({ status: "testing", ids: [w1.item.id] }) }), 200);
+      await check("member", "remove work without Can act", m(`${wk}/${w1.item.id}`, { method: "DELETE" }), 403);
+      await admin(`${rm}/${ri.item.id}`, { method: "DELETE" });
+      const kept = await db.devWorkItem.findUnique({ where: { id: w1.item.id } });
+      r.push(`${kept && kept.roadmapItemId === null ? "PASS" : "FAIL"}  removing the roadmap item keeps the work (unlinked)`);
+      await check("admin", "remove work", admin(`${wk}/${w1.item.id}`, { method: "DELETE" }), 200);
+      const wlog = await db.devAppLog.findMany({ where: { appId: foyer.id, action: "work" }, orderBy: { id: "desc" }, take: 8 });
+      r.push(`${wlog.some(l => l.detail.includes('saved the brief for "ZZ checkout 2"')) && wlog.some(l => l.detail.includes("from Building to Done")) ? "PASS" : "FAIL"}  work changes are in the history`);
     } finally {
+      await db.devWorkItem.deleteMany({ where: { appId: foyer.id, title: { startsWith: "ZZ" } } });
       await db.devRoadmapItem.deleteMany({ where: { appId: foyer.id, title: { startsWith: "ZZ" } } });
       await db.devApp.update({ where: { id: foyer.id }, data: { stage: foyer.stage, nextMilestone: foyer.nextMilestone, stageChangedAt: foyer.stageChangedAt } });
       await db.devAppLog.deleteMany({ where: { appId: foyer.id, createdAt: { gte: new Date(Date.now() - 10 * 60_000) }, userId: { in: users.map(u => u.id) } } });

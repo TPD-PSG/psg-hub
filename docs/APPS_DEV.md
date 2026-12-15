@@ -35,6 +35,18 @@ Same door as the rest of the space: admins and PSG staff with the Apps tick may 
   `POST …/roadmap/whiteboard`. Every change writes a history line.
 - Overview shows the Now column; each group page shows every app's Now ("Group roadmap").
 
+## Stage 3 (15 Dec 2026): work board and briefs
+
+- `DevWorkItem`: title, status (to_plan / ready / building / testing / done), brief (up to 60,000 characters, line
+  breaks kept), optional roadmap item (this app's only; removing the roadmap item just unlinks), stage n of m,
+  planned week (stored as its Monday), estimate and actual weeks, card note, order, source.
+- Building (or later) sets `startedAt`; Done sets `doneAt` and, if no actual was typed, works out the weeks taken
+  to the nearest half week. Moving back out of Done clears `doneAt`.
+- "Copy for Claude Code" (`briefForClaude` in lib/devAppsCore.ts): title and stage, app, repo, test and live sites,
+  roadmap item, planned week, then the brief.
+- API: `GET|POST /api/apps/dev/<key>/work`, `PATCH|DELETE …/work/<id>`, `POST …/work/order`. History line per change.
+- Overview: "Work on now" (Building and Testing). `?tab=work&item=<id>` opens one item.
+
 ## Later stages
 
 2 Roadmaps · 3 Work board and briefs · 4 Dev schedule and Hub notices · 5 Bugs, feedback, support, releases ·

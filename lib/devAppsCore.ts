@@ -279,3 +279,115 @@ export function parseRoadmapImport(raw: unknown, key: string): RoadmapImport | n
   }).slice(0, 200);
   return { app: key, whiteboard: typeof r.whiteboard === "string" ? r.whiteboard : "", items, summary: clean(r.summary, 600) ?? "" };
 }
+
+// ── Stage 3: work and build briefs ─────────────────────────────────────────────────────────────────────────
+export const WORK_STATUSES = [
+  { key: "to_plan", label: "To plan" },
+  { key: "ready", label: "Ready to build" },
+  { key: "building", label: "Building" },
+  { key: "testing", label: "Testing" },
+  { key: "done", label: "Done" },
+] as const;
+export type WorkStatus = (typeof WORK_STATUSES)[number]["key"];
+export const WORK_KEYS = WORK_STATUSES.map(s => s.key) as WorkStatus[];
+export const workLabel = (k: string) => WORK_STATUSES.find(s => s.key === k)?.label ?? k;
+export const OPEN_WORK = (s: string) => s !== "done";
+
+export type WorkItemView = {
+  id: number; appId: number; roadmapItemId: number | null; roadmapTitle: string | null; title: string; status: WorkStatus; brief: string | null;
+  stageNo: number | null; stageOf: number | null; plannedWeek: string | null; estimateWeeks: number | null; actualWeeks: number | null;
+  startedAt: string | null; doneAt: string | null; note: string | null; sortOrder: number; source: string; updatedAt: string;
+};
+type WorkRow = { id: number; appId: number; roadmapItemId: number | null; title: string; status: string; brief: string | null; stageNo: number | null; stageOf: number | null; plannedWeek: Date | null; estimateWeeks: number | null; actualWeeks: number | null; startedAt: Date | null; doneAt: Date | null; note: string | null; sortOrder: number; source: string; updatedAt: Date; roadmapItem?: { title: string } | null };
+export function toWorkView(r: WorkRow): WorkItemView {
+  const { roadmapItem, ...rest } = r;
+  const iso = (d: Date | null) => d?.toISOString() ?? null;
+  return { ...rest, roadmapTitle: roadmapItem?.title ?? null, status: (WORK_KEYS.includes(r.status as WorkStatus) ? r.status : "to_plan") as WorkStatus,
+    plannedWeek: iso(r.plannedWeek)?.slice(0, 10) ?? null, startedAt: iso(r.startedAt), doneAt: iso(r.doneAt), updatedAt: r.updatedAt.toISOString() };
+}
+
+/** The Monday of the week a date falls in, as YYYY-MM-DD (weeks run Monday to Sunday). */
+export function mondayOf(d: Date | string): string {
+  const x = typeof d === "string" ? new Date(`${d.slice(0, 10)}T12:00:00Z`) : new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 12));
+  const back = (x.getUTCDay() + 6) % 7;
+  x.setUTCDate(x.getUTCDate() - back);
+  return x.toISOString().slice(0, 10);
+}
+/** "Week of 15 Dec", or "This week" / "Next week" when it is. */
+export function weekText(week: string | null, today: Date = new Date()): string {
+  if (!week) return "";
+  const thisWeek = mondayOf(today);
+  const next = new Date(`${thisWeek}T12:00:00Z`); next.setUTCDate(next.getUTCDate() + 7);
+  if (week === thisWeek) return "This week";
+  if (week === next.toISOString().slice(0, 10)) return "Next week";
+  const d = new Date(`${week}T12:00:00Z`);
+  return `Week of ${d.getUTCDate()} ${d.toLocaleString("en-GB", { month: "short", timeZone: "UTC" })}`;
+}
+/** Weeks from started to done, to the nearest half week (at least half a week). */
+export function weeksTaken(started: Date | string, done: Date | string): number {
+  const days = (new Date(done).getTime() - new Date(started).getTime()) / 86_400_000;
+  return Math.max(0.5, Math.round((days / 7) * 2) / 2);
+}
+
+export type WorkPatch = Partial<{ title: string; status: WorkStatus; brief: string | null; roadmapItemId: number | null; stageNo: number | null; stageOf: number | null; plannedWeek: Date | null; estimateWeeks: number | null; actualWeeks: number | null; note: string | null }>;
+const num = (v: unknown, max: number, whole = false): number | null | "bad" => {
+  if (v === null || v === "" || v === undefined) return null;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0 || n > max || (whole && !Number.isInteger(n))) return "bad";
+  return whole ? n : Math.round(n * 10) / 10;
+};
+/** A new or changed work item, checked. `create` needs a title. Briefs up to 60,000 characters. */
+export function parseWorkItem(body: unknown, create = false): { patch: WorkPatch } | { error: string } {
+  if (!body || typeof body !== "object") return { error: "Nothing to save" };
+  const b = body as Record<string, unknown>;
+  const patch: WorkPatch = {};
+  if ("title" in b || create) { const t = clean(b.title, 140); if (!t) return { error: "Work needs a title" }; patch.title = t; }
+  if ("status" in b || create) {
+    const st = b.status ?? "to_plan";
+    if (!WORK_KEYS.includes(st as WorkStatus)) return { error: "Unknown work column" };
+    patch.status = st as WorkStatus;
+  }
+  if ("brief" in b) {
+    // Keep line breaks and indents (a brief is long text); only strip control characters other than tab/newline
+    const raw = b.brief == null ? "" : String(b.brief).replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f]+/g, "").trim();
+    if (raw.length > 60_000) return { error: "That brief is too long (60,000 characters at most)" };
+    patch.brief = raw || null;
+  }
+  if ("note" in b) patch.note = clean(b.note, 160);
+  if ("roadmapItemId" in b) {
+    const v = b.roadmapItemId;
+    if (v === null || v === "" || v === undefined) patch.roadmapItemId = null;
+    else { const n = Number(v); if (!Number.isInteger(n) || n <= 0) return { error: "Unknown roadmap item" }; patch.roadmapItemId = n; }
+  }
+  for (const [f, max, whole] of [["stageNo", 99, true], ["stageOf", 99, true], ["estimateWeeks", 52, false], ["actualWeeks", 52, false]] as const) {
+    if (!(f in b)) continue;
+    const v = num(b[f], max, whole);
+    if (v === "bad") return { error: f.startsWith("stage") ? "Stage should be a whole number" : "Weeks should be a number up to 52" };
+    patch[f] = v;
+  }
+  if (patch.stageNo != null && patch.stageOf != null && patch.stageNo > patch.stageOf) return { error: "Stage can't be more than the number of stages" };
+  if ("plannedWeek" in b) {
+    const v = b.plannedWeek;
+    if (v === null || v === "") patch.plannedWeek = null;
+    else if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) && !Number.isNaN(Date.parse(v.slice(0, 10)))) patch.plannedWeek = new Date(`${mondayOf(v)}T00:00:00Z`);
+    else return { error: "Planned week should be a date" };
+  }
+  return Object.keys(patch).length ? { patch } : { error: "Nothing to save" };
+}
+
+/** What "Copy for Claude Code" puts on the clipboard: where to work, what it is, then the brief. */
+export function briefForClaude(app: Pick<DevAppView, "name" | "repo" | "testUrl" | "liveUrl">, w: Pick<WorkItemView, "title" | "brief" | "stageNo" | "stageOf" | "roadmapTitle" | "plannedWeek">): string {
+  const lines = [
+    `# ${app.name}: ${w.title}${w.stageNo ? ` (stage ${w.stageNo}${w.stageOf ? ` of ${w.stageOf}` : ""})` : ""}`,
+    "",
+    `App: ${app.name}`,
+    app.repo ? `Repo: https://github.com/${app.repo}` : null,
+    app.testUrl ? `Test site: ${app.testUrl}` : null,
+    app.liveUrl ? `Live site: ${app.liveUrl}` : null,
+    w.roadmapTitle ? `Roadmap item: ${w.roadmapTitle}` : null,
+    w.plannedWeek ? `Planned: ${weekText(w.plannedWeek)}` : null,
+    "",
+    w.brief?.trim() || "(No brief written yet: write it with Claude in chat, then paste it into this work item.)",
+  ];
+  return lines.filter(l => l !== null).join("\n");
+}

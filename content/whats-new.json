@@ -1,5 +1,13 @@
 [
  {
+  "key": "tour-email-venue",
+  "shippedAt": "2026-12-19T01:27:00.000Z",
+  "area": "hub",
+  "link": "/productions",
+  "title": "Email a venue from Tour stops, and jump to a stop from Advancing",
+  "summary": "Each tour stop now has ✉ Email venue: it opens a new email with the venue's technical contacts from Venues already in To, and the show and dates in the subject. On the Advancing board, click a venue's name to go to that stop on Tour stops with its notes open."
+ },
+ {
   "key": "quote-add-client-venue",
   "shippedAt": "2026-12-19T01:25:00.000Z",
   "area": "hub",

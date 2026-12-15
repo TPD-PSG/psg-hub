@@ -2,6 +2,8 @@
 
 import { Fragment, useCallback, useEffect, useState } from "react";
 import NearbyMap from "@/components/NearbyMap"; // near a stop, 14 Dec 2026
+import { useSearchParams } from "next/navigation";
+import { venueEmailTo, venueMailto } from "@/lib/venueEmail";
 import { exportTourSchedulePDF, exportTourScheduleXLSX } from "@/lib/exports";
 import { orderForTourList, isFinishedStop, firstDayOf, needsRenumber } from "@/lib/tourStops";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
@@ -15,6 +17,26 @@ export default function TourTab({ prod, reload, allVenues }: TabProps & { allVen
   const [showTourForm, setShowTourForm] = useState(false);
   const [editStop, setEditStop] = useState<TourStop | null>(null);
   const [expandedStopNotes, setExpandedStopNotes] = useState<Set<number>>(new Set());
+  // From Advancing (15 Dec 2026): ?stop=<id> scrolls to that stop and opens its notes, once the stops are in
+  const jumpTo = Number(useSearchParams().get("stop")) || null;
+  const [jumped, setJumped] = useState<number | null>(null);
+  // "Email venue" (15 Dec 2026): a new email with the venue's technical contacts in To
+  const [mailing, setMailing] = useState<number | null>(null);
+  async function emailVenue(stop: TourStop) {
+    setMailing(stop.id);
+    const v = await fetch(`/api/venues/${stop.venue.id}`).then(r => (r.ok ? r.json() : null)).catch(() => null);
+    setMailing(null);
+    const to = v ? venueEmailTo(v.contacts ?? [], v.email) : [];
+    if (!to.length) { await alertDialog(`${stop.venue.name} has no contacts with an email address yet. Add them in Venues, then try again.`); return; }
+    const when = stop.loadInDate || stop.startDate ? ` (${fmtDate(stop.loadInDate ?? stop.startDate)}${stop.endDate ? ` – ${fmtDate(stop.endDate)}` : ""})` : "";
+    window.location.href = venueMailto(to, `${prod.name}: ${stop.venue.name}${when}`);
+  }
+  useEffect(() => {
+    if (!jumpTo || jumped === jumpTo || !tourStops.some(t => t.id === jumpTo)) return;
+    setJumped(jumpTo); // eslint-disable-line react-hooks/set-state-in-effect -- once per link from Advancing
+    setExpandedStopNotes(n => new Set(n).add(jumpTo));
+    setTimeout(() => document.getElementById(`tour-stop-${jumpTo}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+  }, [jumpTo, jumped, tourStops]);
   const [stopNoteDrafts, setStopNoteDrafts] = useState<Record<number, string>>({});
   const BLANK_STOP = { venueId: "", loadInDate: "", startDate: "", endDate: "", performanceStart: "", performanceEnd: "", notes: "" };
   const [stopForm, setStopForm] = useState(BLANK_STOP);
@@ -236,7 +258,7 @@ export default function TourTab({ prod, reload, allVenues }: TabProps & { allVen
 {firstFinished && (
   <p className="text-xs font-semibold uppercase tracking-widest pt-4 pb-1" style={{ color: "var(--psg-muted)" }}>Finished</p>
 )}
-<div className="rounded-lg border overflow-hidden" style={{ borderColor: "var(--psg-card-border)", backgroundColor: "var(--psg-card-bg)", opacity: left ? 0.6 : 1 }}>
+<div id={`tour-stop-${stop.id}`} className="rounded-lg border overflow-hidden scroll-mt-24" style={{ borderColor: jumped === stop.id ? "var(--psg-blue)" : "var(--psg-card-border)", backgroundColor: "var(--psg-card-bg)", opacity: left ? 0.6 : 1 }}>
               {/* Main row */}
               <div className="flex items-start gap-4 p-4">
                 <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 text-white" style={{ backgroundColor: "var(--psg-blue)" }}>
@@ -276,6 +298,11 @@ export default function TourTab({ prod, reload, allVenues }: TabProps & { allVen
                     style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}
                     title="Venue pack PDF: dates, venue details and tech spec, contacts, rider notes, crew calls and hotels"
                   >{packing === stop.id ? "Making…" : "↓ Venue pack"}</button>
+                  <button onClick={() => void emailVenue(stop)} disabled={mailing === stop.id}
+                    className="text-xs px-2 py-1 rounded border hover:bg-white/5 transition-colors disabled:opacity-50"
+                    style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}
+                    title="A new email in Outlook to the venue's technical contacts (from Venues)"
+                  >{mailing === stop.id ? "Opening…" : "✉ Email venue"}</button>
                   <button onClick={() => setNearOpen(n => (n === stop.id ? null : stop.id))} className="text-xs px-2 py-1 rounded border hover:bg-white/5 transition-colors"
                     style={{ borderColor: "var(--psg-card-border)", color: nearOpen === stop.id ? "white" : "var(--psg-muted)" }} title="Hotels, other venues and suppliers near this venue">
                     Nearby {nearOpen === stop.id ? "▲" : "▼"}

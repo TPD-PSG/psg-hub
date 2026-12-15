@@ -1,6 +1,7 @@
 "use client";
 // A production's settings (2 Dec 2026): the same fields when a production is added (New Production)
 // and when it's edited (Edit on the production), so nothing has to be filled in twice.
+import VenuePicker from "@/components/VenuePicker";
 import { useEffect, useState } from "react";
 import { F, inp, inpStyle, STATUS_OPTS, ANN_OPTS, ANN_LABELS, type VenueRef } from "./[id]/shared";
 
@@ -81,10 +82,7 @@ export function ProductionFields({ form, set, lists, logo, requireEntity = false
         </select>
       </F>
       <F label="Venue (from database)">
-        <select className={inp} style={inpStyle} value={form.venueId} onChange={e => set({ venueId: e.target.value })}>
-          <option value="">— none / freetext below —</option>
-          {venues.map(v => <option key={v.id} value={v.id}>{v.name}{v.city ? ` · ${v.city}` : ""}</option>)}
-        </select>
+        <VenuePicker venues={venues} value={form.venueId} onPick={v => set({ venueId: v ? String(v.id) : "" })} className={inp} style={inpStyle} listStyle={{ ...inpStyle, color: "#fff" }} noneLabel="None: use the freetext below" />
       </F>
       <F label="Venue (freetext override)"><input className={inp} style={inpStyle} value={form.venue} onChange={e => set({ venue: e.target.value })} placeholder="Leave blank if using venue above" /></F>
       <label className="flex items-center gap-2 text-sm text-white cursor-pointer">

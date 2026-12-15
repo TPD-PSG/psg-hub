@@ -4,6 +4,7 @@
 // its kit from going out to coming back), goes out and comes back. While editing, each line shows
 // what's free over the hire's dates, counting every other confirmed hire. An event quote is a hire
 // split into sections (3 Dec 2026), each with its own kit, charges, dates if it needs them, and margin.
+import VenuePicker from "@/components/VenuePicker";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { clientAddressText } from "@/lib/clientAddress";
@@ -414,13 +415,12 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
               <div><label style={lbl} htmlFor="h-back">Comes back</label><input id="h-back" type="date" style={input} required min={form.outDate} {...set("returnDate")} /></div>
               </>)}
               {form.kind === "crew" && <div className="sm:col-span-2 flex flex-col gap-1.5"><label style={lbl} htmlFor="h-to">Venue / site <span className="font-normal">(on the quote)</span></label>
-                {!!venues?.length && <select aria-label="Pick a venue from Venues" style={input} value="" onChange={async e => {
-                  const v = venues.find(x => String(x.id) === e.target.value); if (!v) return;
+                {!!venues?.length && <VenuePicker ariaLabel="Pick a venue from Venues" style={input} venues={venues} value={null} placeholder="Pick from Venues: type a name or town" onPick={async v => {
+                  if (!v) return;
                   // The full record has the drop-off (loading) address, used when there's no address on file
                   const full: VenueAddr | null = await fetch(`/api/venues/${v.id}`).then(r => (r.ok ? r.json() : null)).catch(() => null);
                   setForm(f => (f ? { ...f, deliveryTo: venueText(full ?? v) } : f));
-                }}>
-                  <option value="">Pick from Venues…</option>{venues.map(v => <option key={v.id} value={v.id}>{v.name}{v.city ? `, ${v.city}` : ""}</option>)}</select>}
+                }} />}
                 <textarea id="h-to" style={input} rows={Math.min(7, Math.max(2, (form.deliveryTo || "").split("\n").length))} maxLength={500} {...set("deliveryTo")} placeholder="Where the crew work, or pick one above" /></div>}
               <div className="sm:col-span-2"><label style={lbl} htmlFor="h-prod">For a PSG production (optional)</label>
                 <select id="h-prod" style={input} {...set("productionId")}><option value="">None: outside hire</option>{productions.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>

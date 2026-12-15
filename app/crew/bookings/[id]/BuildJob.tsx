@@ -6,6 +6,7 @@
 // times; click a cell for night or split shifts, notes and kit. The summary on the right updates as you
 // go, with warnings (never blocks) for short rest and long days. Steps 3 and 4, picking people and
 // sending (stage 2b), are in PickPeople.tsx.
+import VenuePicker from "@/components/VenuePicker";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -243,11 +244,8 @@ export default function BuildJob({ initial }: { initial: PlanData }) {
                 </select>
               </label>
               <label className="block text-xs" style={muted}>Venue (from Venues)
-                <select value={d.venueId} disabled={!edit} onChange={e => setDet({ venueId: e.target.value })} className={inp} style={field}>
-                  <option value="">Not in Venues</option>
-                  {plan.venue && !opts?.venues.some(x => x.id === plan.venue!.id) && <option value={plan.venue.id}>{plan.venue.name}</option>}
-                  {opts?.venues.map(x => <option key={x.id} value={x.id}>{x.name}{x.city ? `, ${x.city}` : ""}</option>)}
-                </select>
+                <VenuePicker venues={[...(plan.venue && !opts?.venues.some(x => x.id === plan.venue!.id) ? [{ id: plan.venue.id, name: plan.venue.name }] : []), ...(opts?.venues ?? [])]}
+                  value={d.venueId} disabled={!edit} onPick={v => setDet({ venueId: v ? String(v.id) : "" })} className={inp} style={field} listStyle={{ ...field, color: "#fff" }} noneLabel="Not in Venues" />
               </label>
               {!d.venueId && <label className="block text-xs" style={muted}>Or where<input value={d.venueText} disabled={!edit} maxLength={200} onChange={e => setDet({ venueText: e.target.value })} placeholder="e.g. TWS workshop, Bay 2" className={inp} style={field} /></label>}
               <div className="grid grid-cols-2 gap-2">

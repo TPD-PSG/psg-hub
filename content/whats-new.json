@@ -1,5 +1,13 @@
 [
  {
+  "key": "venue-type-ahead",
+  "shippedAt": "2026-12-19T01:19:00.000Z",
+  "area": "hub",
+  "link": "/productions/new",
+  "title": "Type to find a venue",
+  "summary": "Picking a venue on crew quotes, crew bookings and productions is now a box you type into: start typing the venue or the town, in any order (\"royal brigh\"), and pick from the matches with a click or the arrow keys and Enter."
+ },
+ {
   "key": "freelancer-po-quoted-days",
   "shippedAt": "2026-12-19T01:17:00.000Z",
   "area": "hub",

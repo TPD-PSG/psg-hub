@@ -19,9 +19,9 @@ export default () => run("invoice-parties", async ({ db, users, login, results }
     made.entityId = ent.id;
 
     // ── Who it's with, and when it's due ─────────────────────────────────
-    let r = await send(a, "/api/invoices", "POST", { type: "sales", party: `  ${tag} lyric LTD `, description: "Fee", netAmount: 1000, vatAmount: 200, issueDate: "2026-12-01", status: "sent", entityId: ent.id });
+    let r = await send(a, "/api/invoices", "POST", { type: "sales", party: `  ${tag} lyric LTD `, description: "Fee", netAmount: 1000, vatAmount: 200, issueDate: "2099-12-01", status: "sent", entityId: ent.id });
     const i1 = await json(r);
-    ok(r.status === 200 && i1.clientId === cl.id && i1.dueDate?.slice(0, 10) === "2026-12-15", "a typed name matching a client's billing name links to it, and the due date is the issue date plus their 14 days");
+    ok(r.status === 200 && i1.clientId === cl.id && i1.dueDate?.slice(0, 10) === "2099-12-15", "a typed name matching a client's billing name links to it, and the due date is the issue date plus their 14 days");
     r = await send(a, "/api/invoices", "POST", { type: "sales", party: "", clientId: cl.id, description: "Crew", netAmount: 500, vatAmount: 100, issueDate: "2026-11-01", status: "sent" });
     const i2 = await json(r);
     ok(i2.clientId === cl.id && i2.party === `${tag} Lyric Ltd`, "picking a client fills in its billing name");
@@ -37,7 +37,7 @@ export default () => run("invoice-parties", async ({ db, users, login, results }
     ok((await send(a, "/api/invoices", "POST", { type: "sales", party: "x", clientId: 99999999, description: "x" })).status === 400, "a client that doesn't exist is turned down");
 
     r = await send(a, `/api/invoices/${i1.id}`, "PUT", { dueDate: "" });
-    ok((await json(r)).dueDate?.slice(0, 10) === "2026-12-15", "clearing the due date works it out again from the terms");
+    ok((await json(r)).dueDate?.slice(0, 10) === "2099-12-15", "clearing the due date works it out again from the terms");
     r = await send(a, `/api/invoices/${i1.id}`, "PUT", { party: `${tag} Someone New`, clientId: null });
     ok((await json(r)).clientId === null, "retyping who it's with unlinks it");
     await send(a, `/api/invoices/${i1.id}`, "PUT", { clientId: cl.id, party: `${tag} Lyric Productions` });
@@ -54,7 +54,7 @@ export default () => run("invoice-parties", async ({ db, users, login, results }
     ok(d.total === 2 && d.items.some(i => i.id === i2.id) && d.items.some(i => i.id === i3b.id), "overdue: unpaid and past its due date (one with no terms was due on receipt)");
     d = await find(`q=${tag}&status=unpaid&entityId=${ent.id}`);
     ok(d.total === 1 && d.items[0].id === i1.id && d.items[0].entity?.shortName === "ZQR", "by company, not paid");
-    d = await find(`q=${tag}&from=2026-12-01&to=2026-12-01&sort=biggest`);
+    d = await find(`q=${tag}&from=2026-12-01&to=2099-12-01&sort=biggest`);
     ok(d.total === 3 && d.items[0].netAmount === 1000, "by issue date, biggest first");
     d = await find(`q=${encodeURIComponent("1,000")}`);
     ok(d.items.some(i => i.id === i1.id), "search by amount");

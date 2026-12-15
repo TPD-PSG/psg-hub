@@ -7,6 +7,7 @@ import AuthProvider from "@/components/AuthProvider";
 import { auth } from "@/auth";
 import { DialogHost } from "@/components/Dialogs";
 import SelectSearch from "@/components/SelectSearch";
+import { QuickAddHost } from "@/components/QuickAdd";
 import UserNav from "@/components/UserNav";
 import NotificationBell from "@/components/NotificationBell";
 import HelpLink from "@/components/HelpLink";
@@ -96,6 +97,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <SeasonalOverlay />
           <DialogHost />
           <SelectSearch />
+          <QuickAddHost />
         </AuthProvider>
       </body>
     </html>

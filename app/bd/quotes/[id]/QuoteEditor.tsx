@@ -7,6 +7,7 @@
 // status, PDF for the client, and "Save as template". Workshop feedback (27 Nov 2026): an
 // "Add a line" bar that clears after each line, stock and last-paid-price lookup, units that
 // follow the section, insert a line anywhere, section subtotals, a running total, and Preview.
+import { addClient } from "@/components/QuickAdd";
 import SearchSelect from "@/components/SearchSelect";
 import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -61,6 +62,7 @@ const sameSection = (a: string, b: string) => a.trim().toLowerCase() === b.trim(
 export default function QuoteEditor({ initial, entities, clients, deals, listHref = "/bd/quotes", jobsBase = "/jobs" }: {
   initial: QuoteDetail; entities: Option[]; clients: Option[]; deals: Option[]; listHref?: string; jobsBase?: string;
 }) {
+  const [clientList, setClientList] = useState(clients); // grows when a client is added from here (15 Dec 2026)
   const router = useRouter();
   const [q, setQ] = useState(initial);
   const [head, setHead] = useState({
@@ -328,7 +330,8 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
         <div className="md:col-span-3"><label htmlFor="q-title" className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Title (on the PDF)</label>
           <input id="q-title" className={inp} style={inpStyle} value={head.title} onChange={e => setH({ title: e.target.value })} /></div>
         <div><label htmlFor="q-client" className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Client</label>
-          <SearchSelect id="q-client" className={inp} style={inpStyle} listStyle={{ ...inpStyle, color: "#fff" }} value={String(head.clientId ?? "")} placeholder="Type a client's name" noneLabel="None" options={clients.map(c => ({ value: String(c.id), label: c.name }))} onChange={v => setH({ clientId: v })} />
+          <SearchSelect id="q-client" className={inp} style={inpStyle} listStyle={{ ...inpStyle, color: "#fff" }} value={String(head.clientId ?? "")} placeholder="Type a client's name" noneLabel="None" options={clientList.map(c => ({ value: String(c.id), label: c.name }))} onChange={v => setH({ clientId: v })}
+            addLabel="new client" onAdd={async t => { const c = await addClient(t); if (!c) return; setClientList(l => [...l, { id: c.id, name: c.name }]); setH({ clientId: String(c.id) }); }} />
           <CreditWarning clientId={head.clientId} className="mt-1" /></div>
         <div><label htmlFor="q-deal" className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>BD deal</label>
           <select id="q-deal" className={inp} style={inpStyle} value={head.opportunityId} onChange={e => setH({ opportunityId: e.target.value })}>

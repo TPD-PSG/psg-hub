@@ -1,5 +1,13 @@
 [
  {
+  "key": "quote-add-client-venue",
+  "shippedAt": "2026-12-19T01:25:00.000Z",
+  "area": "hub",
+  "link": "/spaces/psg-rentals-crewing/hires",
+  "title": "Add a new client or venue while making a quote",
+  "summary": "On hire and crew quotes, BD quotes and workshop quotes, type a client or venue that isn't on the list and choose + Add as a new client (or venue). Fill in a few details and it's saved to Clients or Venues and put on the quote straight away."
+ },
+ {
   "key": "client-type-ahead",
   "shippedAt": "2026-12-19T01:24:00.000Z",
   "area": "hub",

@@ -2,6 +2,7 @@
 
 // Quotes in a company space: its quotes with status, price and margin, and "+ New quote", which
 // starts a quote for this company (optionally from a template) and opens it here.
+import { addClient } from "@/components/QuickAdd";
 import SearchSelect from "@/components/SearchSelect";
 import { useState } from "react";
 import Link from "next/link";
@@ -23,6 +24,7 @@ const FILTERS = [["open", "Open"], ["accepted", "Accepted"], ["declined", "Decli
 
 export default function SpaceQuotes({ space, canQuote, quotes, templates, clients, dayRate, isAdmin, jobs }: { space: SpaceTheme; canQuote: boolean; quotes: QuoteRow[]; templates: TemplateRow[]; clients: { id: number; name: string }[]; dayRate: number | null; isAdmin: boolean; jobs: { id: number; name: string }[] }) {
   const [rate, setRate] = useState(dayRate);
+  const [clientList, setClientList] = useState(clients); // grows when a client is added from here (15 Dec 2026)
   const [rateEdit, setRateEdit] = useState<string | null>(null);
   async function saveRate(e: React.FormEvent) {
     e.preventDefault();
@@ -79,7 +81,8 @@ export default function SpaceQuotes({ space, canQuote, quotes, templates, client
                 <div><label htmlFor="nq-title" style={lbl}>What&apos;s it for?</label>
                   <input id="nq-title" required style={input} value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="e.g. Panto palace flats and portal" /></div>
                 <div><label htmlFor="nq-client" style={lbl}>Client</label>
-                  <SearchSelect id="nq-client" style={input} value={String(form.clientId ?? "")} placeholder="Type a client, or pick later" noneLabel="Pick later" options={clients.map(c => ({ value: String(c.id), label: c.name }))} onChange={v => setForm({ ...form, clientId: v })} /></div>
+                  <SearchSelect id="nq-client" style={input} value={String(form.clientId ?? "")} placeholder="Type a client, or pick later" noneLabel="Pick later" options={clientList.map(c => ({ value: String(c.id), label: c.name }))} onChange={v => setForm({ ...form, clientId: v })}
+                    addLabel="new client" onAdd={async t => { const c = await addClient(t); if (!c) return; setClientList(l => [...l, { id: c.id, name: c.name }]); setForm(f => (f ? { ...f, clientId: String(c.id) } : f)); }} /></div>
                 <div><label htmlFor="nq-job" style={lbl}>For build</label>
                   <select id="nq-job" style={input} value={form.jobId} onChange={e => setForm({ ...form, jobId: e.target.value })}><option value="">Not yet a build</option>{jobs.map(j => <option key={j.id} value={j.id}>{j.name}</option>)}</select></div>
                 <div><label htmlFor="nq-tpl" style={lbl}>Start from</label>

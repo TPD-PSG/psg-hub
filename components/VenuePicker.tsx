@@ -8,7 +8,7 @@ export type PickVenue = { id: number; name: string; city?: string | null };
 
 export default function VenuePicker<T extends PickVenue>({ venues, value, onPick, placeholder = "Type a venue or town", ...rest }: {
   venues: T[]; value: string | number | null | undefined; onPick: (v: T | null) => void; placeholder?: string; disabled?: boolean;
-  className?: string; style?: React.CSSProperties; listStyle?: React.CSSProperties; id?: string; ariaLabel?: string; noneLabel?: string;
+  className?: string; style?: React.CSSProperties; listStyle?: React.CSSProperties; id?: string; ariaLabel?: string; noneLabel?: string; onAdd?: (typed: string) => void; addLabel?: string;
 }) {
   return <SearchSelect {...rest} placeholder={placeholder} value={value == null ? "" : String(value)}
     options={venues.map(v => ({ value: String(v.id), label: v.name, hint: v.city ?? null }))}

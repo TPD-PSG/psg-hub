@@ -23,12 +23,16 @@ export async function softwareList(v: AssetViewer, now = new Date()) {
   const rows = await prisma.software.findMany({ select: SELECT, orderBy: { name: "asc" } });
   const ids = [...new Set(rows.flatMap(r => [r.ownerId, ...r.seats.map(s => s.userId)]).filter((x): x is number => x != null))];
   const users = new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true, deactivatedAt: true } })).map(u => [u.id, u]));
+  // Stage 10: what its Sage supplier's bills came to in the last 12 months (Finance and directors)
+  const { supplierSpend } = await import("@/lib/assetSage");
+  const spend = v.seeValue ? await supplierSpend([...new Set(rows.map(r => r.supplierId).filter((x): x is number => x != null))]) : new Map();
   const list = rows.map(r => ({
     ...r,
     cost: v.seeValue ? r.cost : null, monthly: v.seeValue ? monthly(r) : null,
     owner: r.ownerId ? users.get(r.ownerId)?.name || users.get(r.ownerId)?.email || null : null,
     renewal: r.status === "cancelled" ? "none" : renewalState(r.renewsOn, now),
     seats: r.seats.map(s => ({ ...s, leaver: s.userId != null && !!users.get(s.userId)?.deactivatedAt })),
+    billed: r.supplierId && spend.has(r.supplierId) ? spend.get(r.supplierId)! : null,
   }));
   const live = list.filter(r => r.status !== "cancelled");
   return {

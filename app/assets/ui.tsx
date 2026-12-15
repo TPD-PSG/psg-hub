@@ -39,6 +39,7 @@ const TABS = [
   { href: "/assets/out", label: "Out on shows" }, // stage 8
   { href: "/assets/count", label: "Stock check" }, // stage 9
   { href: "/assets/insurance", label: "Insurance list" },
+  { href: "/assets/sage", label: "From Sage" }, // stage 10
   { href: "/assets/software", label: "Software" }, // stage 6
   { href: "/assets/mine", label: "My kit" }, // stage 3
   { href: "/assets/policy", label: "Use policy" },

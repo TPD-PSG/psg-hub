@@ -9424,3 +9424,30 @@ model AssetCountScan {
 
   @@unique([countId, assetId])
 }
+
+// Assets stage 10 (15 Dec 2026): a supplier bill line coded to a Sage fixed-asset nominal (0010–0050)
+// becomes a draft asset for the keepers to confirm (or dismiss). Plain ids, so the finance tables are
+// untouched. Once made, Finance puts the asset number on the Sage fixed asset (the asset's Sage ref).
+model AssetDraft {
+  id            Int       @id @default(autoincrement())
+  invoiceId     Int
+  lineId        Int       @default(0) // 0 = the whole bill (no lines)
+  entityId      Int
+  supplierId    Int?
+  supplierName  String?
+  invoiceRef    String?
+  description   String
+  quantity      Int       @default(1)
+  cost          Float? // each, before VAT
+  boughtAt      DateTime?
+  nominalCode   String?
+  status        String    @default("pending") // pending | made | dismissed
+  assetIds      String? // JSON list of the assets made from it
+  decidedAt     DateTime?
+  decidedByName String?
+  note          String?
+  createdAt     DateTime  @default(now())
+
+  @@unique([invoiceId, lineId])
+  @@index([status])
+}

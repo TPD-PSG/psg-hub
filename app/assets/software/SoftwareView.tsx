@@ -11,6 +11,7 @@ type Seat = { id: number; userId: number | null; personName: string; addedAt: st
 type Tool = {
   id: number; name: string; vendor: string | null; entityId: number | null; supplierId: number | null; cost: number | null; monthly: number | null; period: string; renewsOn: string | null;
   ownerId: number | null; owner: string | null; status: string; cancelAfter: string | null; url: string | null; notes: string | null; renewal: string; seats: Seat[];
+  billed?: { year: number; last: { amount: number; at: string } | null } | null; // stage 10: from its Sage supplier's bills
 };
 type Data = { list: Tool[]; seeValue: boolean; missing: number; monthlyTotal: number | null };
 const RENEW_TONE: Record<string, string> = { passed: "#FFB4A8", soon: "#F2C46B", ok: "#7FE0A8", none: "#7F8BC2" };
@@ -105,6 +106,8 @@ export default function SoftwareView() {
           {open === t.id && (editing ? <ToolForm t={t} seeValue={d.seeValue} onData={setD} onDone={() => setEditing(false)} /> : (
             <div className="flex flex-col gap-2">
               {t.notes && <p className="text-sm m-0 whitespace-pre-wrap" style={muted}>{t.notes}</p>}
+              {t.billed && <p className="text-sm m-0 text-white">Billed in the last 12 months: <strong>{fmtMoney(t.billed.year)}</strong> before VAT{t.billed.last ? ` · last bill ${fmtMoney(t.billed.last.amount)} on ${fmtDate(t.billed.last.at)}` : ""}</p>}
+              {d.seeValue && !t.supplierId && <p className="text-xs m-0" style={muted}>Link its Sage supplier (Change details) to see what its bills came to.</p>}
               {t.url && <a href={t.url} target="_blank" rel="noreferrer" className="text-sm" style={{ color: "#C9D2F0" }}>{t.url}</a>}
               <Seats t={t} onData={setD} />
               <span><button type="button" onClick={() => setEditing(true)} style={btn}>Change details</button></span>

@@ -108,6 +108,19 @@ export default function ProjectionsTab() {
   };
 
   const years = list?.projections.filter(p => p.entityId === company) ?? [];
+  // Start next year (15 Dec 2026): offered on a year when the company has no year after it yet
+  const DAYMS = 86400e3;
+  const hasNext = (y: List["projections"][number]) => years.some(o => { const d = (Date.parse(o.yearEnd) - Date.parse(y.yearEnd)) / DAYMS; return d > 0 && d < 430; });
+  const startNext = async (y: List["projections"][number]) => {
+    const main = y.versions.find(v => v.id === y.mainId) ?? y.versions[0];
+    if (!main || !(await confirmDialog(`Start next year from ${yearLabel(y.yearEnd)}, ${main.label}? Next year gets this version's lines and rules moved on a year, and the staff plan on this year's pay. Its cash, VAT owed and balance sheet at the start follow on from this year, and keep up when this year changes. Week notes and purchase ideas aren't copied.`, { confirmLabel: "Start next year" }))) return;
+    setBusy(true);
+    const r = await fetch("/api/finance/projections/next-year", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ projectionId: y.id }) }).catch(() => null);
+    setBusy(false);
+    const d = await r?.json().catch(() => null);
+    if (!r?.ok) { setErr(d?.error ?? "Couldn't start next year."); return; }
+    setErr(""); await load(); setOpen(d.versionId);
+  };
 
   return (
     <div className="space-y-4">
@@ -164,6 +177,9 @@ export default function ProjectionsTab() {
                 <span className="text-sm font-semibold text-white">{yearLabel(y.yearEnd)}</span>
                 {y.versions.length > 1 && <button type="button" className="text-xs underline" style={muted} onClick={() => { setComparing(comparing === y.id ? null : y.id); setOpen(null); }}>{comparing === y.id ? "Stop comparing" : "Compare versions"}</button>}
                 <button type="button" className="text-xs underline" style={muted} onClick={() => setReviews(reviews === y.id ? null : y.id)}>{reviews === y.id ? "Hide quarterly reviews" : "Quarterly reviews"}</button>
+                {list?.canEdit && y.versions.length > 0 && !hasNext(y) && (
+                  <button type="button" disabled={busy} onClick={() => void startNext(y)} className="ml-auto px-2.5 py-1 rounded text-xs font-medium text-white disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>Start next year</button>
+                )}
               </div>
               {y.versions.length > 1 && <p className="px-4 pb-1 text-xs" style={muted}>The <b>main</b> version is the one the whole group adds up, the year after follows on from, and the weekly alerts watch. Until you mark one, it&apos;s the newest.</p>}
               {reviews === y.id && <div className="px-4 pb-3"><QuarterReviews projectionId={y.id} onOpenVersion={async vid => { await load(); setOpen(vid); }} /></div>}

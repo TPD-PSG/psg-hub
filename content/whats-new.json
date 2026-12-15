@@ -24,6 +24,14 @@
   "summary": "PSG Apps now has a Dev schedule: apps down the side and weeks across, showing who gets the development time each week. A solid block is planned and a dashed block is pencilled in. Click a square to book a week, drag a block to move it, or close a whole week (a holiday, say). All apps shows this week's dev focus and the next PSG Hub freeze. From the same page you can set up a PSG Hub notice, such as \"emergency fixes only, 4–17 Jan\", with what still counts as an emergency. It shows as a band on Hub Home and the help pages for everyone from its start date, and posts to the Teams channels on its first day."
  },
  {
+  "key": "projections-start-next-year",
+  "shippedAt": "2026-12-19T02:58:00.000Z",
+  "area": "hub",
+  "link": "/finance?tab=projections",
+  "title": "Projections: Start next year",
+  "summary": "A Start next year button on each year makes the company's next year from this year's main version: the same lines and rules on the same weeks of the year, and the staff plan on this year's pay. Next year's cash, VAT owed, balance sheet and loans at the start follow on from this year, and keep up when this year changes."
+ },
+ {
   "key": "performance-calendar-clock-change",
   "shippedAt": "2026-12-19T02:57:00.000Z",
   "area": "hub",

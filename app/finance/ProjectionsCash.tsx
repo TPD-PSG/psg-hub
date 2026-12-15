@@ -13,6 +13,7 @@
 // a year following on from the year before (ProjectionsFollow.tsx).
 import { quartersOf } from "@/lib/projectionsReviewCore";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useGridHover } from "./useGridHover";
 import { confirmDialog, promptDialog } from "@/components/Dialogs";
 import { WhatIf } from "./ProjectionsWhatIf";
 import { fmtDate, fmtMoney } from "@/lib/format";
@@ -67,6 +68,8 @@ const whole = (n: number) => (Math.round(n) ? fmtMoney(n, { whole: true }) : "�
 const cell = (n: number) => (Math.round(n) ? Math.round(n).toLocaleString("en-GB") : "");
 const short = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const monthOf = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", year: "2-digit", timeZone: "UTC" });
+/** A firmer line down the grid where a new month starts (15 Dec 2026) */
+const ms = (weeks: string[], i: number) => (i > 0 && monthOf(weeks[i]) !== monthOf(weeks[i - 1]) ? " proj-ms" : "");
 const STAGGERS = [{ v: 3, t: "Mar, Jun, Sep, Dec" }, { v: 1, t: "Jan, Apr, Jul, Oct" }, { v: 2, t: "Feb, May, Aug, Nov" }];
 const EVERY_TEXT: Record<Every, string> = { week: "every week", month: "every month", quarter: "every quarter", year: "once" };
 const STAFF_TEXT: Record<StaffKind, string> = { wages: "Wages", ni: "Employer NI", pension: "Pension" };
@@ -123,6 +126,7 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
     for (const d of v?.weeks ?? []) { const m = monthOf(d); if (out.at(-1)?.label === m) out.at(-1)!.span++; else out.push({ label: m, span: 1 }); }
     return out;
   }, [v?.weeks]);
+  const gridRef = useGridHover();
 
   if (err && !v) return <p className="text-sm text-red-400">{err}</p>;
   if (!v) return <p className="text-sm" style={muted}>Opening…</p>;
@@ -177,7 +181,7 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
     <tr className="border-t" style={border}>
       <th scope="row" className={`${stickyL} px-3 py-1 text-left whitespace-nowrap ${opts.strong ? "font-semibold text-white" : "font-normal"} ${opts.italic ? "italic" : ""}`} style={nameBg}>{label}</th>
       <td className={`px-2 py-1 text-right whitespace-nowrap ${opts.strong ? "font-semibold text-white" : ""}`}>{total == null ? "" : whole(total)}</td>
-      {amounts.map((n, i) => <td key={i} className={`px-1.5 py-1 text-right tabular-nums ${opts.strong ? "font-semibold" : ""}`} style={{ color: opts.color?.(n) }}>{cell(n)}</td>)}
+      {amounts.map((n, i) => <td key={i} className={`px-1.5 py-1 text-right tabular-nums ${opts.strong ? "font-semibold" : ""}${ms(v.weeks, i)}`} style={{ color: opts.color?.(n) }}>{cell(n)}</td>)}
     </tr>
   );
 
@@ -257,7 +261,7 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
 
       {tab === "cash" && <>
       <div className="rounded-lg border overflow-auto max-h-[75vh]" style={card}>
-        <table className="text-xs border-separate border-spacing-0">
+        <table ref={gridRef} className="proj-grid text-xs border-separate border-spacing-0">
           <thead className="sticky top-0 z-20" style={nameBg}>
             <tr style={muted}>
               <th scope="col" rowSpan={2} className={`${stickyL} z-30 px-3 py-1 text-left font-medium min-w-[16rem]`} style={nameBg}>Line</th>
@@ -268,7 +272,7 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
               {v.weeks.map((d, i) => {
                 const n = notesByWeek.get(i);
                 return (
-                  <th key={d} scope="col" className="px-1.5 pb-1 text-right font-normal whitespace-nowrap" title={`${n ? n.join("\n") : `w/c ${fmtDate(d)}`}${v.actual && i < v.actual.weeks ? "\nReal money" : ""}`}
+                  <th key={d} scope="col" className={`px-1.5 pb-1 text-right font-normal whitespace-nowrap${ms(v.weeks, i)}`} title={`${n ? n.join("\n") : `w/c ${fmtDate(d)}`}${v.actual && i < v.actual.weeks ? "\nReal money" : ""}`}
                     style={v.actual && i < v.actual.weeks ? { color: "#4ade80" } : undefined}>
                     {short(d)}{n && <span className="ml-0.5" style={{ color: "#fbbf24" }} aria-label={n.join("; ")}>•</span>}
                     {v.actual && i < v.actual.weeks && <span className="sr-only"> (real money)</span>}
@@ -309,7 +313,7 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
                       {l.amounts.map((n, i) => {
                         const typing = cellEdit?.line === l.id && cellEdit.week === i;
                         if (typing) return (
-                          <td key={i} className="p-0">
+                          <td key={i} className={`p-0${ms(v.weeks, i)}`}>
                             <input autoFocus aria-label={`${l.name}, w/c ${fmtDate(v.weeks[i])}`} className="w-20 px-1 py-0.5 text-right text-xs text-white border rounded" style={inpStyle} inputMode="decimal"
                               value={cellEdit.value} onChange={e => setCellEdit({ ...cellEdit, value: e.target.value })}
                               onBlur={() => void saveCell()}
@@ -321,7 +325,7 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
                         );
                         const canType = edit && l.rule === "typed";
                         return (
-                          <td key={i} className={`px-1.5 py-1 text-right tabular-nums ${canType ? "cursor-text hover:bg-white/5" : ""}`}
+                          <td key={i} className={`px-1.5 py-1 text-right tabular-nums ${canType ? "cursor-text" : ""}${ms(v.weeks, i)}`}
                             onClick={canType ? () => setCellEdit({ line: l.id, week: i, value: n ? String(n) : "" }) : undefined}
                             title={canType ? undefined : l.rule !== "typed" ? "Worked out by the line's rule" : undefined}
                             style={{ color: l.rule !== "typed" ? "#93c5fd" : undefined }}>{cell(n)}</td>
@@ -337,13 +341,13 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
                       <span className="text-white">Last year&apos;s corporation tax</span> <span style={muted}>2110 · paid automatically{v.ct ? `, due ${fmtDate(v.ct.due)}` : ""}</span>
                     </th>
                     <td className="px-2 py-1 text-right whitespace-nowrap">{whole(ctLine.total)}</td>
-                    {ctLine.amounts.map((n, i) => <td key={i} className="px-1.5 py-1 text-right tabular-nums italic" style={{ color: "#93c5fd" }}>{cell(n)}</td>)}
+                    {ctLine.amounts.map((n, i) => <td key={i} className={`px-1.5 py-1 text-right tabular-nums italic${ms(v.weeks, i)}`} style={{ color: "#93c5fd" }}>{cell(n)}</td>)}
                   </tr>
                 ) : null,
                 (ls.length > 0 || vatRow) ? <tr key={`${sec}-t`} className="border-t" style={border}>
                   <th scope="row" className={`${stickyL} px-3 py-1 text-left font-semibold`} style={{ ...nameBg, ...muted }}>Total {SECTION_LABELS[sec].toLowerCase()}</th>
                   <td className="px-2 py-1 text-right font-semibold text-white whitespace-nowrap">{whole(total.total)}</td>
-                  {total.amounts.map((n, i) => <td key={i} className="px-1.5 py-1 text-right tabular-nums font-semibold" style={muted}>{cell(n)}</td>)}
+                  {total.amounts.map((n, i) => <td key={i} className={`px-1.5 py-1 text-right tabular-nums font-semibold${ms(v.weeks, i)}`} style={muted}>{cell(n)}</td>)}
                 </tr> : null,
               ];
             })}
@@ -377,7 +381,7 @@ function VatRow({ vat, weeks }: { vat: NonNullable<Version["grid"]["vat"]>; week
       <td className="px-2 py-1 text-right whitespace-nowrap">{whole(vat.total)}</td>
       {vat.amounts.map((n, i) => {
         const qs = byWeek.get(i);
-        return <td key={i} className="px-1.5 py-1 text-right tabular-nums italic" style={{ color: n < 0 ? "#4ade80" : "#93c5fd" }}
+        return <td key={i} className={`px-1.5 py-1 text-right tabular-nums italic${ms(weeks, i)}`} style={{ color: n < 0 ? "#4ade80" : "#93c5fd" }}
           title={qs ? qs.map(q => `Quarter to ${fmtDate(q.end)}: ${fmtMoney(q.owed)} ${q.owed < 0 ? "back" : "to pay"}, due ${fmtDate(q.due)}`).join("\n") : `w/c ${fmtDate(weeks[i])}`}>{cell(n)}</td>;
       })}
     </tr>
@@ -625,6 +629,7 @@ export function GroupView({ years }: { years: string[] }) {
     }).catch(() => live && setErr("Couldn't add the group up."));
     return () => { live = false; };
   }, [ye]);
+  const groupRef = useGridHover();
   if (!years.length) return <p className="text-sm rounded-lg border p-4" style={{ ...card, ...muted }}>No projections yet.</p>;
   const nameBg = { backgroundColor: "var(--psg-card-bg)" };
   const line = (label: string, a: number[], strong = false) => (
@@ -683,7 +688,7 @@ export function GroupView({ years }: { years: string[] }) {
       {g && gt === "bs" && g.bs && <GroupBSView bs={g.bs} summary={g.summary} />}
       {g && gt === "cash" && g.dates.length > 0 && (
         <div className="rounded-lg border overflow-auto max-h-[75vh]" style={card}>
-          <table className="text-xs border-separate border-spacing-0">
+          <table ref={groupRef} className="proj-grid text-xs border-separate border-spacing-0">
             <thead className="sticky top-0 z-20" style={nameBg}><tr style={muted}>
               <th scope="col" className="sticky left-0 z-30 px-3 py-1 text-left font-medium min-w-[14rem]" style={nameBg}>Company</th>
               {g.dates.map(d => <th key={d} scope="col" className="px-1.5 py-1 text-right font-normal whitespace-nowrap">{short(d)}</th>)}

@@ -117,3 +117,12 @@ body:has(.tws-shell) { background-color: #f5f2ec !important; }
 /* Tab rows never show a scroll bar: they wrap onto a second line instead (see the tab rows themselves) */
 [role="tablist"] { scrollbar-width: none; }
 [role="tablist"]::-webkit-scrollbar { display: none; }
+/* Projections grids (15 Dec 2026): faint lines between cells, a firmer one where each month starts, and the
+   row and week under the mouse lit, with the line's name and the week's date (app/finance/useGridHover.ts) */
+.proj-grid tbody th, .proj-grid tbody td { border-bottom: 1px solid rgba(148, 163, 184, 0.14); }
+.proj-grid tbody td { border-left: 1px solid rgba(148, 163, 184, 0.08); }
+.proj-grid tbody td[colspan] { border-left-color: transparent; }
+.proj-grid .proj-ms { border-left: 1px solid rgba(148, 163, 184, 0.32); }
+.proj-grid tbody tr:hover > th, .proj-grid tbody tr:hover > td:not([colspan]), .proj-grid .proj-col { box-shadow: inset 0 0 0 999px rgba(96, 165, 250, 0.1); }
+.proj-grid tbody tr:hover > th[scope="row"], .proj-grid thead th.proj-col { box-shadow: inset 0 0 0 999px rgba(96, 165, 250, 0.24); color: #fff; }
+.proj-grid tbody tr:hover > td.proj-col { box-shadow: inset 0 0 0 999px rgba(96, 165, 250, 0.3); outline: 1px solid rgba(147, 197, 253, 0.7); outline-offset: -1px; color: #fff; }

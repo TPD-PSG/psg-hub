@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { fmtMoney } from "@/lib/format";
 import { ASSETS, GROUP_LABELS, LIABILITIES, MONTH_NAMES, TYPED_GROUPS, type Group } from "@/lib/projectionsPL";
 import { FollowOn, type Follow } from "./ProjectionsFollow";
+import { useGridHover } from "./useGridHover";
 
 type PLRow = { code: string; months: number[]; total: number; lines: number[] };
 type PLSection = { key: "sales" | "cos" | "overheads"; rows: PLRow[]; months: number[]; total: number };
@@ -102,6 +103,7 @@ export function PLView({ v, onChanged }: { v: V; onChanged?: () => Promise<void>
     </tr>
   );
   const lineNames = (r: PLRow) => r.lines.map(id => v.lines.find(l => l.id === id)?.name).filter(Boolean).join(", ");
+  const gridRef = useGridHover();
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -154,7 +156,7 @@ export function PLView({ v, onChanged }: { v: V; onChanged?: () => Promise<void>
         <div className="rounded border p-2" style={card}><div className="text-xs" style={muted}>{pl.ct ? "Profit after tax" : "Tax"}</div><div className="text-lg font-semibold" style={{ color: (pl.afterTax ?? 0) < 0 ? red : "#fff" }}>{pl.afterTax == null ? "–" : whole(pl.afterTax)}</div>{!pl.ct && <div className="text-xs" style={muted}>worked out for the whole company</div>}</div>
       </div>
       <div className="rounded-lg border overflow-auto" style={card}>
-        <table className="text-xs border-separate border-spacing-0 w-full">
+        <table ref={gridRef} className="proj-grid text-xs border-separate border-spacing-0 w-full">
           <thead><tr style={muted}>
             <th scope="col" className="sticky left-0 px-3 py-1.5 text-left font-medium min-w-[16rem]" style={nameBg}>Sage code</th>
             {MONTH_NAMES.map(m => <th key={m} scope="col" className="px-2 py-1.5 text-right font-medium">{m}</th>)}

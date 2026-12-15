@@ -5,6 +5,7 @@ import { fmtMoney } from "@/lib/format";
 import { ASSETS, GROUP_LABELS, LIABILITIES, MONTH_NAMES, type Group } from "@/lib/projectionsPL";
 import type { GroupBS, GroupSummary } from "@/lib/projectionsGroupAccounts";
 import type { PL } from "./ProjectionsAccounts";
+import { useGridHover } from "./useGridHover";
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
 const muted = { color: "var(--psg-muted)" };
@@ -70,6 +71,7 @@ export function GroupPL({ pl, summary, names, inter = [], relief }: { pl: PL; su
       <td className={`px-3 py-1 text-right tabular-nums ${o.strong ? "font-semibold" : ""}`} style={{ color: o.sign && total != null && total < 0 ? red : "#fff" }}>{total == null ? "" : cell(total) || "–"}</td>
     </tr>
   );
+  const gridRef = useGridHover();
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
@@ -101,7 +103,7 @@ export function GroupPL({ pl, summary, names, inter = [], relief }: { pl: PL; su
         </div>
       )}
       <div className="rounded-lg border overflow-auto" style={card}>
-        <table className="text-xs border-separate border-spacing-0 w-full">
+        <table ref={gridRef} className="proj-grid text-xs border-separate border-spacing-0 w-full">
           <thead><tr style={muted}>
             <th scope="col" className="sticky left-0 px-3 py-1.5 text-left font-medium min-w-[16rem]" style={nameBg}>Sage code</th>
             {MONTH_NAMES.map(m => <th key={m} scope="col" className="px-2 py-1.5 text-right font-medium">{m}</th>)}

@@ -4,10 +4,10 @@
 import "leaflet/dist/leaflet.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Map as LMap, LayerGroup } from "leaflet";
-import { BASE_COLOR, HOTEL_COLOR, VENUE_COLOR, mapsLink, supplierColor } from "@/lib/geoCore";
+import { BASE_COLOR, HOTEL_COLOR, VENUE_COLOR, mapsLink, supplierColor, visitDates } from "@/lib/geoCore";
 
 type Kind = "venue" | "supplier" | "hotel";
-type Pt = { kind: Kind; id: number; name: string; sub: string | null; tag: string; postcode: string; lat: number; lng: number; phone?: string | null; extra?: string | null };
+type Pt = { kind: Kind; id: number; name: string; sub: string | null; tag: string; postcode: string; lat: number; lng: number; phone?: string | null; extra?: string | null; shows?: { id: number; name: string; from: string | null; to: string | null }[] };
 type Data = { base: { name: string; postcode: string; lat: number; lng: number } | null; points: Pt[]; missing: number };
 const KIND: Record<Kind, { plural: string; color: string; href: (id: number) => string }> = {
   venue: { plural: "Venues", color: VENUE_COLOR, href: id => `/venues?open=${id}` },
@@ -19,6 +19,15 @@ const CAT_LABEL: Record<string, string> = { venue: "Venues", contractor: "Contra
 const inp = "rounded-lg px-3 py-1.5 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
 const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+/** A venue's shows coming in (15 Dec 2026): up to 6, each linked to its production. */
+function showsHtml(p: Pt): string {
+  if (p.kind !== "venue") return "";
+  const list = p.shows ?? [];
+  if (!list.length) return `<div style="margin:6px 0;color:#6b7280">No shows booked in yet</div>`;
+  const rows = list.slice(0, 6).map(x => `<li><a href="/productions/${x.id}">${esc(x.name)}</a> · ${esc(visitDates(x.from, x.to))}</li>`).join("");
+  const more = list.length > 6 ? `<li>and ${list.length - 6} more</li>` : "";
+  return `<div style="margin:6px 0"><b>Shows coming in</b><ul style="margin:2px 0 0;padding-left:16px">${rows}${more}</ul></div>`;
+}
 
 export default function MapView() {
   const box = useRef<HTMLDivElement>(null);
@@ -66,7 +75,7 @@ export default function MapView() {
       const k = KIND[p.kind];
       mod.circleMarker([p.lat, p.lng], { radius: 6, color: "#fff", weight: 1.5, fillColor: p.kind === "supplier" ? supplierColor(p.tag) : k.color, fillOpacity: 0.9 }) // each kind of supplier its own colour
         .bindTooltip(esc(p.name))
-        .bindPopup(`<b>${esc(p.name)}</b><br>${[p.sub, p.kind === "supplier" ? p.tag : null, p.extra, p.phone, p.postcode].filter(Boolean).map(x => esc(String(x))).join("<br>")}<br><a href="${k.href(p.id)}">Open in the Hub</a> · <a href="${mapsLink(`${p.name} ${p.postcode}`)}" target="_blank" rel="noopener">Google Maps ↗</a>`)
+        .bindPopup(`<b>${esc(p.name)}</b><br>${[p.sub, p.kind === "supplier" ? p.tag : null, p.extra, p.phone, p.postcode].filter(Boolean).map(x => esc(String(x))).join("<br>")}<br>${showsHtml(p)}<a href="${k.href(p.id)}">Open in the Hub</a> · <a href="${mapsLink(`${p.name} ${p.postcode}`)}" target="_blank" rel="noopener">Google Maps ↗</a>`)
         .addTo(lg);
     }
     if (q.trim() && shown.length && map.current) map.current.fitBounds(mod.latLngBounds(shown.map(p => [p.lat, p.lng] as [number, number])).pad(0.2), { maxZoom: 13 });

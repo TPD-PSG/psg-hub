@@ -58,3 +58,25 @@ export const SUPPLIER_COLORS: Record<string, string> = {
   marketing: "#c026d3", legal: "#a16207", insurance: "#0d9488", materials: "#ca8a04", venue: "#6366f1", other: "#6b7280",
 };
 export const supplierColor = (category: string | null | undefined) => SUPPLIER_COLORS[category ?? ""] ?? SUPPLIER_COLORS.other;
+
+// Shows coming to a venue (15 Dec 2026), for its dot on the map: soonest first, a show once per venue
+// (its earliest visit), dates as YYYY-MM-DD or null when not set yet.
+type Visit = { venueId: number; id: number; name: string; from: Date | null; to: Date | null };
+export type ComingShow = { id: number; name: string; from: string | null; to: string | null };
+export function comingShows(visits: Visit[]): Map<number, ComingShow[]> {
+  const d = (x: Date | null) => (x ? x.toISOString().slice(0, 10) : null);
+  const by = new Map<number, ComingShow[]>();
+  const sorted = [...visits].sort((a, b) => (d(a.from) ?? "9999").localeCompare(d(b.from) ?? "9999") || a.name.localeCompare(b.name));
+  for (const v of sorted) {
+    const list = by.get(v.venueId) ?? [];
+    if (!list.some(x => x.id === v.id)) list.push({ id: v.id, name: v.name, from: d(v.from), to: d(v.to) });
+    by.set(v.venueId, list);
+  }
+  return by;
+}
+/** "12 Jan 2027", "12 – 17 Jan 2027", or "dates to come". */
+export function visitDates(from: string | null, to: string | null): string {
+  const f = (s: string) => new Date(`${s}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  if (!from) return to ? `until ${f(to)}` : "dates to come";
+  return to && to !== from ? `${f(from)} – ${f(to)}` : f(from);
+}

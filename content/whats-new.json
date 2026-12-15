@@ -1,5 +1,13 @@
 [
  {
+  "key": "map-venue-shows-coming",
+  "shippedAt": "2026-12-18T23:20:00Z",
+  "area": "hub",
+  "link": "/map",
+  "title": "See which shows are coming to a venue on the map",
+  "summary": "Click a venue's dot on the map to see the shows coming in, soonest first, with their dates. Each one links to its production."
+ },
+ {
   "key": "pm-retainer-like-inv2944",
   "shippedAt": "2026-12-18T23:10:00Z",
   "area": "hub",

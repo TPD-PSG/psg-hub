@@ -2,6 +2,7 @@
 // Fee stages are payable on a production milestone (its key date), plus or minus days; a show with no date
 // for it yet uses the date Finance typed. Retainers are a weekly amount for each playing week (Monday to
 // Sunday with at least one performance), billed monthly; Finance can charge a week with none or skip one.
+import { performanceDates } from "./performanceCore.ts";
 
 export const MILESTONES: { key: string; label: string }[] = [
   { key: "pre_production", label: "Start of pre-production" },
@@ -44,19 +45,9 @@ export function mondayOf(d: string): string {
 }
 
 /** Performance days from a weekly pattern (bit 0 = Monday) between two dates, with added and removed days. */
-export function performanceDays(weekPattern: number, matineePattern: number, overrides: { date: string; type: string }[], from: string, to: string): string[] {
-  const out: string[] = [];
-  const ov = new Map<string, string>();
-  for (const o of overrides) ov.set(`${o.date}:${o.type.startsWith("matinee") ? "m" : "e"}`, o.type);
-  for (let t = atNoon(from).getTime(); t <= atNoon(to).getTime(); t += DAY) {
-    const d = ymd(new Date(t)), bit = (new Date(t).getUTCDay() + 6) % 7;
-    const e = ov.get(`${d}:e`), m = ov.get(`${d}:m`);
-    const eve = e === "add" ? true : e === "remove" ? false : !!(weekPattern & (1 << bit));
-    const mat = m === "matinee_add" ? true : m === "matinee_remove" ? false : !!(matineePattern & (1 << bit));
-    if (eve || mat) out.push(d);
-  }
-  for (const o of overrides) if ((o.type === "add" || o.type === "matinee_add") && !out.includes(o.date)) out.push(o.date);
-  return [...new Set(out)].sort();
+export function performanceDays(weekPattern: number, matineePattern: number, overrides: { date: string; type: string; time?: string | null }[], from: string, to: string, matinee2Pattern = 0): string[] {
+  // Shared with the schedule screen and calendar (15 Dec 2026: second matinees count too)
+  return performanceDates({ weekPattern, matineePattern, matinee2Pattern }, overrides, from, to).map(d => d.date);
 }
 
 export type RunInfo = {
@@ -64,7 +55,7 @@ export type RunInfo = {
   startDate: Date | string | null;
   endDate: Date | string | null;
   keyDates: (KD & { endDate?: Date | string | null })[];
-  schedule: { weekPattern: number; matineePattern: number } | null;
+  schedule: { weekPattern: number; matineePattern: number; matinee2Pattern?: number | null } | null;
   overrides: { date: string; type: string }[];
   tourStops: { performanceStart: Date | string | null; performanceEnd: Date | string | null }[];
 };
@@ -81,14 +72,14 @@ export function playingDays(p: RunInfo): string[] {
     }
     return [...new Set(days)].sort();
   }
-  const sch = p.schedule ?? { weekPattern: 0, matineePattern: 0 };
+  const sch = p.schedule ?? { weekPattern: 0, matineePattern: 0, matinee2Pattern: 0 };
   const open = ["preview", "press_night", "performance"].map(k => milestoneDate(p.keyDates, k)).filter((x): x is string => !!x).sort()[0] ?? d(p.startDate);
   const getOut = milestoneDate(p.keyDates, "get_out");
   const perfEnds = p.keyDates.filter(k => k.type === "performance").map(k => d(k.endDate ?? k.startDate)).filter((x): x is string => !!x).sort();
   const close = getOut ?? perfEnds[perfEnds.length - 1] ?? d(p.endDate);
-  if (!sch.weekPattern && !sch.matineePattern) return performanceDays(0, 0, p.overrides, "2000-01-01", "1999-12-31"); // added days only
+  if (!sch.weekPattern && !sch.matineePattern && !sch.matinee2Pattern) return performanceDays(0, 0, p.overrides, "2000-01-01", "1999-12-31"); // added days only
   if (!open || !close) return performanceDays(0, 0, p.overrides, "2000-01-01", "1999-12-31");
-  return performanceDays(sch.weekPattern, sch.matineePattern, p.overrides, open, close);
+  return performanceDays(sch.weekPattern, sch.matineePattern, p.overrides, open, close, sch.matinee2Pattern ?? 0);
 }
 
 export type Week = { start: string; performances: number; charge: boolean; chosen: boolean };

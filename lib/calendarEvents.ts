@@ -7,6 +7,7 @@ import { parseRun } from "@/lib/crewRun";
 import { slotText, ukDay, ukTime, whereLine } from "@/lib/meetingPollsCore";
 import { calendarInterviews } from "@/lib/recruitmentRecord";
 import { LEAVE_KIND, type LeaveKind } from "@/lib/leave";
+import { performanceDates, readOverride, showsText } from "@/lib/performanceCore";
 
 
 // Stable colour palette per production (cycles through these)
@@ -15,43 +16,7 @@ const PROD_COLORS = [
   "#ef4444", "#06b6d4", "#ec4899", "#84cc16",
 ];
 
-function hasBit(pattern: number, bit: number) { return !!(pattern & (1 << bit)); }
 
-// Returns YYYY-MM-DD strings for all performance dates given a schedule + overrides + run boundaries
-function computePerformanceDates(
-  weekPattern: number,
-  matineePattern: number,
-  overrides: { date: string; type: string }[],
-  openingStr: string,
-  closingStr: string,
-): { date: string; evening: boolean; matinee: boolean }[] {
-  const overrideMap = new Map<string, string>();
-  overrides.forEach(o => overrideMap.set(`${o.date}:${o.type.startsWith("matinee") ? "matinee" : "evening"}`, o.type));
-
-  const results: { date: string; evening: boolean; matinee: boolean }[] = [];
-  const start = new Date(openingStr);
-  const end = new Date(closingStr);
-  const cur = new Date(start);
-
-  while (cur <= end) {
-    const dateStr = cur.toISOString().slice(0, 10);
-    const jsDay = cur.getDay(); // 0=Sun
-    const bit = jsDay === 0 ? 6 : jsDay - 1; // Mon=0 ... Sun=6
-
-    const eveningOverride = overrideMap.get(`${dateStr}:evening`);
-    const isEvening = eveningOverride === "add" ? true : eveningOverride === "remove" ? false : hasBit(weekPattern, bit);
-
-    const matineeOverride = overrideMap.get(`${dateStr}:matinee`);
-    const isMatinee = matineeOverride === "matinee_add" ? true : matineeOverride === "matinee_remove" ? false : hasBit(matineePattern, bit);
-
-    if (isEvening || isMatinee) {
-      results.push({ date: dateStr, evening: isEvening, matinee: isMatinee });
-    }
-
-    cur.setDate(cur.getDate() + 1);
-  }
-  return results;
-}
 
 export type CalendarViewer = { id: number | undefined; role: string; permissions: string | null };
 
@@ -77,8 +42,8 @@ export async function calendarEvents(viewer: CalendarViewer): Promise<object[]> 
         orderBy: { stopNumber: "asc" },
         select: { id: true, stopNumber: true, loadInDate: true, startDate: true, endDate: true, performanceStart: true, performanceEnd: true, notes: true, venue: { select: { name: true, city: true } } },
       },
-      performanceSchedule: { select: { weekPattern: true, matineePattern: true } },
-      performanceOverrides: { select: { date: true, type: true } },
+      performanceSchedule: { select: { weekPattern: true, matineePattern: true, matinee2Pattern: true, showTimes: true } },
+      performanceOverrides: { select: { date: true, type: true, time: true } },
     },
     orderBy: { createdAt: "asc" },
   });
@@ -139,18 +104,19 @@ export async function calendarEvents(viewer: CalendarViewer): Promise<object[]> 
   productions.forEach((prod, idx) => {
     if (prod.isTour) return;
     const color = (prod as { color?: string | null }).color || PROD_COLORS[idx % PROD_COLORS.length];
-    const { weekPattern, matineePattern } = prod.performanceSchedule ?? { weekPattern: 0, matineePattern: 0 };
-    const hasAddOverrides = prod.performanceOverrides.some(o => o.type === "add" || o.type === "matinee_add");
-    if (weekPattern === 0 && matineePattern === 0 && !hasAddOverrides) return;
+    // Shows a day, with a second matinee and times (15 Dec 2026): the same rules as the schedule screen
+    const sched = prod.performanceSchedule ?? { weekPattern: 0, matineePattern: 0, matinee2Pattern: 0, showTimes: null };
+    const hasPattern = !!(sched.weekPattern || sched.matineePattern || sched.matinee2Pattern);
+    const hasAddOverrides = prod.performanceOverrides.some(o => readOverride(o.type)?.op === "add");
+    if (!hasPattern && !hasAddOverrides) return;
 
     const prodVenue = prod.venueRef
       ? `${prod.venueRef.name}${prod.venueRef.city ? ` · ${prod.venueRef.city}` : ""}`
       : (prod.venue ?? undefined);
     const href = `/productions/${prod.id}?section=schedule`;
 
-    let dates: { date: string; evening: boolean; matinee: boolean }[];
-
-    if (weekPattern !== 0 || matineePattern !== 0) {
+    let openingStrFinal: string | null = null, closingStr: string | null = null;
+    if (hasPattern) {
       // Pattern-based: need opening/closing boundaries
       const OPENING_TYPES = ["preview", "press_night", "performance"];
       const openingKd = prod.keyDates.find(k => OPENING_TYPES.includes(k.type));
@@ -161,30 +127,19 @@ export async function calendarEvents(viewer: CalendarViewer): Promise<object[]> 
       const lastAnyPerfKd = anyPerfKd.length > 0 ? anyPerfKd[anyPerfKd.length - 1] : null;
       const closingKd = getOutKd ?? lastPerfKd ?? lastAnyPerfKd;
       const openingStr = openingKd?.startDate ? new Date(openingKd.startDate).toISOString().slice(0, 10) : null;
-      const closingStr = closingKd
+      closingStr = closingKd
         ? new Date(closingKd.type === "get_out" ? closingKd.startDate : (closingKd.endDate ?? closingKd.startDate)).toISOString().slice(0, 10)
         : (prod.endDate ? new Date(prod.endDate).toISOString().slice(0, 10) : null);
-      const openingStrFinal = openingStr ?? (prod.startDate ? new Date(prod.startDate).toISOString().slice(0, 10) : null);
+      openingStrFinal = openingStr ?? (prod.startDate ? new Date(prod.startDate).toISOString().slice(0, 10) : null);
       if (!openingStrFinal || !closingStr) return;
-      dates = computePerformanceDates(weekPattern, matineePattern, prod.performanceOverrides, openingStrFinal, closingStr);
-    } else {
-      // No base pattern — build from explicit add overrides only
-      const dateMap = new Map<string, { evening: boolean; matinee: boolean }>();
-      prod.performanceOverrides.forEach(o => {
-        const entry = dateMap.get(o.date) ?? { evening: false, matinee: false };
-        if (o.type === "add") entry.evening = true;
-        if (o.type === "matinee_add") entry.matinee = true;
-        if (o.type === "remove") entry.evening = false;
-        if (o.type === "matinee_remove") entry.matinee = false;
-        dateMap.set(o.date, entry);
-      });
-      dates = [...dateMap.entries()]
-        .filter(([, v]) => v.evening || v.matinee)
-        .map(([date, v]) => ({ date, evening: v.evening, matinee: v.matinee }))
-        .sort((a, b) => a.date.localeCompare(b.date));
     }
-    dates.forEach(({ date, evening, matinee }) => {
-      const label = evening && matinee ? " (eve + mat)" : !evening && matinee ? " (matinee only)" : "";
+    const dates = performanceDates(sched, prod.performanceOverrides, openingStrFinal, closingStr).map(d => ({
+      date: d.date, shows: d.shows,
+      evening: d.shows.some(x => x.kind === "evening"), matinee: d.shows.some(x => x.kind !== "evening"),
+    }));
+    dates.forEach(({ date, evening, matinee, shows }) => {
+      const timed = shows.some(x => x.time);
+      const label = timed || shows.length > 2 ? ` (${showsText(shows, true)})` : evening && matinee ? " (eve + mat)" : !evening && matinee ? " (matinee only)" : "";
       events.push({
         id: `perf-${prod.id}-${date}`,
         type: "performance",

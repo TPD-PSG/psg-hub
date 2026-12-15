@@ -1,5 +1,13 @@
 [
  {
+  "key": "three-show-days",
+  "shippedAt": "2026-12-19T01:31:00.000Z",
+  "area": "hub",
+  "link": "/productions",
+  "title": "Three-show days and show times on the performance schedule",
+  "summary": "The performance schedule now has a 2nd matinee row for three-show days, and a time for each show on each weekday. Click any date in the calendar to change its shows or times for that day only, or put it back to the weekly pattern. The calendar, the performance calendar PDF and PM retainers all count the extra shows."
+ },
+ {
   "key": "advancing-columns-auto",
   "shippedAt": "2026-12-19T01:29:00.000Z",
   "area": "hub",

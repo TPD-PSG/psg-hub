@@ -30,11 +30,11 @@ export async function syncFeeStageDates(productionId: number) {
 const RUN = {
   isTour: true, startDate: true, endDate: true,
   keyDates: { select: { type: true, startDate: true, endDate: true } },
-  performanceSchedule: { select: { weekPattern: true, matineePattern: true } },
+  performanceSchedule: { select: { weekPattern: true, matineePattern: true, matinee2Pattern: true } },
   performanceOverrides: { select: { date: true, type: true } },
   tourStops: { select: { performanceStart: true, performanceEnd: true, venue: { select: { name: true } } } },
 } as const;
-type RunRow = { isTour: boolean; startDate: Date | null; endDate: Date | null; keyDates: { type: string; startDate: Date; endDate: Date | null }[]; performanceSchedule: { weekPattern: number; matineePattern: number } | null; performanceOverrides: { date: string; type: string }[]; tourStops: { performanceStart: Date | null; performanceEnd: Date | null; venue?: { name: string } | null }[] };
+type RunRow = { isTour: boolean; startDate: Date | null; endDate: Date | null; keyDates: { type: string; startDate: Date; endDate: Date | null }[]; performanceSchedule: { weekPattern: number; matineePattern: number; matinee2Pattern: number } | null; performanceOverrides: { date: string; type: string; time?: string | null }[]; tourStops: { performanceStart: Date | null; performanceEnd: Date | null; venue?: { name: string } | null }[] };
 const runOf = (p: RunRow): RunInfo => ({ isTour: p.isTour, startDate: p.startDate, endDate: p.endDate, keyDates: p.keyDates, schedule: p.performanceSchedule, overrides: p.performanceOverrides, tourStops: p.tourStops });
 
 /** A production's retainer weeks, Finance's choices applied, and which months are billed. */

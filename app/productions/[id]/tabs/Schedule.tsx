@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import ExportMenu from "@/components/ExportMenu";
 import { exportSchedulePDF, exportScheduleXLSX } from "@/lib/exports";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
+import { dayBit, indexOverrides, parseTimes, showsOn, showsText, weeklyShows, SHOW_KINDS, SHOW_LABEL, SHOW_SHORT, type Sched, type Show, type ShowKind, type Times } from "@/lib/performanceCore";
 import { F, Modal, Btns, inp, inpStyle, fmtDate, fmtTime, sendJson, useList, type PerfOverride, type PerfSchedule, type TabProps } from "../shared";
 
 type KeyDate = { id: number; type: string; label: string | null; startDate: string; endDate: string | null; notes: string | null };
@@ -255,6 +256,15 @@ export default function ScheduleTab({ prod, reload }: TabProps) {
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+// Three-show days and show times (15 Dec 2026, Toby): Matinee, 2nd matinee and Evening rows, each with a
+// time per weekday; click a date to change its shows or times just for that day.
+const KIND_STYLE: Record<ShowKind, { on: string; text: string; pill: string }> = {
+  matinee: { on: "#7c3aed", text: "#c4b5fd", pill: "rgba(124,58,237,0.4)" },
+  matinee2: { on: "#c026d3", text: "#f0abfc", pill: "rgba(192,38,211,0.4)" },
+  evening: { on: "var(--psg-blue)", text: "#93c5fd", pill: "rgba(59,130,246,0.4)" },
+};
+const timeInput: React.CSSProperties = { width: 62, fontSize: 10, padding: "2px 3px", borderRadius: 3, background: "rgba(255,255,255,0.06)", border: "1px solid var(--psg-card-border)", color: "#fff", colorScheme: "dark" };
+
 function PerformanceSchedulePanel({
   productionId, productionName, logoUrl, openingNight, closingNight, schedule, overrides, onSave,
 }: {
@@ -267,26 +277,28 @@ function PerformanceSchedulePanel({
   overrides: PerfOverride[];
   onSave: () => void;
 }) {
-  const [weekPattern, setWeekPattern] = useState(schedule?.weekPattern ?? 0);
-  const [matineePattern, setMatineePattern] = useState(schedule?.matineePattern ?? 0);
+  const fromProps = () => ({
+    evening: schedule?.weekPattern ?? 0, matinee: schedule?.matineePattern ?? 0, matinee2: schedule?.matinee2Pattern ?? 0,
+  } as Record<ShowKind, number>);
+  const [patterns, setPatterns] = useState<Record<ShowKind, number>>(fromProps);
+  const [times, setTimes] = useState<Times>(() => parseTimes(schedule?.showTimes));
   const [saving, setSaving] = useState(false);
   const [exportingCal, setExportingCal] = useState(false);
+  const [editDay, setEditDay] = useState<string | null>(null);
 
-  // Sync when schedule prop changes (e.g. after first save) — adjusted during render rather than in an effect
-  const [syncedPatterns, setSyncedPatterns] = useState({ week: schedule?.weekPattern, matinee: schedule?.matineePattern });
-  if (syncedPatterns.week !== schedule?.weekPattern || syncedPatterns.matinee !== schedule?.matineePattern) {
-    setSyncedPatterns({ week: schedule?.weekPattern, matinee: schedule?.matineePattern });
-    setWeekPattern(schedule?.weekPattern ?? 0);
-    setMatineePattern(schedule?.matineePattern ?? 0);
-  }
+  // Sync when the saved schedule changes (e.g. after a save) — adjusted during render rather than in an effect
+  const savedKey = `${schedule?.weekPattern}|${schedule?.matineePattern}|${schedule?.matinee2Pattern}|${schedule?.showTimes}`;
+  const [synced, setSynced] = useState(savedKey);
+  if (synced !== savedKey) { setSynced(savedKey); setPatterns(fromProps()); setTimes(parseTimes(schedule?.showTimes)); }
 
-  function toggleBit(pattern: number, bit: number) { return pattern ^ (1 << bit); }
-  function hasBit(pattern: number, bit: number) { return !!(pattern & (1 << bit)); }
+  const hasBit = (pattern: number, bit: number) => !!(pattern & (1 << bit));
+  const savedSched: Sched = { weekPattern: schedule?.weekPattern ?? 0, matineePattern: schedule?.matineePattern ?? 0, matinee2Pattern: schedule?.matinee2Pattern ?? 0, showTimes: schedule?.showTimes ?? null };
+  const unsaved = JSON.stringify([patterns, times]) !== JSON.stringify([fromProps(), parseTimes(schedule?.showTimes)]);
 
   async function savePattern() {
     setSaving(true);
     try {
-      await sendJson(`/api/productions/${productionId}/performance-schedule`, "PUT", { weekPattern, matineePattern });
+      await sendJson(`/api/productions/${productionId}/performance-schedule`, "PUT", { weekPattern: patterns.evening, matineePattern: patterns.matinee, matinee2Pattern: patterns.matinee2, showTimes: times });
     } catch {
       setSaving(false);
       return void alertDialog("Couldn't reach the Hub. Check your connection and try again.");
@@ -295,56 +307,12 @@ function PerformanceSchedulePanel({
     onSave();
   }
 
-  async function toggleOverride(dateStr: string, isCurrentlyOn: boolean, isMatinee: boolean) {
-    const type = isMatinee
-      ? (isCurrentlyOn ? "matinee_remove" : "matinee_add")
-      : (isCurrentlyOn ? "remove" : "add");
-    // Remove any conflicting override for this date+kind first
-    const conflicting = overrides.find(o => o.date === dateStr && (
-      isMatinee ? (o.type === "matinee_add" || o.type === "matinee_remove")
-                : (o.type === "add" || o.type === "remove")
-    ));
-    if (conflicting) {
-      await sendJson(`/api/productions/${productionId}/performance-schedule`, "POST", { date: dateStr, type: conflicting.type });
-    }
-    await sendJson(`/api/productions/${productionId}/performance-schedule`, "POST", { date: dateStr, type });
-    onSave();
-  }
-
-  // Build calendar grid
+  // Build calendar grid. Days follow the saved pattern, so the calendar matches what everyone else sees.
   const start = openingNight ? new Date(openingNight) : null;
   const end = closingNight ? new Date(closingNight) : null;
+  const ix = indexOverrides(overrides);
 
-  const overrideMap = new Map<string, string>();
-  overrides.forEach(o => overrideMap.set(`${o.date}:${o.type.startsWith("matinee") ? "matinee" : "evening"}`, o.type));
-
-  function getDayBit(date: Date) {
-    const d = date.getDay(); // 0=Sun
-    return d === 0 ? 6 : d - 1; // Mon=0 ... Sun=6
-  }
-
-  function isPerformance(date: Date) {
-    const dateStr = date.toISOString().slice(0, 10);
-    const bit = getDayBit(date);
-    const baseOn = hasBit(weekPattern, bit);
-    const override = overrideMap.get(`${dateStr}:evening`);
-    if (override === "add") return true;
-    if (override === "remove") return false;
-    return baseOn;
-  }
-
-  function isMatinee(date: Date) {
-    const dateStr = date.toISOString().slice(0, 10);
-    const bit = getDayBit(date);
-    const baseOn = hasBit(matineePattern, bit);
-    const override = overrideMap.get(`${dateStr}:matinee`);
-    if (override === "matinee_add") return true;
-    if (override === "matinee_remove") return false;
-    return baseOn;
-  }
-
-  // Build weeks
-  type CalDay = { date: Date; dateStr: string; inRun: boolean; perf: boolean; matinee: boolean };
+  type CalDay = { date: Date; dateStr: string; inRun: boolean; shows: Show[]; perf: boolean; matinee: boolean };
   const weeks: CalDay[][] = [];
   const now = new Date();
   if (start && end) {
@@ -360,7 +328,8 @@ function PerformanceSchedulePanel({
         const date = new Date(cur);
         const dateStr = date.toISOString().slice(0, 10);
         const inRun = date >= start && date <= end;
-        week.push({ date, dateStr, inRun, perf: inRun && isPerformance(date), matinee: inRun && isMatinee(date) });
+        const shows = inRun ? showsOn(dateStr, savedSched, ix) : [];
+        week.push({ date, dateStr, inRun, shows, perf: shows.some(x => x.kind === "evening"), matinee: shows.some(x => x.kind !== "evening") });
         cur.setDate(cur.getDate() + 1);
       }
       weeks.push(week);
@@ -368,21 +337,20 @@ function PerformanceSchedulePanel({
     }
   }
 
-  const totalPerf = weeks.flat().filter(d => d.perf).length;
-  const totalMatineeOnly = weeks.flat().filter(d => d.matinee && !d.perf).length;
-  const totalMatinee = weeks.flat().filter(d => d.matinee).length;
+  const all = weeks.flat().flatMap(d => d.shows);
+  const count = (k: ShowKind) => all.filter(x => x.kind === k).length;
+  const threeShowDays = weeks.flat().filter(d => d.shows.length >= 3).length;
 
   return (
     <div>
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-sm font-semibold text-white">Performance Schedule</h3>
         <div className="flex items-center gap-3">
-        {(totalPerf > 0 || totalMatineeOnly > 0) && (
+        {all.length > 0 && (
           <span className="text-xs" style={{ color: "var(--psg-muted)" }}>
-            {totalPerf > 0 ? `${totalPerf} evening${totalPerf !== 1 ? "s" : ""}` : ""}
-            {totalPerf > 0 && totalMatineeOnly > 0 ? " · " : ""}
-            {totalMatineeOnly > 0 ? `${totalMatineeOnly} matinee-only` : ""}
-            {totalMatinee > 0 && totalPerf > 0 ? ` · ${totalMatinee} matinee${totalMatinee !== 1 ? "s" : ""} total` : ""}
+            {[`${all.length} performance${all.length !== 1 ? "s" : ""}`, count("evening") ? `${count("evening")} evening${count("evening") !== 1 ? "s" : ""}` : "",
+              count("matinee") + count("matinee2") ? `${count("matinee") + count("matinee2")} matinee${count("matinee") + count("matinee2") !== 1 ? "s" : ""}` : "",
+              threeShowDays ? `${threeShowDays} three-show day${threeShowDays !== 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ")}
           </span>
         )}
         {/* 10 Dec 2026: the run as a branded calendar PDF, for venues and the company */}
@@ -392,7 +360,7 @@ function PerformanceSchedulePanel({
               setExportingCal(true);
               try {
                 const { exportPerformanceCalendarPDF } = await import("@/lib/exports");
-                await exportPerformanceCalendarPDF(productionName, weeks.map(w => w.map(d => ({ date: d.dateStr, inRun: d.inRun, evening: d.perf, matinee: d.matinee }))), logoUrl);
+                await exportPerformanceCalendarPDF(productionName, weeks.map(w => w.map(d => ({ date: d.dateStr, inRun: d.inRun, evening: d.perf, matinee: d.matinee, shows: d.shows }))), logoUrl);
               } catch { await alertDialog("Couldn't make the PDF. Try again."); }
               finally { setExportingCal(false); }
             }}
@@ -401,59 +369,54 @@ function PerformanceSchedulePanel({
         </div>
       </div>
 
-      {/* Pattern pickers — grid of days × Eve/Mat */}
+      {/* Weekly pattern: days × Matinee / 2nd matinee / Evening, each with its time */}
       <div className="rounded-lg border p-4 mb-4" style={{ borderColor: "var(--psg-card-border)", backgroundColor: "var(--psg-card-bg)" }}>
         <div className="overflow-x-auto">
-          <table className="text-xs border-collapse" style={{ minWidth: 360 }}>
+          <table className="text-xs border-collapse" style={{ minWidth: 520 }}>
             <thead>
               <tr>
-                <th className="text-right pr-3 pb-1.5 font-normal w-12" style={{ color: "var(--psg-muted)" }}></th>
+                <th className="text-right pr-3 pb-1.5 font-normal" style={{ color: "var(--psg-muted)" }}></th>
                 {DAYS.map(d => (
-                  <th key={d} className="text-center pb-1.5 font-medium px-1" style={{ color: "var(--psg-muted)", minWidth: 44 }}>{d}</th>
+                  <th key={d} className="text-center pb-1.5 font-medium px-1" style={{ color: "var(--psg-muted)", minWidth: 66 }}>{d}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td className="text-right pr-3 py-1 font-medium" style={{ color: "#c4b5fd", whiteSpace: "nowrap" }}>Matinee</td>
-                {DAYS.map((day, i) => (
-                  <td key={day} className="text-center px-1 py-1">
-                    <button type="button"
-                      onClick={() => setMatineePattern(p => toggleBit(p, i))}
-                      className="w-9 h-7 rounded text-xs font-medium transition-colors"
-                      style={hasBit(matineePattern, i)
-                        ? { backgroundColor: "#7c3aed", color: "#fff" }
-                        : { backgroundColor: "rgba(255,255,255,0.05)", color: "var(--psg-muted)", border: "1px solid var(--psg-card-border)" }}>
-                      M
-                    </button>
-                  </td>
-                ))}
-              </tr>
-              <tr>
-                <td className="text-right pr-3 py-1 font-medium" style={{ color: "#93c5fd", whiteSpace: "nowrap" }}>Evening</td>
-                {DAYS.map((day, i) => (
-                  <td key={day} className="text-center px-1 py-1">
-                    <button type="button"
-                      onClick={() => setWeekPattern(p => toggleBit(p, i))}
-                      className="w-9 h-7 rounded text-xs font-medium transition-colors"
-                      style={hasBit(weekPattern, i)
-                        ? { backgroundColor: "var(--psg-blue)", color: "#fff" }
-                        : { backgroundColor: "rgba(255,255,255,0.05)", color: "var(--psg-muted)", border: "1px solid var(--psg-card-border)" }}>
-                      E
-                    </button>
-                  </td>
-                ))}
-              </tr>
+              {SHOW_KINDS.map(k => (
+                <tr key={k}>
+                  <td className="text-right pr-3 py-1 font-medium" style={{ color: KIND_STYLE[k].text, whiteSpace: "nowrap" }}>{SHOW_LABEL[k]}</td>
+                  {DAYS.map((day, i) => {
+                    const on = hasBit(patterns[k], i);
+                    return (
+                      <td key={day} className="text-center px-1 py-1" style={{ verticalAlign: "top" }}>
+                        <button type="button" aria-pressed={on} aria-label={`${SHOW_LABEL[k]} on ${day}`}
+                          onClick={() => setPatterns(p => ({ ...p, [k]: p[k] ^ (1 << i) }))}
+                          className="w-9 h-7 rounded text-xs font-medium transition-colors"
+                          style={on
+                            ? { backgroundColor: KIND_STYLE[k].on, color: "#fff" }
+                            : { backgroundColor: "rgba(255,255,255,0.05)", color: "var(--psg-muted)", border: "1px solid var(--psg-card-border)" }}>
+                          {SHOW_SHORT[k]}
+                        </button>
+                        {on && (
+                          <input type="time" aria-label={`${SHOW_LABEL[k]} time on ${day}`} value={times[k][i]} style={{ ...timeInput, display: "block", margin: "3px auto 0" }}
+                            onChange={e => setTimes(t => ({ ...t, [k]: t[k].map((v, j) => (j === i ? e.target.value : v)) }))} />
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
         <p className="text-xs mt-2 mb-3" style={{ color: "var(--psg-muted)" }}>
-          A day can have Evening only, Matinee only, or both. Matinee-only days appear in purple.
+          Turn on each show for the days it runs and give it a time. A three-show day has a matinee, a 2nd matinee and an evening.
+          To change a single date, click it in the calendar below.
         </p>
-        <button onClick={savePattern} disabled={saving}
+        <button onClick={savePattern} disabled={saving || !unsaved}
           className="text-white text-xs px-3 py-1.5 rounded font-medium hover:opacity-90 disabled:opacity-50"
           style={{ backgroundColor: "var(--psg-blue)" }}>
-          {saving ? "Saving…" : "Save pattern"}
+          {saving ? "Saving…" : unsaved ? "Save pattern" : "Pattern saved"}
         </button>
       </div>
 
@@ -475,43 +438,46 @@ function PerformanceSchedulePanel({
             <tbody>
               {weeks.map((week, wi) => (
                 <tr key={wi}>
-                  {week.map(({ date, dateStr, inRun, perf, matinee }) => {
-                    const hasOverride = overrideMap.has(`${dateStr}:evening`) || overrideMap.has(`${dateStr}:matinee`);
+                  {week.map(({ date, dateStr, inRun, shows, perf, matinee }) => {
+                    const hasOverride = ix.has(dateStr);
                     // Today (10 Dec 2026): ringed, with the date in a filled circle
                     const isToday = date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate();
+                    const what = shows.length ? showsText(shows) : "Dark";
                     return (
                       <td key={dateStr} className="p-0.5" style={{ verticalAlign: "top" }}>
                         <div
+                          role={inRun ? "button" : undefined} tabIndex={inRun ? 0 : undefined}
                           className="rounded p-1 text-center transition-colors"
                           style={{
                             backgroundColor: !inRun ? "transparent"
+                              : shows.length >= 3 ? "rgba(192,38,211,0.18)"
                               : perf && matinee ? "rgba(99,60,219,0.2)"
                               : perf ? "rgba(59,130,246,0.15)"
                               : matinee ? "rgba(124,58,237,0.15)"
                               : "rgba(255,255,255,0.03)",
-                            border: inRun ? `1px solid ${perf ? "rgba(59,130,246,0.3)" : matinee ? "rgba(124,58,237,0.4)" : "var(--psg-card-border)"}` : "1px solid transparent",
+                            border: inRun ? `1px solid ${shows.length >= 3 ? "rgba(192,38,211,0.45)" : perf ? "rgba(59,130,246,0.3)" : matinee ? "rgba(124,58,237,0.4)" : "var(--psg-card-border)"}` : "1px solid transparent",
                             opacity: !inRun ? 0.3 : 1,
                             cursor: inRun ? "pointer" : "default",
                             minHeight: 44,
                             ...(isToday ? { opacity: 1, boxShadow: "0 0 0 2px #f8fafc, 0 0 12px rgba(248,250,252,0.35)" } : {}),
                           }}
                           aria-current={isToday ? "date" : undefined}
-                          onClick={() => inRun && toggleOverride(dateStr, perf, false)}
-                          onContextMenu={e => { if (inRun) { e.preventDefault(); toggleOverride(dateStr, matinee, true); } }}
-                          title={isToday ? `Today${inRun ? ` · ${perf && matinee ? "Evening + Matinee" : perf ? "Evening" : matinee ? "Matinee only" : "Dark"}` : ""}` : inRun ? `${dateStr}${perf && matinee ? " · Evening + Matinee" : perf ? " · Evening" : matinee ? " · Matinee only" : " · Dark"}\nClick to toggle evening · Right-click to toggle matinee` : undefined}
+                          aria-label={inRun ? `${dateStr}: ${what}. Change this date` : undefined}
+                          onClick={() => inRun && setEditDay(dateStr)}
+                          onKeyDown={e => { if (inRun && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setEditDay(dateStr); } }}
+                          title={inRun ? `${isToday ? "Today · " : ""}${dateStr} · ${what}${hasOverride ? " (changed for this date)" : ""}` : undefined}
                         >
-                          <div className="font-medium" style={{ color: (perf || matinee) ? "#fff" : "var(--psg-muted)" }}>
+                          <div className="font-medium" style={{ color: shows.length ? "#fff" : "var(--psg-muted)" }}>
                             {isToday
                               ? <span className="inline-flex items-center justify-center rounded-full font-bold" style={{ width: 20, height: 20, background: "#f8fafc", color: "#0a1941" }}>{date.getDate()}</span>
                               : date.getDate()}
                           </div>
-                          <div className="mt-0.5 flex gap-0.5 justify-center">
-                            {matinee && (
-                              <span style={{ fontSize: 8, lineHeight: 1, padding: "1px 3px", borderRadius: 3, backgroundColor: "rgba(124,58,237,0.4)", color: "#c4b5fd" }}>M</span>
-                            )}
-                            {perf && (
-                              <span style={{ fontSize: 8, lineHeight: 1, padding: "1px 3px", borderRadius: 3, backgroundColor: "rgba(59,130,246,0.4)", color: "#93c5fd" }}>E</span>
-                            )}
+                          <div className="mt-0.5 flex flex-col gap-0.5 items-center">
+                            {shows.map(x => (
+                              <span key={x.kind} style={{ fontSize: 8, lineHeight: 1, padding: "1px 3px", borderRadius: 3, backgroundColor: KIND_STYLE[x.kind].pill, color: KIND_STYLE[x.kind].text, whiteSpace: "nowrap" }}>
+                                {SHOW_SHORT[x.kind]}{x.time ? ` ${x.time}` : ""}
+                              </span>
+                            ))}
                           </div>
                           {hasOverride && (
                             <div className="mt-0.5 mx-auto w-1 h-1 rounded-full" style={{ backgroundColor: "#f59e0b" }} />
@@ -525,10 +491,58 @@ function PerformanceSchedulePanel({
             </tbody>
           </table>
           <p className="text-xs mt-2" style={{ color: "var(--psg-muted)" }}>
-            Click to toggle evening · Right-click to toggle matinee · <span style={{ color: "#93c5fd" }}>E</span> = evening · <span style={{ color: "#c4b5fd" }}>M</span> = matinee · <span style={{ color: "#f59e0b" }}>●</span> = overridden
+            Click a date to change its shows or times · <span style={{ color: KIND_STYLE.matinee.text }}>M</span> = matinee · <span style={{ color: KIND_STYLE.matinee2.text }}>M2</span> = 2nd matinee · <span style={{ color: KIND_STYLE.evening.text }}>E</span> = evening · <span style={{ color: "#f59e0b" }}>●</span> = changed for that date
           </p>
         </div>
       )}
+      {editDay && (
+        <DayShowsEditor productionId={productionId} date={editDay} sched={savedSched} shows={showsOn(editDay, savedSched, ix)} changed={ix.has(editDay)}
+          onClose={() => setEditDay(null)} onSaved={() => { setEditDay(null); onSave(); }} />
+      )}
     </div>
+  );
+}
+
+/** One date's shows: each show on or off with its time; "Use the weekly pattern" clears the date's changes. */
+function DayShowsEditor({ productionId, date, sched, shows, changed, onClose, onSaved }: {
+  productionId: number; date: string; sched: Sched; shows: Show[]; changed: boolean; onClose: () => void; onSaved: () => void;
+}) {
+  const weekly = weeklyShows(sched, dayBit(date));
+  const [want, setWant] = useState<Record<ShowKind, { on: boolean; time: string }>>(() => Object.fromEntries(SHOW_KINDS.map(k => {
+    const x = shows.find(s => s.kind === k) ?? weekly.find(s => s.kind === k);
+    return [k, { on: shows.some(s => s.kind === k), time: x?.time ?? "" }];
+  })) as Record<ShowKind, { on: boolean; time: string }>);
+  const [busy, setBusy] = useState(false);
+  const long = new Date(`${date}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  async function save(reset: boolean) {
+    setBusy(true);
+    try { await sendJson(`/api/productions/${productionId}/performance-schedule`, "PATCH", { date, shows: reset ? null : want }); }
+    catch { setBusy(false); return void alertDialog("Couldn't reach the Hub. Check your connection and try again."); }
+    onSaved();
+  }
+  return (
+    <Modal title={long} onClose={onClose}>
+      <form onSubmit={e => { e.preventDefault(); void save(false); }} className="space-y-3">
+        <p className="text-xs m-0" style={{ color: "var(--psg-muted)" }}>
+          Weekly pattern for this day: {weekly.length ? showsText(weekly) : "dark"}. Changes here are for this date only.
+        </p>
+        {SHOW_KINDS.map(k => (
+          <div key={k} className="flex items-center gap-3">
+            <label className="flex items-center gap-2 text-sm w-40" style={{ color: KIND_STYLE[k].text }}>
+              <input type="checkbox" checked={want[k].on} onChange={e => setWant(w => ({ ...w, [k]: { ...w[k], on: e.target.checked } }))} />
+              {SHOW_LABEL[k]}
+            </label>
+            <input type="time" aria-label={`${SHOW_LABEL[k]} time`} disabled={!want[k].on} value={want[k].time}
+              onChange={e => setWant(w => ({ ...w, [k]: { ...w[k], time: e.target.value } }))}
+              className={inp} style={{ ...inpStyle, width: 130, colorScheme: "dark", opacity: want[k].on ? 1 : 0.4 }} />
+          </div>
+        ))}
+        <div className="flex flex-wrap gap-3 pt-2 items-center">
+          <button type="submit" disabled={busy} className="text-white px-4 py-2 rounded text-sm font-medium hover:opacity-90 disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{busy ? "Saving…" : "Save this date"}</button>
+          {changed && <button type="button" disabled={busy} onClick={() => void save(true)} className="border px-4 py-2 rounded text-sm hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Use the weekly pattern</button>}
+          <button type="button" onClick={onClose} className="text-sm underline" style={{ color: "var(--psg-muted)" }}>Cancel</button>
+        </div>
+      </form>
+    </Modal>
   );
 }

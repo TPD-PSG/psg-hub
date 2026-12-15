@@ -332,6 +332,10 @@ model PerformanceSchedule {
   // Bitmask: bit 0=Mon, 1=Tue, 2=Wed, 3=Thu, 4=Fri, 5=Sat, 6=Sun
   weekPattern    Int        @default(0)
   matineePattern Int        @default(0)
+  // Three-show days (15 Dec 2026): a second matinee, same bitmask
+  matinee2Pattern Int       @default(0)
+  // Show times by weekday (15 Dec 2026): JSON {"matinee":[7×"HH:MM"|""],"matinee2":[…],"evening":[…]}, Mon first
+  showTimes      String?
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
 }
@@ -341,7 +345,8 @@ model PerformanceDateOverride {
   productionId Int
   production   Production @relation(fields: [productionId], references: [id], onDelete: Cascade)
   date         String // YYYY-MM-DD
-  type         String // "add" | "remove" | "matinee_add" | "matinee_remove"
+  type         String // "add" | "remove" | "matinee_add" | "matinee_remove" | "matinee2_add" | "matinee2_remove" | "time_matinee" | "time_matinee2" | "time_evening"
+  time         String? // HH:MM, for the time_* types: that show's time on this one date (15 Dec 2026)
   createdAt    DateTime   @default(now())
 }
 

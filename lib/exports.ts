@@ -954,7 +954,7 @@ export async function exportTaskListXLSX(productionName: string, listName: strin
 
 // ── Performance calendar (10 Dec 2026) ───────────────────────────────────────
 
-export type PerfCalDay = { date: string; inRun: boolean; evening: boolean; matinee: boolean };
+export type PerfCalDay = { date: string; inRun: boolean; evening: boolean; matinee: boolean; shows?: { kind: "matinee" | "matinee2" | "evening"; time: string | null }[] };
 
 /** A show's run as a branded calendar: Mon–Sun weeks, each day marked Matinee / Evening or Dark,
  *  month names where a month starts, totals at the top. For sending to a venue or the company. */
@@ -963,8 +963,12 @@ export async function exportPerformanceCalendarPDF(productionName: string, weeks
   const doc = basePDF(productionName, undefined, logo, prodLogo ?? undefined);
   const days = weeks.flat();
   const run = days.filter(d => d.inRun);
-  const eve = run.filter(d => d.evening).length, mat = run.filter(d => d.matinee).length;
-  const shows = eve + mat;
+  // Each day's shows in running order, with times (15 Dec 2026: three-show days)
+  const showsOf = (d: PerfCalDay) => d.shows ?? [...(d.matinee ? [{ kind: "matinee" as const, time: null }] : []), ...(d.evening ? [{ kind: "evening" as const, time: null }] : [])];
+  const all = run.flatMap(showsOf);
+  const eve = all.filter(x => x.kind === "evening").length, mat = all.length - eve;
+  const shows = all.length;
+  const MAT2: [number, number, number] = [192, 38, 211];
   const NAVY: [number, number, number] = [10, 25, 65];
   const EVE: [number, number, number] = [37, 99, 235], MAT: [number, number, number] = [124, 58, 237];
   const fmtLong = (s: string) => new Date(`${s}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
@@ -982,13 +986,17 @@ export async function exportPerformanceCalendarPDF(productionName: string, weeks
     doc.setFont("helvetica", "bold"); doc.setFontSize(6.5); doc.setTextColor(255, 255, 255); doc.text(label[0], x + 3.5, 43.9, { align: "center" });
     doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(90, 90, 110); doc.text(label, x + 9, 44);
   };
-  key(10, MAT, "Matinee"); key(36, EVE, "Evening");
-  doc.setFillColor(243, 244, 248); doc.setDrawColor(221, 226, 238); doc.roundedRect(62, 41.3, 7, 3.6, 0.8, 0.8, "FD");
-  doc.setFontSize(8); doc.setTextColor(90, 90, 110); doc.text("Dark", 71, 44);
+  const hasMat2 = all.some(x => x.kind === "matinee2");
+  key(10, MAT, "Matinee"); if (hasMat2) key(36, MAT2, "2nd matinee");
+  const kx = hasMat2 ? 66 : 36;
+  key(kx, EVE, "Evening");
+  doc.setFillColor(243, 244, 248); doc.setDrawColor(221, 226, 238); doc.roundedRect(kx + 26, 41.3, 7, 3.6, 0.8, 0.8, "FD");
+  doc.setFontSize(8); doc.setTextColor(90, 90, 110); doc.text("Dark", kx + 35, 44);
 
   const top0 = 50, left = 10, colW = 277 / 7, headH = 6, pageBottom = 200;
   const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-  const rowH = Math.max(16, Math.min(26, (pageBottom - top0 - headH) / Math.max(1, weeks.length)));
+  const most = Math.max(2, ...days.map(d => showsOf(d).length));
+  const rowH = Math.max(most > 2 ? 24 : 16, Math.min(26, (pageBottom - top0 - headH) / Math.max(1, weeks.length)));
   const drawHead = (y: number) => {
     DOW.forEach((d, i) => {
       doc.setFillColor(...NAVY); doc.rect(left + i * colW, y, colW, headH, "F");
@@ -1028,8 +1036,10 @@ export async function exportPerformanceCalendarPDF(productionName: string, weeks
         doc.text(label, x + colW / 2, py + 3.1, { align: "center" });
         py += 5.4;
       };
-      if (d.matinee) pill(MAT, "Matinee");
-      if (d.evening) pill(EVE, "Evening");
+      for (const x of showsOf(d)) {
+        const name = x.kind === "evening" ? "Evening" : x.kind === "matinee2" ? "2nd mat" : "Matinee";
+        pill(x.kind === "evening" ? EVE : x.kind === "matinee2" ? MAT2 : MAT, x.time ? `${name} ${x.time}` : name);
+      }
       if (!on) { doc.setFont("helvetica", "italic"); doc.setFontSize(7.5); doc.setTextColor(140, 145, 160); doc.text("Dark", x + colW / 2, y + rowH / 2 + 2.5, { align: "center" }); }
     });
     y += rowH;

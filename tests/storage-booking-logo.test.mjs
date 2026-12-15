@@ -1,9 +1,8 @@
-import { run } from "./lib.mjs";
+import { BASE, run } from "./lib.mjs";
 import { bookingLogoUrl } from "../lib/storageBookingLogo.ts";
 
 // Storage (15 Dec 2026): a booking's logo. One of our productions → the show's logo; anyone else's
 // show → the logo uploaded on the booking. Staff only. Uses its own ZZ booking and production, removed after.
-const BASE = process.env.TEST_BASE ?? "http://localhost:3000";
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 
 export default () => run("storage-booking-logo", async ({ db, users, login, results }) => {

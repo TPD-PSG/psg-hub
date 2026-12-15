@@ -1,5 +1,13 @@
 [
  {
+  "key": "guide-pm-retainers",
+  "shippedAt": "2026-12-18T23:30:00Z",
+  "area": "hub",
+  "link": "/help/invoicing-pm-retainers",
+  "title": "New guide: invoicing PM retainers",
+  "summary": "A quick guide in Help, with a 2-page PDF, to invoicing a show's weekly production management retainer each month. Curious Incident is the example."
+ },
+ {
   "key": "map-venue-shows-coming",
   "shippedAt": "2026-12-18T23:20:00Z",
   "area": "hub",

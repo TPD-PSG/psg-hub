@@ -1,5 +1,13 @@
 [
  {
+  "key": "budget-pdf-voided-recharges",
+  "shippedAt": "2026-12-19T00:00:00Z",
+  "area": "hub",
+  "link": "/productions",
+  "title": "Voided recharge invoices free their haulage in the budget PDF",
+  "summary": "Rechargeable haulage on a voided invoice now shows again under Rechargeables to be invoiced in the Budget tab's client PDF, as it does on Finance › Expense recharges."
+ },
+ {
   "key": "map-shows-fix",
   "shippedAt": "2026-12-18T23:50:00Z",
   "area": "hub",

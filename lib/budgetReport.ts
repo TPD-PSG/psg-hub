@@ -43,6 +43,7 @@ export type ReportMovement = {
   rechargeable: boolean;
   invoicedToClient?: boolean;
   rechargeInvoiceId?: number | null; // on a Hub recharge invoice (12 Dec 2026)
+  rechargeInvoice?: { status: string; voidedAt?: Date | string | null } | null; // a void one doesn't count (15 Dec 2026)
   budgetLineId: number | null;
 };
 export type ReportTourStop = {
@@ -173,3 +174,12 @@ export const VARIATION_STATUSES: Record<string, string> = {
   approved: "Approved",
   rejected: "Rejected",
 };
+
+/** A rechargeable haulage movement still to invoice: not billed outside the Hub, and not on a live Hub
+ *  invoice (a voided one frees it again, as on Finance › Expense recharges). 15 Dec 2026. */
+export function stillToRecharge(m: Pick<ReportMovement, "rechargeable" | "invoicedToClient" | "rechargeInvoiceId" | "rechargeInvoice">): boolean {
+  if (!m.rechargeable || m.invoicedToClient) return false;
+  if (!m.rechargeInvoiceId) return true;
+  const inv = m.rechargeInvoice;
+  return !!inv && (inv.status === "void" || !!inv.voidedAt);
+}

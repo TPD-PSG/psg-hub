@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { run } from "./lib.mjs";
 import { claimItem, haulageItem, parseKeys, psgItem, rechargeLines } from "../lib/rechargeCore.ts";
+import { stillToRecharge } from "../lib/budgetReport.ts";
 
 // Production expenses recharged to the client (12 Dec 2026): PSG expenses, rechargeable haulage and approved
 // claims linked to a show, ready or not and why, one draft invoice per show a line per cost (4906, 20% VAT, no
@@ -15,6 +16,10 @@ export default () => run("expense-recharge", async ({ db, users, login, results 
   ok(psgItem({ ...base, id: 1, committed: 10, recharge: false }).state === "left_out", "a cost Finance left out isn't recharged");
   ok(psgItem({ ...base, id: 1, committed: 10, rechargeInvoice: { id: 9, number: "S-1", status: "sent" } }).state === "invoiced", "a cost on a live invoice is invoiced");
   ok(psgItem({ ...base, id: 1, committed: 10, rechargeInvoice: { id: 9, number: "S-1", status: "void" } }).state === "ready", "…on a void one it's ready again");
+  // The Budget tab's client PDF lists rechargeables still to invoice the same way (15 Dec 2026)
+  const mv = { rechargeable: true, invoicedToClient: false, rechargeInvoiceId: null, rechargeInvoice: null };
+  ok(stillToRecharge(mv) && !stillToRecharge({ ...mv, invoicedToClient: true }) && !stillToRecharge({ ...mv, rechargeable: false }), "budget PDF: a rechargeable not yet billed is to invoice");
+  ok(!stillToRecharge({ ...mv, rechargeInvoiceId: 9, rechargeInvoice: { status: "sent", voidedAt: null } }) && stillToRecharge({ ...mv, rechargeInvoiceId: 9, rechargeInvoice: { status: "void", voidedAt: null } }) && stillToRecharge({ ...mv, rechargeInvoiceId: 9, rechargeInvoice: { status: "sent", voidedAt: "2026-12-15" } }), "…on a live invoice it isn't, on a voided one it is again");
   const h = { id: 2, haulageCompany: "ZZ Trucks", fromLocation: "Yard", toLocation: "Theatre", cargo: "Set", departureAt: "2026-11-05T08:00:00Z", rechargeable: true, invoicedToClient: false };
   ok(haulageItem({ ...h, actualCost: null, estimatedCost: 800 }).why?.includes("estimate") && haulageItem({ ...h, actualCost: 750, estimatedCost: 800 }).amount === 750, "haulage is billed at its actual cost, not an estimate");
   const c = { id: 3, description: "Taxi", supplier: null, netAmount: 40, date: "2026-11-04", createdAt: "2026-11-04", invoicedToClient: false, recharge: true };

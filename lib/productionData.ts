@@ -39,6 +39,7 @@ export async function loadProductionForViewer(id: string) {
       },
       haulageMovements: {
         orderBy: { departureAt: "asc" },
+        include: { rechargeInvoice: { select: { status: true, voidedAt: true } } }, // a void one frees it (15 Dec 2026)
       },
       productionDocuments: {
         select: { id: true, name: true, mime: true, folder: true, createdAt: true },

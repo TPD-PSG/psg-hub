@@ -9,6 +9,7 @@ import { autoTable, basePDF, addFooters, fetchLogoAsset, saveXlsx, type LogoAsse
 import {
   VARIATION_STATUSES, VARIATION_TYPES,
   type BudgetReport, type Figures, type ReportExpense, type ReportMovement, type ReportVariation,
+  stillToRecharge,
 } from "@/lib/budgetReport";
 import { londonToday } from "./today";
 
@@ -283,7 +284,7 @@ export function buildClientBudgetPDF(input: ClientReportInput, logo?: LogoAsset,
   variationTable("Approved budget variations", variations.filter(v => v.status === "approved"), true);
   variationTable("Variations awaiting your approval", variations.filter(v => v.status === "pending_approval"), false);
 
-  const toInvoice = input.rechargeables.filter(m => m.rechargeable && !m.invoicedToClient && !m.rechargeInvoiceId);
+  const toInvoice = input.rechargeables.filter(stillToRecharge);
   if (toInvoice.length) {
     y = heading("Rechargeables to be invoiced", y);
     const cost = (m: ReportMovement) => m.actualCost ?? m.estimatedCost ?? 0;

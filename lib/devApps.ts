@@ -6,6 +6,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DEV_APPS_SEED, WHITEBOARDS, columnLabel, describeChange, parseRoadmapImport, toRoadView, toView, type DevAppPatch, type DevAppView, type RoadColumn, type RoadmapPatch, type RoadmapImport, type RoadmapItemView, toWorkView, weeksTaken, workLabel, type WorkItemView, type WorkPatch, type WorkStatus, addDays, dayText, mondayOf, noticeTeamsText, rangeText, toNoticeView, weeksFrom, DEFAULT_EMERGENCIES, type BlockKind, type BlockView, type ClosedWeekView, type NoticePatch, type NoticeView } from "@/lib/devAppsCore";
 import { londonToday } from "@/lib/today";
+import { SUPPORT_EMAILS, matchApp, releaseWhatsNew, reportKindLabel, reportOpen, reportStatusLabel, type ReleasePatch, type ReleaseView, type ReportKind, type ReportPatch, type ReportView } from "@/lib/devAppsCore";
 
 let seeded = false;
 /** Add the starting apps if there are none yet (once per server start; safe to call on every page). */
@@ -16,7 +17,7 @@ export async function ensureDevApps(): Promise<void> {
       const { domains, ...rest } = s;
       await prisma.devApp.upsert({
         where: { key: s.key }, update: {},
-        create: { ...rest, domains: JSON.stringify(domains ?? []), whiteboardUrl: WHITEBOARDS[s.key] ?? null, sortOrder: (i + 1) * 10, stageChangedAt: new Date() } as Parameters<typeof prisma.devApp.create>[0]["data"],
+        create: { ...rest, domains: JSON.stringify(domains ?? []), whiteboardUrl: WHITEBOARDS[s.key] ?? null, supportEmail: SUPPORT_EMAILS[s.key] ?? null, sortOrder: (i + 1) * 10, stageChangedAt: new Date() } as Parameters<typeof prisma.devApp.create>[0]["data"],
       });
     }
     await prisma.devAppLog.create({ data: { action: "created", detail: `The ${DEV_APPS_SEED.length} starting apps added`, source: "hub" } });
@@ -344,4 +345,207 @@ export async function postDueNotices(today: string = londonToday()): Promise<num
     posted++;
   }
   return posted;
+}
+
+// ── Stage 5: bugs, feedback, support and releases ─────────────────────────────────────────────────────────
+const REPORT_INCLUDE = { app: { select: { key: true, name: true } }, roadmapItem: { select: { title: true } }, release: { select: { version: true } } } as const;
+type ReportRow = Awaited<ReturnType<typeof prisma.devReport.findFirstOrThrow<{ include: typeof REPORT_INCLUDE }>>>;
+const toReportView = (r: ReportRow): ReportView => ({
+  id: r.id, appId: r.appId, appKey: r.app?.key ?? null, appName: r.app?.name ?? null, kind: (["bug", "feedback", "support"].includes(r.kind) ? r.kind : "bug") as ReportKind,
+  status: (["new", "open", "fixed", "closed"].includes(r.status) ? r.status : "new") as ReportView["status"], urgent: r.urgent, title: r.title, body: r.body,
+  fromName: r.fromName, fromEmail: r.fromEmail, source: r.source, pageUrl: r.pageUrl, roadmapItemId: r.roadmapItemId, roadmapTitle: r.roadmapItem?.title ?? null,
+  releaseId: r.releaseId, releaseVersion: r.release?.version ?? null, note: r.note, resolvedAt: r.resolvedAt?.toISOString() ?? null, createdAt: r.createdAt.toISOString(),
+});
+
+/** An app's reports (or, with appId null, the emails the Hub couldn't match to an app). Open first, newest first. */
+export async function reportsFor(appId: number | null, opts: { openOnly?: boolean } = {}): Promise<ReportView[]> {
+  const rows = await prisma.devReport.findMany({ where: { appId, ...(opts.openOnly ? { status: { in: ["new", "open"] } } : {}) }, include: REPORT_INCLUDE, orderBy: [{ createdAt: "desc" }], take: 300 });
+  return rows.map(toReportView).sort((a, b) => Number(reportOpen(b.status)) - Number(reportOpen(a.status)) || Number(b.urgent) - Number(a.urgent));
+}
+/** Every open report across the apps, urgent first, plus the To sort pile. */
+export async function openReports(): Promise<ReportView[]> {
+  const rows = await prisma.devReport.findMany({ where: { status: { in: ["new", "open"] } }, include: REPORT_INCLUDE, orderBy: [{ urgent: "desc" }, { createdAt: "desc" }], take: 500 });
+  return rows.map(toReportView);
+}
+/** Open reports per app (and urgent ones), for the app cards, the Overview and the menu. */
+export async function reportCounts(): Promise<{ byApp: Record<number, { open: number; urgent: number }>; toSort: number; open: number }> {
+  const rows = await prisma.devReport.groupBy({ by: ["appId", "urgent"], where: { status: { in: ["new", "open"] } }, _count: true });
+  const byApp: Record<number, { open: number; urgent: number }> = {};
+  let toSort = 0, open = 0;
+  for (const r of rows) {
+    open += r._count;
+    if (r.appId == null) { toSort += r._count; continue; }
+    const o = (byApp[r.appId] ??= { open: 0, urgent: 0 });
+    o.open += r._count; if (r.urgent) o.urgent += r._count;
+  }
+  return { byApp, toSort, open };
+}
+
+async function checkReportLinks(appId: number | null, patch: ReportPatch): Promise<string | null> {
+  if (patch.appId != null && !(await prisma.devApp.findUnique({ where: { id: patch.appId }, select: { id: true } }))) return "Unknown app";
+  const app = patch.appId !== undefined ? patch.appId : appId;
+  if (patch.releaseId != null && !(await prisma.devRelease.findFirst({ where: { id: patch.releaseId, appId: app ?? -1 }, select: { id: true } }))) return "That release isn't this app's";
+  return null;
+}
+
+export async function addReport(appId: number | null, patch: ReportPatch, by: DevActor & { source?: string }, extra: { source?: string; emailMessageId?: string } = {}): Promise<ReportView | { error: string }> {
+  const bad = await checkReportLinks(appId, patch);
+  if (bad) return { error: bad };
+  const row = await prisma.devReport.create({
+    data: { ...patch, appId: patch.appId !== undefined ? patch.appId : appId, title: patch.title!, kind: patch.kind ?? "bug", status: patch.status ?? "new", source: extra.source ?? by.source ?? "hub", emailMessageId: extra.emailMessageId ?? null, createdBy: by.id || null },
+    include: REPORT_INCLUDE,
+  });
+  if (row.appId) await log(row.appId, by, "report", `${reportKindLabel(row.kind)}: "${row.title}" added${extra.source === "pasted" ? " from an email" : ""}`);
+  return toReportView(row);
+}
+
+export async function updateReport(id: number, patch: ReportPatch, by: DevActor, onlyApp?: number | null): Promise<ReportView | { error: string } | null> {
+  const before = await prisma.devReport.findUnique({ where: { id } });
+  if (!before || (onlyApp !== undefined && before.appId !== onlyApp)) return null;
+  const bad = await checkReportLinks(before.appId, patch);
+  if (bad) return { error: bad };
+  const status = patch.status ?? before.status;
+  const data: Record<string, unknown> = { ...patch };
+  if (patch.status && patch.status !== before.status) data.resolvedAt = reportOpen(patch.status) ? null : new Date();
+  // A support email turned into a bug is now being dealt with
+  if (patch.kind === "bug" && before.kind === "support" && !patch.status && before.status === "new") data.status = "open";
+  if (patch.releaseId && !patch.status && reportOpen(status)) { data.status = "fixed"; data.resolvedAt = new Date(); }
+  const row = await prisma.devReport.update({ where: { id }, data, include: REPORT_INCLUDE });
+  const bits: string[] = [];
+  if (patch.kind && patch.kind !== before.kind) bits.push(before.kind === "support" && patch.kind === "bug" ? "support email made a bug" : `now ${reportKindLabel(patch.kind).toLowerCase()}`);
+  if (row.status !== before.status) bits.push(reportStatusLabel(row.status).toLowerCase());
+  if (patch.urgent !== undefined && patch.urgent !== before.urgent) bits.push(patch.urgent ? "marked urgent" : "no longer urgent");
+  if (patch.appId !== undefined && patch.appId !== before.appId) bits.push("filed under this app");
+  if (row.releaseId && row.releaseId !== before.releaseId) bits.push(`fixed in ${row.release?.version}`);
+  if (row.appId) await log(row.appId, by, "report", `${reportKindLabel(row.kind)} "${row.title}": ${bits.join(", ") || "changed"}`);
+  return toReportView(row);
+}
+
+/** "To roadmap": make a roadmap item from the report (in Later unless said) and link them. */
+export async function reportToRoadmap(id: number, column: RoadColumn, by: DevActor, onlyApp?: number): Promise<ReportView | { error: string } | null> {
+  const r = await prisma.devReport.findUnique({ where: { id } });
+  if (!r || (onlyApp !== undefined && r.appId !== onlyApp)) return null;
+  if (!r.appId) return { error: "File it under an app first" };
+  if (r.roadmapItemId) return { error: "It's already on the roadmap" };
+  const item = await addRoadmapItem(r.appId, { title: r.title.slice(0, 120), column, note: r.body ? r.body.slice(0, 600) : null, label: r.kind === "bug" ? "Bug" : "Feedback" }, by);
+  const row = await prisma.devReport.update({ where: { id }, data: { roadmapItemId: item.id, ...(r.status === "new" ? { status: "open" } : {}) }, include: REPORT_INCLUDE });
+  return toReportView(row);
+}
+
+export async function deleteReport(id: number, by: DevActor, onlyApp?: number | null): Promise<boolean> {
+  const r = await prisma.devReport.findUnique({ where: { id } });
+  if (!r || (onlyApp !== undefined && r.appId !== onlyApp)) return false;
+  await prisma.devReport.delete({ where: { id } });
+  if (r.appId) await log(r.appId, by, "report", `${reportKindLabel(r.kind)}: removed "${r.title}"`);
+  return true;
+}
+
+/** Tell the people who manage the apps about a report that came in from outside (form or mailbox). */
+async function tellAboutReport(r: ReportView) {
+  const { appsViewers, appsHome } = await import("@/lib/appsAlerts");
+  const { deliver } = await import("@/lib/notifyPrefs");
+  const { canManageApps } = await import("@/lib/permissions");
+  const ids = new Set((await prisma.user.findMany({ where: { id: { in: (await appsViewers()).map(p => p.id) } }, select: { id: true, role: true, permissions: true } })).filter(u => canManageApps(u.role, u.permissions)).map(u => u.id));
+  if (!ids.size) return;
+  const home = await appsHome();
+  const link = r.appKey ? `${home}/apps/app/${r.appKey}?tab=releases&report=${r.id}` : `${home}/apps/reports`;
+  const what = r.kind === "support" ? "Support email" : r.kind === "bug" ? (r.urgent ? "Urgent bug" : "Bug report") : "Feedback";
+  await deliver([...ids].map(userId => ({ userId, kind: "app_report" as const, title: `${r.appName ?? "To sort"}: ${what}: ${r.title}`.slice(0, 200), body: r.fromEmail ? `From ${r.fromName ? `${r.fromName} (${r.fromEmail})` : r.fromEmail}` : null, link })));
+}
+
+/** From an app's public report form. Never throws for the sender. */
+export async function submitPublicReport(appKey: string, rep: { kind: ReportKind; title: string; body: string; fromName: string | null; fromEmail: string | null; pageUrl: string | null; urgent: boolean }): Promise<boolean> {
+  const app = await prisma.devApp.findUnique({ where: { key: appKey }, select: { id: true } });
+  if (!app) return false;
+  const r = await addReport(app.id, { ...rep }, { id: 0, name: rep.fromName ?? "Report form" }, { source: "form" });
+  if (!("error" in r)) await tellAboutReport(r).catch(e => console.error("[app report] notify", e instanceof Error ? e.message : e));
+  return !("error" in r);
+}
+
+/** An email pasted in by hand: filed under the app (or the one its addresses point to) as a support message. */
+export async function addPastedEmail(appId: number | null, e: { title: string; body: string; fromName: string | null; fromEmail: string | null; to: string[] }, by: DevActor): Promise<ReportView | { error: string }> {
+  let app = appId;
+  if (app == null) app = matchApp((await listDevApps()), e.to, e.body)?.id ?? null;
+  return addReport(app, { title: e.title, body: e.body, fromName: e.fromName, fromEmail: e.fromEmail, kind: "support" }, by, { source: "pasted" });
+}
+
+// The shared support mailbox: each app's support address forwards here (APPS_SUPPORT_MAILBOX). Read every five
+// minutes on the live Hub: each unread email becomes a support message on the app it was for, then is marked read.
+type MailMsg = { id: string; subject?: string; from?: { emailAddress?: { address?: string; name?: string } }; toRecipients?: { emailAddress?: { address?: string } }[]; ccRecipients?: { emailAddress?: { address?: string } }[]; body?: { content?: string }; bodyPreview?: string };
+export async function readSupportMailbox(): Promise<{ off: true } | { read: number; added: number; error?: string }> {
+  const box = (process.env.APPS_SUPPORT_MAILBOX ?? "").trim();
+  if (!box || process.env.NODE_ENV !== "production") return { off: true };
+  const { graphAppToken, mailConfigured } = await import("@/lib/mail");
+  if (!mailConfigured()) return { off: true };
+  const out: { read: number; added: number; error?: string } = { read: 0, added: 0 };
+  try {
+    const G = "https://graph.microsoft.com/v1.0", u = encodeURIComponent(box);
+    const head = { Authorization: `Bearer ${await graphAppToken()}`, "Content-Type": "application/json", Prefer: 'outlook.body-content-type="text"' };
+    const res = await fetch(`${G}/users/${u}/mailFolders/inbox/messages?$filter=isRead eq false&$top=25&$select=id,subject,from,toRecipients,ccRecipients,body,bodyPreview`, { headers: head, signal: AbortSignal.timeout(20_000) });
+    if (!res.ok) throw new Error(`Microsoft 365 said ${res.status}`);
+    const list = ((await res.json()) as { value?: MailMsg[] }).value ?? [];
+    const apps = await listDevApps();
+    for (const m of list) {
+      out.read++;
+      if (!(await prisma.devReport.findUnique({ where: { emailMessageId: m.id }, select: { id: true } }))) {
+        const fromEmail = m.from?.emailAddress?.address?.toLowerCase() ?? null;
+        if (fromEmail !== box.toLowerCase()) {
+          const to = [...(m.toRecipients ?? []), ...(m.ccRecipients ?? [])].map(r => r.emailAddress?.address ?? "").filter(Boolean);
+          const body = (m.body?.content ?? m.bodyPreview ?? "").replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 20_000);
+          const app = matchApp(apps, to, body);
+          const title = (m.subject ?? "").replace(/^(re|fw|fwd):\s*/i, "").trim().slice(0, 160) || "Support email";
+          const r = await addReport(app?.id ?? null, { title, body: body || null, fromName: m.from?.emailAddress?.name?.slice(0, 120) ?? null, fromEmail, kind: "support" }, { id: 0, name: "Support mailbox" }, { source: "email", emailMessageId: m.id });
+          if (!("error" in r)) { out.added++; await tellAboutReport(r).catch(() => {}); }
+        }
+      }
+      await fetch(`${G}/users/${u}/messages/${m.id}`, { method: "PATCH", headers: head, body: JSON.stringify({ isRead: true }), signal: AbortSignal.timeout(15_000) });
+    }
+  } catch (e) {
+    out.error = e instanceof Error ? e.message : String(e);
+  }
+  return out;
+}
+
+// Releases
+export async function releasesFor(appId: number): Promise<ReleaseView[]> {
+  const rows = await prisma.devRelease.findMany({ where: { appId }, include: { fixes: { select: { id: true, title: true } } }, orderBy: [{ releasedOn: "desc" }, { id: "desc" }] });
+  return rows.map(r => ({ id: r.id, appId: r.appId, version: r.version, releasedOn: r.releasedOn, notes: r.notes.split("\n").filter(Boolean), releaseNoteId: r.releaseNoteId, fixes: r.fixes }));
+}
+/** Add a release; ticked reports become Fixed in it. A PSG Hub release can also post a What's new note. */
+export async function addRelease(appId: number, patch: ReleasePatch, opts: { fixes?: number[]; whatsNew?: boolean }, by: DevActor): Promise<ReleaseView | { error: string }> {
+  const app = await prisma.devApp.findUnique({ where: { id: appId }, select: { key: true, name: true } });
+  if (!app) return { error: "No such app" };
+  const rel = await prisma.devRelease.create({ data: { appId, version: patch.version!, releasedOn: patch.releasedOn!, notes: patch.notes!, createdBy: by.id } });
+  const fixes = (opts.fixes ?? []).filter(n => Number.isInteger(n)).slice(0, 100);
+  if (fixes.length) await prisma.devReport.updateMany({ where: { id: { in: fixes }, appId }, data: { releaseId: rel.id, status: "fixed", resolvedAt: new Date() } });
+  if (opts.whatsNew && app.key === "psg-hub") {
+    const wn = releaseWhatsNew(app, { version: rel.version, notes: rel.notes.split("\n") });
+    const note = await prisma.releaseNote.create({ data: { key: `app-release-${rel.id}`, title: wn.title, summary: wn.summary, area: "hub", access: "everyone", published: true, shippedAt: new Date(`${rel.releasedOn}T12:00:00Z`) } });
+    await prisma.devRelease.update({ where: { id: rel.id }, data: { releaseNoteId: note.id } });
+  }
+  await log(appId, by, "release", `Release ${rel.version} (${dayText(rel.releasedOn, true)})${fixes.length ? `: ${fixes.length} fixed` : ""}${opts.whatsNew && app.key === "psg-hub" ? "; posted to What's new" : ""}`);
+  return (await releasesFor(appId)).find(r => r.id === rel.id)!;
+}
+export async function updateRelease(appId: number, id: number, patch: ReleasePatch, by: DevActor): Promise<ReleaseView | null> {
+  const before = await prisma.devRelease.findFirst({ where: { id, appId } });
+  if (!before) return null;
+  const rel = await prisma.devRelease.update({ where: { id }, data: patch });
+  // Keep its What's new note in step
+  if (rel.releaseNoteId) {
+    const app = await prisma.devApp.findUnique({ where: { id: appId }, select: { name: true } });
+    const wn = releaseWhatsNew({ name: app?.name ?? "" }, { version: rel.version, notes: rel.notes.split("\n") });
+    await prisma.releaseNote.updateMany({ where: { id: rel.releaseNoteId }, data: { title: wn.title, summary: wn.summary, shippedAt: new Date(`${rel.releasedOn}T12:00:00Z`) } });
+  }
+  await log(appId, by, "release", `Release ${rel.version}: changed`);
+  return (await releasesFor(appId)).find(r => r.id === id) ?? null;
+}
+export async function deleteRelease(appId: number, id: number, by: DevActor): Promise<boolean> {
+  const rel = await prisma.devRelease.findFirst({ where: { id, appId } });
+  if (!rel) return false;
+  // Its fixes go back to open; its What's new note is taken down (unpublished, not deleted)
+  await prisma.devReport.updateMany({ where: { releaseId: id }, data: { releaseId: null, status: "open", resolvedAt: null } });
+  if (rel.releaseNoteId) await prisma.releaseNote.updateMany({ where: { id: rel.releaseNoteId }, data: { published: false } });
+  await prisma.devRelease.delete({ where: { id } });
+  await log(appId, by, "release", `Release ${rel.version}: removed`);
+  return true;
 }

@@ -7,9 +7,10 @@ import Image from "next/image";
 import { useMemo, useState } from "react";
 import { ArrowRight, ExternalLink, Pin, PinOff, Pencil } from "lucide-react";
 import { fmtTime } from "@/lib/format";
-import { DEV_GROUPS, DEV_STAGES, groupLabel, linksFor, nextStage, stageLabel, type DevAppView, type DevGroup, type DevStage, type RoadmapItemView, type WorkItemView, weekText, workLabel } from "@/lib/devAppsCore";
+import { DEV_GROUPS, DEV_STAGES, groupLabel, linksFor, nextStage, stageLabel, type DevAppView, type DevGroup, type DevStage, type RoadmapItemView, type WorkItemView, type ReportView, type ReleaseView, reportOpen, weekText, workLabel } from "@/lib/devAppsCore";
 import { RoadmapTab } from "@/components/apps/DevRoadmap";
 import { WorkTab } from "@/components/apps/DevWork";
+import { ReleasesTab } from "@/components/apps/DevReports";
 import { Panel, SidePanel, Tile, btnGhost, btnGhostStyle, btnSolid, btnSolidStyle, card, inputCls, inputStyle, muted, bad } from "@/components/apps/AppsUi";
 
 // ── Small pieces ──────────────────────────────────────────────────────────────────────────────────────────
@@ -225,7 +226,7 @@ const Ext = ({ href, children }: { href: string; children: React.ReactNode }) =>
   <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 no-underline" style={{ color: "#C9D2F0" }}>{children}<ExternalLink size={12} aria-hidden /></a>
 );
 
-export function AppPage({ initial, apps, history: firstHistory, canManage, base, tab, roadmap, whiteboardReady, work = [], workOpen = null }: { initial: DevAppView; apps: DevAppView[]; history: HistoryLine[]; canManage: boolean; base: string; tab: string; roadmap: RoadmapItemView[]; whiteboardReady: number; work?: WorkItemView[]; workOpen?: number | null }) {
+export function AppPage({ initial, apps, history: firstHistory, canManage, base, tab, roadmap, whiteboardReady, work = [], workOpen = null, reports = [], releases = [], reportOpenId = null, origin = "" }: { initial: DevAppView; apps: DevAppView[]; history: HistoryLine[]; canManage: boolean; base: string; tab: string; roadmap: RoadmapItemView[]; whiteboardReady: number; work?: WorkItemView[]; workOpen?: number | null; reports?: ReportView[]; releases?: ReleaseView[]; reportOpenId?: number | null; origin?: string }) {
   const [app, setApp] = useState(initial);
   const [history, setHistory] = useState(firstHistory);
   const [editing, setEditing] = useState(false);
@@ -236,6 +237,7 @@ export function AppPage({ initial, apps, history: firstHistory, canManage, base,
   const next = nextStage(app.stage);
   const nowList = roadmap.filter(i => i.column === "now").sort((a, b) => a.sortOrder - b.sortOrder);
   const openWork = work.filter(w => w.status === "building" || w.status === "testing");
+  const openReports = reports.filter(r => reportOpen(r.status));
 
   async function refreshHistory() {
     const res = await fetch(`/api/apps/dev/${app.key}`, { cache: "no-store" });
@@ -279,6 +281,8 @@ export function AppPage({ initial, apps, history: firstHistory, canManage, base,
 
       {current.key === "roadmap" ? (
         <RoadmapTab app={app} initial={roadmap} whiteboardReady={whiteboardReady} canManage={canManage} />
+      ) : current.key === "releases" ? (
+        <ReleasesTab app={app} initialReports={reports} initialReleases={releases} canManage={canManage} openId={reportOpenId} origin={origin} />
       ) : current.key === "work" ? (
         <WorkTab app={app} initial={work} roadmap={roadmap} canManage={canManage} openId={workOpen} />
       ) : current.key !== "overview" ? (
@@ -318,6 +322,10 @@ export function AppPage({ initial, apps, history: firstHistory, canManage, base,
                   <span className="text-xs ml-2" style={muted}>{workLabel(w.status)}{w.plannedWeek ? ` · ${weekText(w.plannedWeek)}` : ""}</span>
                 </li>)}
               </ul>
+            </Panel>
+            <Panel title="Bugs and feedback" right={<Link href={`${base}/apps/app/${app.key}?tab=releases`} className="text-sm font-bold no-underline" style={{ color: "#C9D2F0" }}>All →</Link>}
+              note={openReports.length ? undefined : `Nothing open.${releases[0] ? ` Last release ${releases[0].version}.` : ""}`}>
+              {openReports.length > 0 && <p className="text-sm m-0 text-white">{openReports.filter(r => r.kind === "bug").length} bugs, {openReports.filter(r => r.kind === "feedback").length} feedback, {openReports.filter(r => r.kind === "support").length} support{openReports.some(r => r.urgent) ? <strong style={{ color: "#FFB4A8" }}> · {openReports.filter(r => r.urgent).length} urgent</strong> : null}{releases[0] ? <span style={muted}> · last release {releases[0].version}</span> : null}</p>}
             </Panel>
             <Panel title="Next steps">
               <Row label="Stage">{stageLabel(app.stage)}</Row>
@@ -360,6 +368,7 @@ const EDIT_FIELDS: { key: keyof DevAppView; label: string; long?: boolean; hint?
   { key: "whatItDoes", label: "What it does", long: true }, { key: "whoUses", label: "Who uses it" }, { key: "money", label: "Money", long: true },
   { key: "company", label: "Company" }, { key: "domains", label: "Domains", hint: "Separate with commas" },
   { key: "repo", label: "Repo", hint: "GitHub owner/name" }, { key: "testUrl", label: "Test link", hint: "https://…" }, { key: "liveUrl", label: "Live link", hint: "https://…" },
+  { key: "supportEmail", label: "Support email", hint: "emails to it are filed under this app" },
   { key: "nextMilestone", label: "Next milestone" }, { key: "target", label: "Target", hint: "e.g. Jan 2027" }, { key: "initials", label: "Initials (when there's no icon)" },
 ];
 

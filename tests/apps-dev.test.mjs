@@ -46,7 +46,7 @@ export default async () => {
 
   // ── The menu ──
   const nav = N.appsDevNav("/spaces/apps", [{ key: "ticketnest", name: "Ticketnest" }]);
-  ok(nav.dev.map(i => i.label).join() === "All apps,Dev schedule,Shows and audiences,Events and on site,Kit and touring,PSG products" && nav.dev[1].href === "/spaces/apps/apps/schedule" && nav.dev[2].href === "/spaces/apps/apps/group/shows", "DEVELOPMENT: All apps, Dev schedule and the four groups");
+  ok(nav.dev.map(i => i.label).join() === "All apps,Dev schedule,Bugs and feedback,Shows and audiences,Events and on site,Kit and touring,PSG products" && nav.dev[1].href === "/spaces/apps/apps/schedule" && nav.dev[2].href === "/spaces/apps/apps/reports" && nav.dev[3].href === "/spaces/apps/apps/group/shows", "DEVELOPMENT: All apps, Dev schedule, Bugs and feedback and the four groups");
   ok(nav.pinned.length === 1 && nav.pinned[0].href === "/spaces/apps/apps/app/ticketnest", "PINNED apps link to their pages");
 
   // ── Stage 2: roadmaps ──
@@ -90,6 +90,26 @@ export default async () => {
   ok(["/", "/helpdesk", "/help", "/help/psg-storage", "/spaces/the-workshop", "/spaces/the-workshop/my-work", "/my-builds", "/designer"].every(C.noticePage) && !["/finance", "/spaces/the-workshop/jobs", "/helpdesky", "/admin"].some(C.noticePage), "the band is on every kind of Home and the help pages only");
   const tt = C.noticeTeamsText({ title: "PSG Hub: emergency fixes only", reason: "Building Ticketnest.", emergencies: ["Can't log in", "Safety"], startsOn: "2027-01-04", endsOn: "2027-01-17" });
   ok(tt.title === "PSG Hub: emergency fixes only" && tt.body === "4–17 Jan. Building Ticketnest. Still an emergency: can't log in, safety. Report it through the Help Desk.", "the Teams post");
+
+  // ── Stage 5: bugs, feedback, support and releases ──
+  ok(C.parseDevAppPatch({ supportEmail: "Support@TicketNest.uk" }).patch.supportEmail === "support@ticketnest.uk" && C.parseDevAppPatch({ supportEmail: "not an email" }).error && C.parseDevAppPatch({ supportEmail: "" }).patch.supportEmail === null, "each app's support email, checked");
+  ok(C.SUPPORT_EMAILS.ticketnest === "support@ticketnest.uk", "Ticketnest's support address is known");
+  const Pr = C.parsePublicReport;
+  ok("robot" in Pr({ body: "Buy cheap watches", website: "http://spam.example" }), "the hidden box catches robots");
+  const pr1 = Pr({ kind: "bug", body: "Print button does nothing\nOn the tickets page", email: "SAM@example.com", urgent: true, page: "https://www.ticketnest.uk/orders" });
+  ok(pr1.report?.kind === "bug" && pr1.report.title === "Print button does nothing" && pr1.report.fromEmail === "sam@example.com" && pr1.report.urgent && pr1.report.pageUrl === "https://www.ticketnest.uk/orders", "a problem from the form: title from its first line, urgent, where it happened");
+  ok(Pr({ kind: "idea", body: "Dark mode please", urgent: true }).report.kind === "feedback" && Pr({ kind: "idea", body: "Dark mode please", urgent: true }).report.urgent === false && Pr({ body: "hi" }).error && Pr({ body: "Something broke", email: "nope" }).error, "ideas are feedback (never urgent); too short or a bad email is refused");
+  ok(Pr({ body: "x".repeat(200) }).report.title.length <= 90, "long first lines are cut for the title");
+  const pe = C.parsePastedEmail("From: Sam Lee <Sam@Example.com>\nTo: support@ticketnest.uk; ops@example.com\nSubject: RE: Can't print tickets\n\nHi,\nPrint does nothing.");
+  ok(pe.title === "Can't print tickets" && pe.fromName === "Sam Lee" && pe.fromEmail === "sam@example.com" && pe.to.join() === "support@ticketnest.uk,ops@example.com" && pe.body === "Hi,\nPrint does nothing.", "a pasted email: subject, sender, addresses and message");
+  ok(C.parsePastedEmail("Please help, the app is broken").title === "Please help, the app is broken" && C.parsePastedEmail("  ").error, "a pasted email without its headers still comes in");
+  const appsM = [{ id: 1, supportEmail: "support@ticketnest.uk", domains: ["ticketnest.uk"] }, { id: 2, supportEmail: null, domains: ["stage-struck.app"] }];
+  ok(C.matchApp(appsM, ["Support@Ticketnest.uk"])?.id === 1 && C.matchApp(appsM, ["help@stage-struck.app"])?.id === 2 && C.matchApp(appsM, ["apps-support@psg.example"], "---------- Forwarded message ----------\nTo: support@ticketnest.uk")?.id === 1 && C.matchApp(appsM, ["someone@else.example"]) === null, "emails find their app: its support address, its domain, or the forwarded text; else To sort");
+  ok(C.parseReport({ title: "x", kind: "support", status: "fixed", urgent: true }, true).patch.status === "fixed" && C.parseReport({ title: "" }, true).error && C.parseReport({ kind: "rumour" }).error && C.parseReport({ appId: "" }).patch.appId === null, "reports checked");
+  const rl = C.parseRelease({ version: "v0.5", releasedOn: "2026-12-15", notes: "- Checkout takes cards\n\n• Tickets email straight away " }, true);
+  ok(rl.patch?.notes === "Checkout takes cards\nTickets email straight away" && C.parseRelease({ version: "v1", releasedOn: "soon", notes: "x" }, true).error && C.parseRelease({ version: "v1", releasedOn: "2026-12-15", notes: " " }, true).error, "a release: version, date and what changed (bullets tidied)");
+  const wn = C.releaseWhatsNew({ name: "PSG Hub" }, { version: "v2.3", notes: ["Dev schedule", "Hub notices."] });
+  ok(wn.title === "PSG Hub v2.3" && wn.summary === "Dev schedule. Hub notices.", "a PSG Hub release's What's new note");
 
   // ── Through the API (needs the dev server) ──
   const api = await run("apps-dev", async ({ db, users, login, anon, check, results: r }) => {
@@ -219,7 +239,60 @@ export default async () => {
       await check("admin", "move the later notice's dates", admin(`${nt}/${later.notice.id}`, { method: "PATCH", body: JSON.stringify({ startsOn: plus(today, 2), endsOn: plus(today, 1) }) }), 400);
       const slog = await db.devAppLog.findMany({ where: { action: { in: ["schedule", "notice"] }, userId: { in: users.map(u => u.id) } }, orderBy: { id: "desc" }, take: 12 });
       r.push(`${slog.some(l => l.detail.startsWith("Dev schedule: pencilled in")) && slog.some(l => l.detail.includes('took down "ZZ Hub fixes only (today)"')) ? "PASS" : "FAIL"}  schedule and notice changes are in the history`);
+
+      // Stage 5: the public report form, support emails, making a bug, To roadmap, releases
+      const ipHead = { "x-real-ip": `zz-${Date.now()}` };
+      const pub = (path, body) => anon(path, { method: "POST", headers: { "content-type": "application/json", ...ipHead }, body: JSON.stringify(body) });
+      await check("anon", "the report form page, no sign-in", anon("/app-report/the-foyer"), 200);
+      await check("anon", "a report form for an app that doesn't exist", anon("/app-report/zz-nothing"), 404);
+      await check("anon", "send a problem from the form", pub("/api/app-report/the-foyer", { kind: "bug", body: "ZZ seat map won't load\nOn the Royal Court plan", email: "zz-sam@example.test", urgent: true }), 201);
+      await check("anon", "a robot's report (thanked, not kept)", pub("/api/app-report/the-foyer", { body: "ZZ robot spam text", website: "spam" }), 200);
+      await check("anon", "an empty report", pub("/api/app-report/the-foyer", { body: "" }), 400);
+      const formR = await db.devReport.findFirst({ where: { appId: foyer.id, title: "ZZ seat map won't load" } });
+      const robots = await db.devReport.count({ where: { title: { contains: "ZZ robot" } } });
+      r.push(`${formR?.source === "form" && formR.urgent && formR.kind === "bug" && formR.fromEmail === "zz-sam@example.test" && robots === 0 ? "PASS" : "FAIL"}  the form's report is on The Foyer's page, urgent; the robot's isn't kept`);
+      const told = await db.notification.count({ where: { title: { contains: "ZZ seat map won't load" } } });
+      r.push(`${told > 0 ? "PASS" : "FAIL"}  the people who act in the apps are told (${told})`);
+      await check("member", "see The Foyer's reports with the Apps tick", m("/api/apps/dev/the-foyer/reports"), 200);
+      await check("member", "paste an email without Can act", m("/api/apps/dev/reports", { method: "POST", body: JSON.stringify({ pasted: "ZZ hello" }) }), 403);
+      // A support email (pasted, as the mailbox would file it) finds The Foyer by its support address, then becomes a bug
+      const oldSupport = foyer.supportEmail ?? null;
+      await db.devApp.update({ where: { id: foyer.id }, data: { supportEmail: "zz-foyer-support@example.test" } });
+      const pasted = await (await admin("/api/apps/dev/reports", { method: "POST", body: JSON.stringify({ pasted: "From: Zed <zz-zed@example.test>\nTo: zz-foyer-support@example.test\nSubject: ZZ my booking vanished\n\nIt was there yesterday." }) })).json();
+      r.push(`${pasted.report?.appKey === "the-foyer" && pasted.report.kind === "support" && pasted.report.fromEmail === "zz-zed@example.test" ? "PASS" : "FAIL"}  a support email is filed under the app its address belongs to`);
+      const lost = await (await admin("/api/apps/dev/reports", { method: "POST", body: JSON.stringify({ pasted: "From: zz-who@example.test\nSubject: ZZ where does this go\n\nNo app named." }) })).json();
+      r.push(`${lost.report && lost.report.appId === null ? "PASS" : "FAIL"}  an email for no known app waits in To sort`);
+      await check("admin", "file the To sort email under The Foyer", admin(`/api/apps/dev/reports/${lost.report.id}`, { method: "PATCH", body: JSON.stringify({ appId: foyer.id }) }), 200);
+      const bug = await (await admin(`/api/apps/dev/reports/${pasted.report.id}`, { method: "PATCH", body: JSON.stringify({ kind: "bug" }) })).json();
+      r.push(`${bug.report?.kind === "bug" && bug.report.status === "open" && bug.report.body === "It was there yesterday." ? "PASS" : "FAIL"}  the support email becomes a bug on the app's page (open, message kept)`);
+      const onPage = await (await admin("/api/apps/dev/the-foyer/reports")).json();
+      r.push(`${onPage.reports?.some(x => x.id === pasted.report.id && x.kind === "bug") ? "PASS" : "FAIL"}  …and shows in The Foyer's Bugs and feedback`);
+      await check("member", "change a report without Can act", m(`/api/apps/dev/reports/${pasted.report.id}`, { method: "PATCH", body: JSON.stringify({ urgent: true }) }), 403);
+      const road = await (await admin(`/api/apps/dev/reports/${formR.id}/roadmap`, { method: "POST", body: JSON.stringify({ column: "next" }) })).json();
+      const ritem = road.report?.roadmapItemId ? await db.devRoadmapItem.findUnique({ where: { id: road.report.roadmapItemId } }) : null;
+      r.push(`${ritem?.column === "next" && ritem.title === "ZZ seat map won't load" && ritem.label === "Bug" ? "PASS" : "FAIL"}  To roadmap makes a roadmap item in Next`);
+      await check("admin", "…but only once", admin(`/api/apps/dev/reports/${formR.id}/roadmap`, { method: "POST", body: JSON.stringify({}) }), 400);
+      await check("admin", "a release with nothing changed", admin("/api/apps/dev/the-foyer/releases", { method: "POST", body: JSON.stringify({ version: "ZZ v0.1", releasedOn: "2026-12-15", notes: "" }) }), 400);
+      const rel = await (await admin("/api/apps/dev/the-foyer/releases", { method: "POST", body: JSON.stringify({ version: "ZZ v0.1", releasedOn: "2026-12-15", notes: "Seat maps load\nBookings kept", fixes: [formR.id, pasted.report.id], whatsNew: true }) })).json();
+      const fixed = await db.devReport.findMany({ where: { id: { in: [formR.id, pasted.report.id] } } });
+      r.push(`${rel.release?.fixes?.length === 2 && fixed.every(x => x.status === "fixed" && x.releaseId === rel.release.id && x.resolvedAt) && !rel.release.releaseNoteId ? "PASS" : "FAIL"}  a release marks its fixes Fixed (and only PSG Hub posts to What's new)`);
+      await check("admin", "remove the release", admin(`/api/apps/dev/the-foyer/releases/${rel.release.id}`, { method: "DELETE" }), 200);
+      const reopened = await db.devReport.findMany({ where: { id: { in: [formR.id, pasted.report.id] } } });
+      r.push(`${reopened.every(x => x.status === "open" && !x.releaseId) ? "PASS" : "FAIL"}  removing a release opens its fixes again`);
+      const hubRel = await (await admin("/api/apps/dev/psg-hub/releases", { method: "POST", body: JSON.stringify({ version: "ZZ v9.9", releasedOn: "2026-12-15", notes: "ZZ a test release", whatsNew: true }) })).json();
+      const note = hubRel.release?.releaseNoteId ? await db.releaseNote.findUnique({ where: { id: hubRel.release.releaseNoteId } }) : null;
+      r.push(`${note?.title === "PSG Hub ZZ v9.9" && note.published && note.area === "hub" ? "PASS" : "FAIL"}  a PSG Hub release posts a What's new note`);
+      if (hubRel.release) await admin(`/api/apps/dev/psg-hub/releases/${hubRel.release.id}`, { method: "DELETE" });
+      const noteAfter = note ? await db.releaseNote.findUnique({ where: { id: note.id } }) : null;
+      r.push(`${noteAfter && !noteAfter.published ? "PASS" : "FAIL"}  removing it takes the note down`);
+      if (note) await db.releaseNote.delete({ where: { id: note.id } });
+      await db.devApp.update({ where: { id: foyer.id }, data: { supportEmail: oldSupport } });
+      await check("admin", "remove a report", admin(`/api/apps/dev/reports/${lost.report.id}`, { method: "DELETE" }), 200);
     } finally {
+      await db.notification.deleteMany({ where: { title: { contains: "ZZ" }, kind: "app_report" } }).catch(() => {});
+      await db.devReport.deleteMany({ where: { OR: [{ title: { startsWith: "ZZ" } }, { fromEmail: { startsWith: "zz-" } }] } });
+      await db.devRelease.deleteMany({ where: { version: { startsWith: "ZZ" } } });
+      await db.devAppLog.deleteMany({ where: { detail: { contains: "ZZ" }, userId: { in: [0, ...users.map(u => u.id)] } } });
       await db.devScheduleBlock.deleteMany({ where: { weekStart: { gte: "2031-03-03", lte: "2031-03-31" } } });
       await db.devClosedWeek.deleteMany({ where: { reason: { startsWith: "ZZ" } } });
       await db.hubNotice.deleteMany({ where: { title: { startsWith: "ZZ" } } });

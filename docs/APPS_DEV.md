@@ -62,6 +62,29 @@ Same door as the rest of the space: admins and PSG staff with the Apps tick may 
 - API: `GET|POST|DELETE /api/apps/dev/schedule`, `PATCH /api/apps/dev/schedule/blocks/<id>`,
   `POST /api/apps/dev/schedule/closed`, `GET|POST /api/apps/dev/notices`, `PATCH|DELETE /api/apps/dev/notices/<id>`.
 
+## Stage 5 (15 Dec 2026): bugs, feedback, support and releases
+
+- Toby's answers (15 Dec): support emails come through a shared Microsoft 365 mailbox the Hub reads, plus a paste
+  button; the report form lives on the Hub (public, no sign-in).
+- `DevReport` (kind bug / feedback / support; status new / open / fixed / closed; urgent; sender; source form / email /
+  pasted / hub; optional roadmap item and release; `appId` empty = "To sort"), `DevRelease` (version, date, what
+  changed, optional What's new note), `DevApp.supportEmail` (Ticketnest: support@ticketnest.uk; others typed in).
+- Public form: `/app-report/<app>` (`?page=` carries where in the app), posting to `/api/app-report/<app>`; a hidden
+  box catches robots; 5 an hour per address (`lib/clientIp`), 60 an hour in all. Both paths are public in proxy.ts.
+- Support mailbox: set `APPS_SUPPORT_MAILBOX` (e.g. apps-support@production-solutions.group) in Railway; each app's
+  support address forwards (or redirects) there. Every 5 minutes on the live Hub, unread emails are filed under the
+  app whose support address or domain they mention (`matchApp`), else To sort, then marked read. Same Microsoft 365
+  app as the finance and enquiries mailboxes.
+- "Make it a bug" turns a support message into an open bug (the message is kept). "To roadmap" makes a roadmap item.
+  A release marks the ticked reports Fixed; removing it opens them again. A PSG Hub release can post a What's new
+  note (ReleaseNote key `app-release-<id>`, area hub, everyone); removing the release unpublishes it.
+- New reports from the form or mailbox notify everyone who can act in the apps (kind `app_report`).
+- Pages: the app's "Releases and feedback" tab (`?report=<id>` opens one), Development › Bugs and feedback
+  (`apps/reports`, everything open plus To sort). Overview shows open counts and the last release.
+- API: `/api/apps/dev/<key>/reports` (GET, POST incl. `{ pasted }`), `/api/apps/dev/reports` (GET open, POST pasted),
+  `/api/apps/dev/reports/<id>` (PATCH, DELETE), `…/reports/<id>/roadmap` (POST), `/api/apps/dev/<key>/releases`
+  (GET, POST) and `…/releases/<id>` (PATCH, DELETE).
+
 ## Later stages
 
 2 Roadmaps · 3 Work board and briefs · 4 Dev schedule and Hub notices · 5 Bugs, feedback, support, releases ·

@@ -1,5 +1,13 @@
 [
  {
+  "key": "apps-dev-bugs-feedback-releases",
+  "shippedAt": "2026-12-19T03:10:00.000Z",
+  "area": "hub",
+  "link": "/apps",
+  "title": "PSG Apps: bugs, feedback, support emails and releases",
+  "summary": "Each app's Releases and feedback tab now lists its bugs, feedback and support messages, and a new Bugs and feedback page shows everything open across the apps, urgent first. Reports come from each app's public report form (copy its link from the tab), from support emails (forwarded to a shared mailbox the Hub reads, or pasted in with From an email), or are added by hand. A support email can be made a bug, marked urgent, put on the roadmap, and marked fixed or closed. Log each release with what changed and which bugs it fixed; a PSG Hub release can also post itself as a What's new note. The people who act in the apps are told when a report or email comes in."
+ },
+ {
   "key": "apps-dev-schedule-notices",
   "shippedAt": "2026-12-19T03:00:00.000Z",
   "area": "hub",

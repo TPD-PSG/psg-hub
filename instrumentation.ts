@@ -43,6 +43,15 @@ export async function register() {
     .catch(e => console.error("[hub notices]", e instanceof Error ? e.message : e));
   setTimeout(hubNotices, 155e3);
   setInterval(hubNotices, 3600e3);
+  // Apps development stage 5 (15 Dec 2026): every five minutes, file new emails in the shared support mailbox
+  // (APPS_SUPPORT_MAILBOX) under the app they were for. Off until that setting is there.
+  if (process.env.APPS_SUPPORT_MAILBOX) {
+    const support = () => import("./lib/devApps").then(m => m.readSupportMailbox())
+      .then(r => { if ("error" in r && r.error) console.error("[apps support mailbox]", r.error); else if ("added" in r && r.added) console.log(`[apps support mailbox] filed ${r.added}`); })
+      .catch(e => console.error("[apps support mailbox]", e instanceof Error ? e.message : e));
+    setTimeout(support, 175e3);
+    setInterval(support, 300e3);
+  }
   // Repeating invoices (13 Dec 2026): once an hour, make the drafts whose date has come and tell Finance
   const recurring = () => import("./lib/recurringInvoices").then(m => m.runRecurringInvoices())
     .then(r => { if (r.made) console.log(`[repeating invoices] made ${r.made} draft(s)`); })

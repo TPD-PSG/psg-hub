@@ -39,7 +39,11 @@ export type DevAppView = {
   iconUrl: string | null; initials: string; colour: string | null; nextMilestone: string | null; target: string | null;
   feedKey: string | null; pinned: boolean; sortOrder: number; stageChangedAt: string | null; updatedAt: string;
   whiteboardUrl: string | null; roadmapMovedAt: string | null; // stage 2
+  supportEmail: string | null; // stage 5
 };
+
+/** Support addresses known when the apps were first added (stage 5); the rest are typed on each app's page. */
+export const SUPPORT_EMAILS: Record<string, string> = { ticketnest: "support@ticketnest.uk" };
 
 /** Initials for an app without an icon: "Ticketnest" → "TN" is given; otherwise first letters of up to two words. */
 export function initialsFor(name: string, given?: string | null): string {
@@ -52,7 +56,7 @@ export function initialsFor(name: string, given?: string | null): string {
 // ── The apps the area starts with ─────────────────────────────────────────────────────────────────────────
 // Stages agreed with Toby 15 Dec 2026 (the mock-up's; "Designed" apps start in Planning). Domains, repos and
 // links only where known; everything is editable on the app's page.
-export type DevAppSeed = Omit<Partial<DevAppView>, "domains" | "initials" | "whiteboardUrl" | "roadmapMovedAt"> & { key: string; name: string; group: DevGroup; stage: DevStage; domains?: string[]; initials?: string };
+export type DevAppSeed = Omit<Partial<DevAppView>, "domains" | "initials" | "whiteboardUrl" | "roadmapMovedAt" | "supportEmail"> & { key: string; name: string; group: DevGroup; stage: DevStage; domains?: string[]; initials?: string };
 const PSG = "Production Solutions Group";
 export const DEV_APPS_SEED: DevAppSeed[] = [
   // Shows and audiences
@@ -147,7 +151,7 @@ const URL_FIELDS = ["testUrl", "liveUrl"] as const;
 export const FIELD_LABEL: Record<string, string> = {
   name: "Name", tagline: "Short line", whatItDoes: "What it does", whoUses: "Who uses it", money: "Money", company: "Company",
   repo: "Repo", nextMilestone: "Next milestone", target: "Target", initials: "Initials", testUrl: "Test link", liveUrl: "Live link",
-  domains: "Domains", stage: "Stage", group: "Group", pinned: "Pinned", iconUrl: "Icon", colour: "Colour",
+  domains: "Domains", stage: "Stage", group: "Group", pinned: "Pinned", iconUrl: "Icon", colour: "Colour", supportEmail: "Support email",
 };
 const clean = (v: unknown, max: number): string | null => {
   if (v == null) return null;
@@ -179,7 +183,7 @@ export function cleanRepo(v: unknown): string | null {
 export type DevAppPatch = Partial<{
   name: string; tagline: string | null; whatItDoes: string | null; whoUses: string | null; money: string | null; company: string | null;
   repo: string | null; nextMilestone: string | null; target: string | null; initials: string | null; testUrl: string | null; liveUrl: string | null;
-  domains: string; stage: DevStage; group: DevGroup; pinned: boolean; colour: string | null;
+  domains: string; stage: DevStage; group: DevGroup; pinned: boolean; colour: string | null; supportEmail: string | null;
 }>;
 /** Turn what the browser sent into a safe change, or say what's wrong. Unknown fields are ignored. */
 export function parseDevAppPatch(body: unknown): { patch: DevAppPatch } | { error: string } {
@@ -205,6 +209,11 @@ export function parseDevAppPatch(body: unknown): { patch: DevAppPatch } | { erro
   if ("stage" in b) { if (!STAGE_KEYS.includes(b.stage as DevStage)) return { error: "Unknown stage" }; patch.stage = b.stage as DevStage; }
   if ("group" in b) { if (!GROUP_KEYS.includes(b.group as DevGroup)) return { error: "Unknown group" }; patch.group = b.group as DevGroup; }
   if ("pinned" in b) patch.pinned = b.pinned === true;
+  if ("supportEmail" in b) {
+    const e = clean(b.supportEmail, 160)?.toLowerCase() ?? null;
+    if (e && !isEmail(e)) return { error: "Support email doesn't look like an email address" };
+    patch.supportEmail = e;
+  }
   if ("colour" in b) { const c = clean(b.colour, 7); if (c && !/^#[0-9a-fA-F]{6}$/.test(c)) return { error: "Colour should be like #1FA6A0" }; patch.colour = c; }
   return Object.keys(patch).length ? { patch } : { error: "Nothing to save" };
 }
@@ -225,13 +234,13 @@ export function describeChange(before: Record<string, unknown>, patch: DevAppPat
 }
 
 /** The database row as the pages see it. */
-export function toView(r: { id: number; key: string; name: string; group: string; stage: string; tagline: string | null; whatItDoes: string | null; whoUses: string | null; money: string | null; company: string | null; domains: string; repo: string | null; testUrl: string | null; liveUrl: string | null; iconUrl: string | null; initials: string | null; colour: string | null; nextMilestone: string | null; target: string | null; feedKey: string | null; pinned: boolean; sortOrder: number; stageChangedAt: Date | null; updatedAt: Date; whiteboardUrl?: string | null; roadmapMovedAt?: Date | null }): DevAppView {
+export function toView(r: { id: number; key: string; name: string; group: string; stage: string; tagline: string | null; whatItDoes: string | null; whoUses: string | null; money: string | null; company: string | null; domains: string; repo: string | null; testUrl: string | null; liveUrl: string | null; iconUrl: string | null; initials: string | null; colour: string | null; nextMilestone: string | null; target: string | null; feedKey: string | null; pinned: boolean; sortOrder: number; stageChangedAt: Date | null; updatedAt: Date; whiteboardUrl?: string | null; roadmapMovedAt?: Date | null; supportEmail?: string | null }): DevAppView {
   let domains: string[] = [];
   try { const d = JSON.parse(r.domains); if (Array.isArray(d)) domains = d.filter(x => typeof x === "string"); } catch { /* keep none */ }
   return {
     ...r, group: (GROUP_KEYS.includes(r.group as DevGroup) ? r.group : "psg") as DevGroup, stage: (STAGE_KEYS.includes(r.stage as DevStage) ? r.stage : "ideas") as DevStage,
     domains, initials: initialsFor(r.name, r.initials), stageChangedAt: r.stageChangedAt?.toISOString() ?? null, updatedAt: r.updatedAt.toISOString(),
-    whiteboardUrl: r.whiteboardUrl ?? null, roadmapMovedAt: r.roadmapMovedAt?.toISOString() ?? null,
+    whiteboardUrl: r.whiteboardUrl ?? null, roadmapMovedAt: r.roadmapMovedAt?.toISOString() ?? null, supportEmail: r.supportEmail ?? null,
   };
 }
 
@@ -482,4 +491,126 @@ export function noticePage(path: string): boolean {
 export function noticeTeamsText(n: Pick<NoticeView, "title" | "reason" | "emergencies" | "startsOn" | "endsOn">): { title: string; body: string } {
   const bits = [`${rangeText(n.startsOn, n.endsOn)}.`, n.reason, n.emergencies.length ? `Still an emergency: ${n.emergencies.join(", ").toLowerCase()}. Report it through the Help Desk.` : null];
   return { title: n.title, body: bits.filter(Boolean).join(" ") };
+}
+
+
+// ── Stage 5: bugs, feedback, support and releases ──────────────────────────────────────────────────────────
+export const isEmail = (v: string) => /^[^\s@<>(),;:"]+@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/i.test(v);
+export const REPORT_KINDS = [{ key: "bug", label: "Bug" }, { key: "feedback", label: "Feedback or idea" }, { key: "support", label: "Support" }] as const;
+export type ReportKind = (typeof REPORT_KINDS)[number]["key"];
+export const REPORT_STATUSES = [{ key: "new", label: "New" }, { key: "open", label: "Open" }, { key: "fixed", label: "Fixed" }, { key: "closed", label: "Closed" }] as const;
+export type ReportStatus = (typeof REPORT_STATUSES)[number]["key"];
+export const reportKindLabel = (k: string) => REPORT_KINDS.find(x => x.key === k)?.label ?? k;
+export const reportStatusLabel = (k: string) => REPORT_STATUSES.find(x => x.key === k)?.label ?? k;
+export const reportOpen = (s: string) => s === "new" || s === "open";
+
+export type ReportView = {
+  id: number; appId: number | null; appKey: string | null; appName: string | null; kind: ReportKind; status: ReportStatus; urgent: boolean; title: string; body: string | null;
+  fromName: string | null; fromEmail: string | null; source: string; pageUrl: string | null; roadmapItemId: number | null; roadmapTitle: string | null;
+  releaseId: number | null; releaseVersion: string | null; note: string | null; resolvedAt: string | null; createdAt: string;
+};
+export type ReleaseView = { id: number; appId: number; version: string; releasedOn: string; notes: string[]; releaseNoteId: number | null; fixes: { id: number; title: string }[] };
+
+export type ReportPatch = Partial<{ appId: number | null; kind: ReportKind; status: ReportStatus; urgent: boolean; title: string; body: string | null; fromName: string | null; fromEmail: string | null; note: string | null; releaseId: number | null; pageUrl: string | null }>;
+const longText = (v: unknown, max: number) => {
+  if (v == null) return null;
+  const t = String(v).replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f]+/g, "").replace(/\n{3,}/g, "\n\n").trim();
+  return t ? t.slice(0, max) : null;
+};
+/** A report added or changed in the Hub (or pasted in), checked. */
+export function parseReport(body: unknown, create = false): { patch: ReportPatch } | { error: string } {
+  if (!body || typeof body !== "object") return { error: "Nothing to save" };
+  const b = body as Record<string, unknown>;
+  const patch: ReportPatch = {};
+  if ("title" in b || create) { const t = clean(b.title, 160); if (!t) return { error: "Give it a short title" }; patch.title = t; }
+  if ("body" in b) patch.body = longText(b.body, 20_000);
+  if ("kind" in b) { if (!REPORT_KINDS.some(k => k.key === b.kind)) return { error: "Unknown kind" }; patch.kind = b.kind as ReportKind; }
+  if ("status" in b) { if (!REPORT_STATUSES.some(k => k.key === b.status)) return { error: "Unknown status" }; patch.status = b.status as ReportStatus; }
+  if ("urgent" in b) patch.urgent = b.urgent === true;
+  if ("fromName" in b) patch.fromName = clean(b.fromName, 120);
+  if ("fromEmail" in b) { const e = clean(b.fromEmail, 160)?.toLowerCase() ?? null; if (e && !isEmail(e)) return { error: "That email address doesn't look right" }; patch.fromEmail = e; }
+  if ("note" in b) patch.note = longText(b.note, 2000);
+  if ("pageUrl" in b) patch.pageUrl = safeUrl(b.pageUrl);
+  for (const f of ["appId", "releaseId"] as const) if (f in b) {
+    const v = b[f];
+    if (v === null || v === "" || v === undefined) patch[f] = null;
+    else { const n = Number(v); if (!Number.isInteger(n) || n <= 0) return { error: f === "appId" ? "Unknown app" : "Unknown release" }; patch[f] = n; }
+  }
+  return Object.keys(patch).length ? { patch } : { error: "Nothing to save" };
+}
+
+/** What someone sends from an app's public report form. Kinds they can pick: a problem (bug) or an idea (feedback).
+ *  The hidden "website" box must stay empty (robots fill it in). */
+export function parsePublicReport(body: unknown): { report: { kind: ReportKind; title: string; body: string; fromName: string | null; fromEmail: string | null; pageUrl: string | null; urgent: boolean } } | { error: string } | { robot: true } {
+  if (!body || typeof body !== "object") return { error: "Please fill in the form" };
+  const b = body as Record<string, unknown>;
+  if (clean(b.website, 200)) return { robot: true };
+  const kind: ReportKind = b.kind === "idea" || b.kind === "feedback" ? "feedback" : "bug";
+  const text = longText(b.body, 5000);
+  if (!text || text.length < 5) return { error: kind === "bug" ? "Please say what went wrong" : "Please tell us your idea" };
+  const email = clean(b.email, 160)?.toLowerCase() ?? null;
+  if (email && !isEmail(email)) return { error: "That email address doesn't look right" };
+  const firstLine = text.split("\n")[0];
+  const title = clean(b.title, 160) ?? (firstLine.length > 90 ? `${firstLine.slice(0, 87).trimEnd()}…` : firstLine);
+  return { report: { kind, title, body: text, fromName: clean(b.name, 120), fromEmail: email, pageUrl: safeUrl(b.page), urgent: kind === "bug" && b.urgent === true } };
+}
+
+/** "Name <a@b.c>" or "a@b.c" → its parts. */
+export function parseAddress(v: string): { name: string | null; email: string | null } {
+  const m = /^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/.exec(v);
+  const email = (m ? m[2] : v).trim().toLowerCase();
+  return { name: m?.[1]?.trim() || null, email: isEmail(email) ? email : null };
+}
+/** An email pasted in by hand: headers (From:, Subject:, To:) at the top if they were copied too, then the message.
+ *  The subject becomes the title (else the message's first line). */
+export function parsePastedEmail(raw: unknown): { title: string; body: string; fromName: string | null; fromEmail: string | null; to: string[] } | { error: string } {
+  const text = longText(raw, 20_000);
+  if (!text) return { error: "Paste the email in first" };
+  const lines = text.split("\n");
+  let i = 0; const head: Record<string, string> = {};
+  for (; i < Math.min(lines.length, 12); i++) {
+    const m = /^(from|to|cc|subject|sent|date):\s*(.*)$/i.exec(lines[i]);
+    if (!m) break;
+    head[m[1].toLowerCase()] = m[2].trim();
+  }
+  const body = lines.slice(i).join("\n").trim() || text;
+  const from = head.from ? parseAddress(head.from) : { name: null, email: null };
+  const to = [head.to, head.cc].filter(Boolean).join(",").split(/[,;]/).map(x => parseAddress(x).email).filter((x): x is string => !!x);
+  const first = body.split("\n").find(l => l.trim())?.trim() ?? "Support email";
+  const title = clean(head.subject?.replace(/^(re|fw|fwd):\s*/i, ""), 160) ?? (first.length > 90 ? `${first.slice(0, 87).trimEnd()}…` : first);
+  return { title, body, fromName: from.name, fromEmail: from.email, to };
+}
+
+/** Which app an email is for: one of its addresses (To, Cc, or written in the forwarded text) is an app's support
+ *  email; else one is at one of the app's domains. null = "To sort". */
+export function matchApp<A extends { id: number; supportEmail: string | null; domains: string[] }>(apps: A[], addresses: string[], text = ""): A | null {
+  const all = [...addresses.map(a => a.toLowerCase()), ...(text.toLowerCase().match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/g) ?? [])];
+  const bySupport = apps.find(a => a.supportEmail && all.includes(a.supportEmail.toLowerCase()));
+  if (bySupport) return bySupport;
+  const domains = all.map(a => a.split("@")[1]).filter(Boolean);
+  return apps.find(a => a.domains.some(d => domains.includes(d.toLowerCase().replace(/^www\./, "")))) ?? null;
+}
+
+export type ReleasePatch = Partial<{ version: string; releasedOn: string; notes: string }>;
+/** A release: version, date, and what changed (one per line). */
+export function parseRelease(body: unknown, create = false): { patch: ReleasePatch } | { error: string } {
+  if (!body || typeof body !== "object") return { error: "Nothing to save" };
+  const b = body as Record<string, unknown>;
+  const patch: ReleasePatch = {};
+  if ("version" in b || create) { const v = clean(b.version, 30); if (!v) return { error: "Give the release a version, e.g. v0.5" }; patch.version = v; }
+  if ("releasedOn" in b || create) {
+    const d = b.releasedOn;
+    if (typeof d !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d))) return { error: "Give the date it went out" };
+    patch.releasedOn = d;
+  }
+  if ("notes" in b || create) {
+    const list = String(b.notes ?? "").split("\n").map(l => l.replace(/^\s*[-*•]\s*/, "").replace(/\s+/g, " ").trim().slice(0, 300)).filter(Boolean).slice(0, 40);
+    if (!list.length) return { error: "Say what changed" };
+    patch.notes = list.join("\n");
+  }
+  return Object.keys(patch).length ? { patch } : { error: "Nothing to save" };
+}
+/** The What's new note a PSG Hub release posts. */
+export function releaseWhatsNew(app: { name: string }, r: { version: string; notes: string[] }): { title: string; summary: string } {
+  return { title: `${app.name} ${r.version}`.slice(0, 120), summary: r.notes.map(n => (/[.!?]$/.test(n) ? n : `${n}.`)).join(" ").slice(0, 1200) };
 }

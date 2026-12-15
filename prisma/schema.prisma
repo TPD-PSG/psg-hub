@@ -9491,6 +9491,9 @@ model DevApp {
   roadmap        DevRoadmapItem[]
   work           DevWorkItem[]
   blocks         DevScheduleBlock[]
+  supportEmail   String? // e.g. support@ticketnest.uk: emails to it are filed under this app (stage 5)
+  reports        DevReport[]
+  releases       DevRelease[]
 }
 
 // Apps development stage 2 (15 Dec 2026): an app's roadmap, Now / Next / Later (and Done)
@@ -9509,6 +9512,7 @@ model DevRoadmapItem {
   updatedAt DateTime @updatedAt
 
   work      DevWorkItem[]
+  reports   DevReport[]
 
   @@index([appId, column, sortOrder])
 }
@@ -9559,6 +9563,54 @@ model DevScheduleBlock {
 
   @@unique([appId, weekStart])
   @@index([weekStart])
+}
+
+// Apps development stage 5 (15 Dec 2026): a bug, piece of feedback or support message about an app. Comes from the
+// app's public report form, the shared support mailbox, an email pasted in, or is added in the Hub. appId is empty for
+// an email the Hub couldn't match to an app ("To sort").
+model DevReport {
+  id             Int             @id @default(autoincrement())
+  appId          Int?
+  app            DevApp?         @relation(fields: [appId], references: [id], onDelete: Cascade)
+  kind           String          @default("bug") // bug | feedback | support
+  status         String          @default("new") // new | open | fixed | closed
+  urgent         Boolean         @default(false)
+  title          String
+  body           String?
+  fromName       String?
+  fromEmail      String?
+  source         String          @default("hub") // form | email | pasted | hub | claude | connector
+  emailMessageId String?         @unique // the mailbox message, so an email is only filed once
+  pageUrl        String? // where in the app it happened (from the form)
+  roadmapItemId  Int?
+  roadmapItem    DevRoadmapItem? @relation(fields: [roadmapItemId], references: [id], onDelete: SetNull)
+  releaseId      Int?
+  release        DevRelease?     @relation(fields: [releaseId], references: [id], onDelete: SetNull)
+  note           String? // PSG's own note (not shown to the sender)
+  createdBy      Int?
+  resolvedAt     DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([appId, status, createdAt])
+  @@index([status, urgent])
+}
+
+// A release of an app: version, date and what changed. A PSG Hub release can post itself as a What's new note.
+model DevRelease {
+  id            Int         @id @default(autoincrement())
+  appId         Int
+  app           DevApp      @relation(fields: [appId], references: [id], onDelete: Cascade)
+  version       String
+  releasedOn    String // YYYY-MM-DD
+  notes         String // what changed, one per line
+  releaseNoteId Int? // the What's new note it posted, if any
+  createdBy     Int?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  fixes         DevReport[]
+
+  @@index([appId, releasedOn])
 }
 
 // A week with no development at all (holiday, closed), shown greyed on the schedule

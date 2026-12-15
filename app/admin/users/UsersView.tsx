@@ -41,6 +41,7 @@ const MODULES = [
   { key: "marketing", label: "Marketing" },
   { key: "suppliers", label: "Suppliers" }, // the Supplier register (9 Dec 2026: was checked but had no tick box)
   { key: "storage", label: "Storage" }, // the container yard and inside storage (9 Dec 2026)
+  { key: "recruitment", label: "Recruitment" }, // jobs, applicants and offers (15 Dec 2026: could not be turned off)
   { key: "ask", label: "Ask the Hub" },
   { key: "roadmap", label: "Roadmap" },
   { key: "fun", label: "Fun Corner" },

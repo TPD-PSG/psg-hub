@@ -27,11 +27,12 @@ export default () => run("app-recruit-reports", async ({ db, results }) => {
   const made = { users: [], prod: null, company: null };
   try {
     const user = (k, role, perms) => db.user.create({ data: { email: `app-rr-${k}-${tag}@example.test`, name: `ZZ RR ${k} ${tag}`, role, passwordHash: "x", permissions: perms ? JSON.stringify(perms) : null } });
-    const dee = await user("dee", "member", { modules: ["productions"], allProductions: false });
-    const pat = await user("pat", "member", { modules: ["productions"], allProductions: false });
-    const sam = await user("sam", "member", { modules: ["productions"], allProductions: false, hiddenSections: ["reports"] });
+    const dee = await user("dee", "member", { modules: ["productions", "recruitment"], allProductions: false });
+    const pat = await user("pat", "member", { modules: ["productions", "recruitment"], allProductions: false });
+    const sam = await user("sam", "member", { modules: ["productions", "recruitment"], allProductions: false, hiddenSections: ["reports"] });
     const fay = await user("fay", "freelancer", null);
-    made.users.push(dee.id, pat.id, sam.id, fay.id);
+    const noRec = await user("norec", "member", { modules: ["productions"], allProductions: false }); // Recruitment unticked (15 Dec 2026)
+    made.users.push(dee.id, pat.id, sam.id, fay.id, noRec.id);
 
     // ── A show with two reports, Dee and Sam on its team (Sam can't see Reports) ──
     const prod = await db.production.create({ data: { name: `ZZ RR Show ${tag}`, type: "musical", status: "in-production", startDate: new Date() } });
@@ -87,6 +88,8 @@ export default () => run("app-recruit-reports", async ({ db, results }) => {
     ok(rj?.mine === true && rj.active === 2 && rj.fresh === 1 && rh.jobs[otherIdx]?.mine === false && mineIdx < otherIdx, "open jobs, mine first, with applicants in progress and new");
     ok(rh.tasks?.some(t => t.id === task.id && t.applicantId === ann.id && t.job === job.title), "my recruitment tasks");
     ok((await f("/api/staff-app/recruitment")).status === 403, "freelancers can't");
+    const nr = await phone(noRec, "514772");
+    ok((await nr("/api/staff-app/recruitment")).status === 403, "staff with Recruitment unticked in Admin › Users can't either");
     const ph = await json(await p("/api/staff-app/recruitment"));
     ok(ph.jobs?.find(j => j.id === job.id)?.mine === true && !ph.tasks?.some(t => t.id === task.id), "Pat (on the team) sees it as theirs, without Dee's task");
 

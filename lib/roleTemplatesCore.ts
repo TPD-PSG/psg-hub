@@ -10,8 +10,8 @@ export type RoleTemplate = { id: string; name: string; role: (typeof TEMPLATE_RO
 export const STARTER_TEMPLATES: RoleTemplate[] = [
   { id: "freelancer-crew", name: "Freelancer: crew on a show", role: "freelancer", builtIn: true, note: "Their shows only, no budgets, crew lists or advancing", perms: { modules: ["productions", "tasks"], allProductions: false, hiddenSections: ["budget", "crew", "advancing", "links", "closedown"] } },
   { id: "client-producer", name: "Client: producer or GM", role: "client", builtIn: true, note: "Their shows only, no budgets or crew", perms: { modules: ["productions"], allProductions: false, hiddenSections: ["budget", "crew", "advancing", "links", "closedown"] } },
-  { id: "staff-pm", name: "Staff: production manager", role: "member", builtIn: true, note: "Every show, crew, venues, suppliers and tasks", perms: { modules: ["bd", "productions", "crew", "venues", "tasks", "suppliers", "ask"], allProductions: true, editProductions: true } },
-  { id: "staff-office", name: "Staff: office and finance", role: "member", builtIn: true, note: "Finance, sales and suppliers; every show to look at", perms: { modules: ["productions", "tasks", "finance", "sales", "suppliers", "ask"], allProductions: true, editProductions: false } },
+  { id: "staff-pm", name: "Staff: production manager", role: "member", builtIn: true, note: "Every show, crew, venues, suppliers and tasks", perms: { modules: ["bd", "productions", "crew", "venues", "tasks", "suppliers", "ask", "recruitment"], allProductions: true, editProductions: true } },
+  { id: "staff-office", name: "Staff: office and finance", role: "member", builtIn: true, note: "Finance, sales and suppliers; every show to look at", perms: { modules: ["productions", "tasks", "finance", "sales", "suppliers", "ask", "recruitment"], allProductions: true, editProductions: false } },
 ];
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");

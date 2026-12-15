@@ -2,6 +2,7 @@
 // jobs, the director's approval before posting, advert templates and the overview. Hub staff only;
 // someone limited to some companies sees only the recruiting companies linked to those.
 import { auth } from "@/auth";
+import { canUseRecruitment } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { companyLimit } from "@/lib/companyScope";
 import { notify } from "@/lib/clientPortal";
@@ -21,6 +22,11 @@ export async function recMe(): Promise<RecMe | { status: 401 | 403 }> {
   const role = user.role ?? "member";
   if (role !== "admin" && role !== "member") return { status: 403 };
   const userId = Number(user.id);
+  // The Recruitment tick in Admin › Users (15 Dec 2026)
+  if (role !== "admin") {
+    const u = await prisma.user.findUnique({ where: { id: userId }, select: { permissions: true } });
+    if (!canUseRecruitment(role, u?.permissions)) return { status: 403 };
+  }
   return { userId, role, limit: role === "admin" ? null : await companyLimit(userId) };
 }
 

@@ -1,5 +1,13 @@
 [
  {
+  "key": "recruitment-tick",
+  "shippedAt": "2026-12-19T01:23:00.000Z",
+  "area": "hub",
+  "link": "/admin/users",
+  "title": "Turn Recruitment on or off for each person",
+  "summary": "Admin › Users now has a Recruitment tick for staff. Everyone who had Recruitment still has it; untick it to take Recruitment out of their menu, the phone app and its pages."
+ },
+ {
   "key": "type-to-search-drop-downs",
   "shippedAt": "2026-12-19T01:21:00.000Z",
   "area": "hub",

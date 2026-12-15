@@ -71,7 +71,7 @@ export const CREW_PERMS = JSON.stringify({ modules: [], allProductions: false, e
 export function parsePerms(raw: string | null | undefined): UserPerms {
   // Nothing saved (13 Dec 2026, round 5 audit): the everyday sections, but never Finance, which an admin
   // has to tick in Admin › Users (it opens bank details and payments)
-  if (!raw) return { modules: ["bd", "productions", "crew", "venues", "tasks", "property", "sales", "marketing", "roadmap", "suppliers", "storage", "fun", "ask"], allProductions: true };
+  if (!raw) return { modules: ["bd", "productions", "crew", "venues", "tasks", "property", "sales", "marketing", "roadmap", "suppliers", "storage", "fun", "ask", "recruitment"], allProductions: true };
   try { return JSON.parse(raw); } catch { return { modules: [], allProductions: false }; }
 }
 
@@ -93,6 +93,13 @@ export function canAccess(perms: UserPerms | null, module: string, role: string)
   if (role === "crew") return false; // crew app logins (stage 3a): only the crew app, never a Hub module
   if (!perms) return false;
   return perms.modules.includes(module);
+}
+
+/** Recruitment (15 Dec 2026, Toby: a way to turn it off for someone): admins, and staff with the
+ *  Recruitment tick in Admin › Users. Every staff login had it, so the tick was added for them all. */
+export function canUseRecruitment(role: string | null | undefined, rawPerms: string | null | undefined): boolean {
+  if (role === "admin") return true;
+  return role === "member" && parsePerms(rawPerms).modules.includes("recruitment");
 }
 
 /** Deleting storage items (15 Dec 2026, Toby): admins, and PSG staff with Storage and the

@@ -32,7 +32,7 @@ export async function run(name, body) {
   const users = [
     { email: "test-freelancer@example.test", role: "freelancer", perms: null, team: [1] },
     { email: "test-client@example.test", role: "client", perms: null, team: [] },
-    { email: "test-member@example.test", role: "member", perms: JSON.stringify({ modules: ["productions"], allProductions: false }), team: [] },
+    { email: "test-member@example.test", role: "member", perms: JSON.stringify({ modules: ["productions", "recruitment"], allProductions: false }), team: [] }, // recruitment: every staff login had it (15 Dec 2026)
     { email: "test-admin@example.test", role: "admin", perms: null, team: [] },
   ];
   const results = [];

@@ -6,6 +6,7 @@ import { requireRecordAccess } from "@/lib/access";
 import { toDate } from "@/lib/parse";
 import { renumberStops } from "@/lib/tourStopNumbers";
 import { sentOr, wrongWayRound } from "@/lib/dateOrder"; // a bad date counts as blank, not a server error (audit round 2)
+import { settledStatus } from "@/lib/advancingStatus";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +51,11 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     if (await renumberStops(stop.productionId, to !== null ? { id: stop.id, to } : undefined)) {
       stop = await prisma.tourStop.findUniqueOrThrow({ where: { id: stop.id }, include: { venue: { select: { id: true, name: true, city: true } } } });
     }
+  }
+  // The contra actual ticks "Contra settled", so the card moves to Settled (or back to Closed if cleared), 15 Dec 2026
+  if (body.contraActual !== undefined && body.advancingStatus === undefined) {
+    const next = settledStatus(stop.advancingStatus, stop.contraActual != null);
+    if (next !== stop.advancingStatus) stop = await prisma.tourStop.update({ where: { id: stop.id }, data: { advancingStatus: next }, include: { venue: { select: { id: true, name: true, city: true } } } });
   }
   if (body.contraActual !== undefined) await afterBudgetChange(stop.productionId);
   return NextResponse.json(stop);

@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { toDate } from "@/lib/parse";
 import { renumberStops } from "@/lib/tourStopNumbers";
 import { sentOr, wrongWayRound } from "@/lib/dateOrder"; // a bad date counts as blank, not a server error (audit round 2)
+import { londonToday } from "@/lib/today";
+import { datedStatus } from "@/lib/advancingStatus";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +20,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     include: { venue: { select: { id: true, name: true, city: true, capacity: true } } },
     orderBy: { stopNumber: "asc" },
   });
+  // Advancing (15 Dec 2026): stops move into In venue from the get-in day and Closed the day after closing
+  const today = londonToday();
+  for (const s of stops) {
+    const next = datedStatus(s.advancingStatus, s, today);
+    if (next !== (s.advancingStatus || "triage")) { await prisma.tourStop.update({ where: { id: s.id }, data: { advancingStatus: next } }); s.advancingStatus = next; }
+  }
   return NextResponse.json(stops);
 }
 

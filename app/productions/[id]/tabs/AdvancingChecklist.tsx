@@ -7,7 +7,7 @@ import { checklistItems, parseChecklist, progress, type Auto, type Checklist } f
 
 const muted = { color: "var(--psg-muted)" };
 
-export default function AdvancingChecklist({ tourStopId, productionId, auto, raw }: { tourStopId?: number; productionId?: number; auto: Auto; raw?: string | null }) {
+export default function AdvancingChecklist({ tourStopId, productionId, auto, raw, onTicked }: { tourStopId?: number; productionId?: number; auto: Auto; raw?: string | null; onTicked?: (key: string, done: boolean) => void }) {
   const [open, setOpen] = useState(false);
   // Changes made here win until the board reloads with newer saved ones
   const [local, setLocal] = useState<{ from: string | null | undefined; c: Checklist } | null>(null);
@@ -24,6 +24,7 @@ export default function AdvancingChecklist({ tourStopId, productionId, auto, raw
     const j = await r?.json().catch(() => null);
     if (!r?.ok) { await alertDialog(j?.error ?? "Couldn't reach the Hub. Check your connection and try again."); return false; }
     setLocal({ from: raw, c: j as Checklist });
+    if (typeof body.tick === "string") onTicked?.(body.tick, body.done !== false); // e.g. Contra settled moves the card (15 Dec 2026)
     return true;
   }
   return (

@@ -24,7 +24,7 @@ type Overview = {
 
 const ADVANCING = [
   { key: "triage", label: "Triage" }, { key: "rider_released", label: "Rider released" }, { key: "contra_in", label: "Contra estimate in" },
-  { key: "plans_drawn", label: "Plans drawn" }, { key: "email_released", label: "Full email released" }, { key: "in_venue", label: "In venue" }, { key: "closed", label: "Closed / pre contra" },
+  { key: "plans_drawn", label: "Plans drawn" }, { key: "plans_released", label: "Plans released" }, { key: "email_released", label: "Full email released" }, { key: "in_venue", label: "In venue" }, { key: "closed", label: "Closed / pre contra" }, { key: "settled", label: "Settled" },
 ];
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/London" });
 const time = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });

@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireProductionAccess } from "@/lib/access";
 import { ChecklistError, applyChange, parseChecklist } from "@/lib/advancingChecklistCore";
+import { settledStatus } from "@/lib/advancingStatus";
 
 type Target = { kind: "stop" | "show"; id: number; raw: string | null };
 
@@ -42,7 +43,14 @@ export async function POST(req: Request) {
     throw e;
   }
   const json = JSON.stringify(next);
-  if (r.t.kind === "stop") await prisma.tourStop.update({ where: { id: r.t.id }, data: { advancingChecklist: json } });
-  else await prisma.production.update({ where: { id: r.t.id }, data: { advancingChecklist: json } });
+  // Ticking "Contra settled" moves the card to Settled; unticking takes it back to Closed (15 Dec 2026)
+  const settle = body.tick === "contra_settled";
+  if (r.t.kind === "stop") {
+    const cur = settle ? (await prisma.tourStop.findUnique({ where: { id: r.t.id }, select: { advancingStatus: true } }))?.advancingStatus : null;
+    await prisma.tourStop.update({ where: { id: r.t.id }, data: { advancingChecklist: json, ...(settle ? { advancingStatus: settledStatus(cur, body.done !== false) } : {}) } });
+  } else {
+    const cur = settle ? (await prisma.production.findUnique({ where: { id: r.t.id }, select: { advancingStatus: true } }))?.advancingStatus : null;
+    await prisma.production.update({ where: { id: r.t.id }, data: { advancingChecklist: json, ...(settle ? { advancingStatus: settledStatus(cur, body.done !== false) } : {}) } });
+  }
   return NextResponse.json(next);
 }

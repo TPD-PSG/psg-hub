@@ -1,5 +1,13 @@
 [
  {
+  "key": "advancing-columns-auto",
+  "shippedAt": "2026-12-19T01:29:00.000Z",
+  "area": "hub",
+  "link": "/productions",
+  "title": "Advancing: Plans released, Settled, and stops that move themselves",
+  "summary": "The Advancing board has a Plans released column after Plans drawn, and a Settled column at the end. Tour stops move into In venue from their get-in day and into Closed the day after they close; ticking Contra settled on the checklist moves a stop to Settled. Scroll sideways to see every column."
+ },
+ {
   "key": "tour-email-venue",
   "shippedAt": "2026-12-19T01:27:00.000Z",
   "area": "hub",

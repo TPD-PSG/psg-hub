@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { sendJson, useList, type Production, type TabProps, type TourStop } from "../shared";
 import AdvancingChecklist from "./AdvancingChecklist";
 
@@ -17,6 +18,11 @@ export default function AdvancingTab({ prod, setProd }: TabProps) {
 
   return (
     <AdvancingBoard tourStops={tourStops} riderFlags={riderFlags}
+      onTicked={(key, done) => {
+        if (key !== "contra_settled") return;
+        if (prod.isTour) reloadTourStops();
+        else setProd(p => p ? { ...p, advancingStatus: done ? "settled" : p.advancingStatus === "settled" ? "closed" : p.advancingStatus } : p);
+      }}
       production={prod.isTour ? null : prod}
       onStatusChange={async (stopId, status) => {
         await sendJson(`/api/tour-stops/${stopId}`, "PUT", { advancingStatus: status });
@@ -44,9 +50,11 @@ const ADVANCING_COLUMNS = [
   { key: "rider_released",   label: "Rider Released",      color: "#fbbf24" },
   { key: "contra_in",        label: "Contra Estimate In",  color: "#93c5fd" },
   { key: "plans_drawn",      label: "Plans Drawn",         color: "#c4b5fd" },
+  { key: "plans_released",   label: "Plans Released",      color: "#ff5fd2" }, // shocking pink (15 Dec 2026)
   { key: "email_released",   label: "Full Email Released", color: "#67e8f9" },
   { key: "in_venue",         label: "In Venue",            color: "#86efac" },
   { key: "closed",           label: "Closed / Pre Contra", color: "#fca5a5" },
+  { key: "settled",          label: "Settled",             color: "#d9f99d" }, // "Contra settled" ticked (15 Dec 2026)
 ];
 
 type RiderFlag = { problems: number; unread: number; sentVersion: number | null };
@@ -61,11 +69,12 @@ function RiderLine({ flag }: { flag?: RiderFlag }) {
   );
 }
 
-function AdvancingBoard({ tourStops, riderFlags, production, onStatusChange, onContraChange, onProdStatusChange, onProdContraChange }: {
+function AdvancingBoard({ tourStops, riderFlags, production, onTicked, onStatusChange, onContraChange, onProdStatusChange, onProdContraChange }: {
   tourStops: TourStop[];
   riderFlags: Record<string, RiderFlag>;
   production: Production | null;
   onStatusChange: (stopId: number, status: string) => Promise<void>;
+  onTicked: (key: string, done: boolean) => void;
   onContraChange: (stopId: number, field: "contraEstimate" | "contraActual", value: string) => Promise<void>;
   onProdStatusChange: (status: string) => Promise<void>;
   onProdContraChange: (field: "contraEstimate" | "contraActual", value: string) => Promise<void>;
@@ -115,7 +124,7 @@ function AdvancingBoard({ tourStops, riderFlags, production, onStatusChange, onC
                       <div className="text-xs font-semibold text-white mb-0.5">{venue.name}</div>
                       {venue.city && <div className="text-xs" style={{ color: "var(--psg-muted)" }}>{venue.city}</div>}
                       <RiderLine flag={riderFlags.show} />
-                      <AdvancingChecklist productionId={production.id} raw={production.advancingChecklist} auto={{ riderSent: !!riderFlags.show?.sentVersion, contraIn: production.contraEstimate != null, contraSettled: production.contraActual != null }} />
+                      <AdvancingChecklist onTicked={onTicked} productionId={production.id} raw={production.advancingChecklist} auto={{ riderSent: !!riderFlags.show?.sentVersion, contraIn: production.contraEstimate != null, contraSettled: production.contraActual != null }} />
                       <div className="mt-2" onMouseDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
                         <button
                           className="text-xs underline"
@@ -212,11 +221,13 @@ function AdvancingBoard({ tourStops, riderFlags, production, onStatusChange, onC
                       }}
                     >
                       <div className="text-xs font-semibold text-white mb-0.5">
-                        {stop.stopNumber} · {stop.venue.name}
+                        {stop.stopNumber} ·{" "}
+                        {/* 15 Dec 2026: opens this stop on Tour stops, with its notes open */}
+                        <Link href={`?section=tour&stop=${stop.id}`} draggable={false} onMouseDown={e => e.stopPropagation()} className="hover:underline" title="Open this stop in Tour stops, with its notes">{stop.venue.name}</Link>
                       </div>
                       {stop.venue.city && <div className="text-xs" style={{ color: "var(--psg-muted)" }}>{stop.venue.city}</div>}
                       <RiderLine flag={riderFlags[String(stop.id)]} />
-                      <AdvancingChecklist tourStopId={stop.id} raw={stop.advancingChecklist} auto={{ riderSent: !!riderFlags[String(stop.id)]?.sentVersion, contraIn: stop.contraEstimate != null, contraSettled: stop.contraActual != null }} />
+                      <AdvancingChecklist onTicked={onTicked} tourStopId={stop.id} raw={stop.advancingChecklist} auto={{ riderSent: !!riderFlags[String(stop.id)]?.sentVersion, contraIn: stop.contraEstimate != null, contraSettled: stop.contraActual != null }} />
                       {(stop.loadInDate || stop.startDate) && (
                         <div className="text-xs mt-1" style={{ color: "var(--psg-muted)" }}>
                           {fmtDate(stop.loadInDate ?? stop.startDate)}

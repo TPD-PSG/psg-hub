@@ -1,5 +1,13 @@
 [
  {
+  "key": "stock-label-ticks",
+  "shippedAt": "2026-12-19T01:15:00.000Z",
+  "area": "hub",
+  "link": "/spaces/tws/materials",
+  "title": "Tick the stock items you want labels for",
+  "summary": "In Materials & kit, each stock item now has a tick box, and each section has Tick all. Tick the ones you want, press Print ticked labels at the top, then choose Avery L6011 or plain A4 on the labels page."
+ },
+ {
   "key": "avery-l6011-labels",
   "shippedAt": "2026-12-19T01:10:00.000Z",
   "area": "hub",

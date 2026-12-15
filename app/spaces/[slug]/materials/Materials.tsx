@@ -55,6 +55,7 @@ export default function Materials({ initial, start }: { initial: MaterialsData; 
   const [limitEdit, setLimitEdit] = useState<string | null>(null);
   const [itemForm, setItemForm] = useState<null | { id?: number; name: string; unit: string; quantity: string; reorderLevel: string; unitCost: string; supplierId: string; location: string; section: string }>(null);
   const [section, setSection] = useState("all");
+  const [picked, setPicked] = useState<Set<number>>(new Set()); // stock items ticked for labels (15 Dec 2026)
   const [move, setMove] = useState<null | { itemId: number; kind: "book_out" | "return" | "count"; quantity: string; jobId: string; note: string }>(null);
   const startItem = start.itemId ? items.find(i => i.id === start.itemId) : null;
   const [poForm, setPoForm] = useState<null | { id?: number; supplierId: string; supplierName: string; jobId: string; notes: string; lines: Line[] }>(start.open ? {
@@ -148,7 +149,8 @@ export default function Materials({ initial, start }: { initial: MaterialsData; 
             <button type="button" onClick={() => newItem(section === "all" || section === NO_SECTION ? "" : section)} style={btnLine}>+ Stock item</button>
             <Link href={`${base}/materials/scan`} style={{ ...btnLine, textDecoration: "none" }}>Scan out to a build</Link>
             <Link href={`${base}/materials/stock-take`} style={{ ...btnLine, textDecoration: "none" }}>Stock take</Link>
-            <Link href={`${base}/materials/labels`} style={{ ...btnLine, textDecoration: "none" }}>QR labels</Link>
+            <Link href={`${base}/materials/labels${picked.size ? `?ids=${[...picked].join(",")}` : ""}`} style={{ ...(picked.size ? btnSolid : btnLine), textDecoration: "none" }}>{picked.size ? `Print ${picked.size} ticked label${picked.size === 1 ? "" : "s"}` : "QR labels"}</Link>
+            {picked.size > 0 && <button type="button" onClick={() => setPicked(new Set())} className="text-sm underline" style={muted}>Clear ticks</button>}
             {initial.canImport && <Link href={`${base}/materials/import`} style={{ ...btnLine, textDecoration: "none" }}>Import from Flex</Link>}
           </div>
         </div>
@@ -252,6 +254,8 @@ export default function Materials({ initial, start }: { initial: MaterialsData; 
                   <div className="flex items-baseline justify-between gap-2 pb-1.5" style={{ borderBottom: "2px solid var(--tws-char)" }}>
                     <h3 style={{ ...caps, margin: 0 }}>{g.section} <span style={muted}>· {g.items.length}</span></h3>
                     <span className="flex gap-3">
+                    {(() => { const ids = g.items.filter(i => i.code).map(i => i.id), all = ids.length > 0 && ids.every(id => picked.has(id));
+                      return ids.length > 0 && <button type="button" onClick={() => setPicked(p => { const n = new Set(p); ids.forEach(id => all ? n.delete(id) : n.add(id)); return n; })} className="text-xs font-semibold" style={{ color: "var(--tws-accent-ink)" }}>{all ? "Untick all" : "Tick all"}</button>; })()}
                     <Link href={`${base}/materials/labels?section=${encodeURIComponent(g.section)}`} className="text-xs font-semibold" style={{ color: "var(--tws-accent-ink)" }}>QR labels</Link>
                     <button type="button" onClick={() => newItem(g.section === NO_SECTION ? "" : g.section)} className="text-xs font-semibold" style={{ color: "var(--tws-accent-ink)" }}>+ Add to {g.section}</button>
                     </span>
@@ -260,7 +264,7 @@ export default function Materials({ initial, start }: { initial: MaterialsData; 
                 {g.items.map(i => (
                   <li key={i.id} className="py-2.5 flex flex-col gap-1.5" style={{ borderTop: "1px solid var(--tws-line-soft)" }}>
                     <div className="flex justify-between gap-3 text-sm">
-                      <span className="min-w-0"><strong>{i.name}</strong> <span style={muted}>{[i.code ? `#${i.code}` : null, i.location, i.supplier?.name, i.unitCost != null ? `${gbp(i.unitCost)} each` : null].filter(Boolean).join(" · ")}</span></span>
+                      <span className="min-w-0 flex gap-2 items-start">{i.code && <input type="checkbox" aria-label={`Tick ${i.name} for labels`} className="mt-0.5 shrink-0" checked={picked.has(i.id)} onChange={() => setPicked(p => { const n = new Set(p); if (n.has(i.id)) n.delete(i.id); else n.add(i.id); return n; })} />}<span className="min-w-0"><strong>{i.name}</strong> <span style={muted}>{[i.code ? `#${i.code}` : null, i.location, i.supplier?.name, i.unitCost != null ? `${gbp(i.unitCost)} each` : null].filter(Boolean).join(" · ")}</span></span></span>
                       <span className="shrink-0 text-right">
                         <span className="tabular-nums font-bold">{qty(i.quantity)} {i.unit}</span>{" "}
                         {i.low ? <strong style={{ color: "var(--tws-bad-ink)" }}>Low · reorder</strong> : i.reorderLevel != null ? <span style={muted}>OK</span> : null}

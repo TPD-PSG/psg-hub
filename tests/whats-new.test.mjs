@@ -63,7 +63,7 @@ export default () => run("whats-new", async ({ db, users, login, anon, results }
     // Admin › What's new
     ok((await m("/api/admin/whats-new")).status === 403 && (await f("/api/admin/whats-new")).status === 403, "only admins open Admin › What's new");
     let j = await (await a("/api/admin/whats-new")).json();
-    ok([A, B, C, D, E].every(n => j.notes.some(x => x.id === n.id)) && j.notes.some(x => x.key === "tws-stage-rework"), "admins see every note, including ones that came with Hub updates (from content/whats-new.json)");
+    ok([A, B, C, D, E].every(n => j.notes.some(x => x.id === n.id)) && j.notes.some(x => x.key === "storage-delete-permission"), "admins see every note, including ones that came with Hub updates (from content/whats-new.json)");
     ok((await a("/api/admin/whats-new", { method: "POST", body: JSON.stringify({ title: "", summary: "x", area: "productions" }) })).status === 400 && (await a("/api/admin/whats-new", { method: "POST", body: JSON.stringify({ title: "WNT x", summary: "x", area: "nowhere" }) })).status === 400, "a note needs a title, summary and a real area");
     ok((await a("/api/admin/whats-new", { method: "POST", body: JSON.stringify({ title: "WNT x", summary: "x", area: "hub", link: "https://evil.example.test" }) })).status === 400, "links must be Hub pages");
     let res = await a("/api/admin/whats-new", { method: "POST", body: JSON.stringify({ title: "WNT By hand", summary: "Added in Admin", area: "calendar", shippedAt: "2025-03-05T12:00:00Z" }) });

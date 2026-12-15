@@ -11,7 +11,7 @@ export async function GET() {
   const a = await adminOnly();
   if ("error" in a) return a.error;
   await syncReleaseNotes().catch(() => 0);
-  const rows = await prisma.releaseNote.findMany({ orderBy: { shippedAt: "desc" }, take: 500 });
+  const rows = await prisma.releaseNote.findMany({ orderBy: { shippedAt: "desc" }, take: 2000 }); // every note (500 left the oldest off, 15 Dec 2026)
   return NextResponse.json({ notes: rows.map(adminNote), nextWeek: nextEmailWeek() });
 }
 

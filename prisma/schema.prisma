@@ -3032,6 +3032,9 @@ model Quote {
   dueDate        DateTime?
   shippingMethod String? // e.g. Client collection, TWS delivery
   shipTo         String?
+  // A title page in front of the PDF (16 Dec 2026, Toby), with an optional note on it
+  titlePage      Boolean      @default(false)
+  titleNote      String?
   sentAt         DateTime?
   decidedAt      DateTime?
   createdById    Int?

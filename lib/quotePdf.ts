@@ -36,6 +36,7 @@ export type QuoteForPdf = {
   kind?: string; // what the document is called (default "Quote"; a variation says "Variation")
   extraLines?: string[]; // small lines under the dates, e.g. "Approved by …"
   validUntil: string | null; terms: string | null; createdAt: string; sentAt: string | null;
+  titlePage?: boolean; titleNote?: string | null; // a title page in front (16 Dec 2026)
   termsPage?: string | null; // full T&Cs on their own last page, small print in three columns (rental quotes)
   entity: { name: string; hasSpace?: boolean; slug?: string | null; color?: string | null; logoMime?: string | null; updatedAt?: string | Date; address?: string | null; phone?: string | null; rentalTerms?: string | null } | null;
   // Sales-quote boxes (a space's layout); each falls back to the linked job where it can
@@ -57,6 +58,7 @@ export function buildQuotePDF(q0: QuoteForPdf, logo?: LogoAsset, brand: Brand = 
   // A company with its own space (TWS) sends a sales quote in its own letterhead layout
   if (brand.rule) return buildSalesQuotePDF(q, logo, brand, project);
   const doc = pdfSafe(new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" }));
+  if (q.titlePage) { drawTitlePage(doc, q, logo, brand, project); doc.addPage(); }
   const W = 210, M = 14;
   doc.setFillColor(...brand.header);
   doc.rect(0, 0, W, 24, "F");
@@ -165,11 +167,12 @@ export function buildQuotePDF(q0: QuoteForPdf, logo?: LogoAsset, brand: Brand = 
   }
   // Footer: who it's from and the quote number on every page (not "Exported", it's a client document)
   const pages = (doc as unknown as { internal: { getNumberOfPages(): number } }).internal.getNumberOfPages();
-  for (let i = 1; i <= pages; i++) {
+  const first = q.titlePage ? 2 : 1; // the title page has no footer and isn't counted
+  for (let i = first; i <= pages; i++) {
     doc.setPage(i);
     doc.setFontSize(8); doc.setTextColor(140, 140, 160);
     doc.text(`${q.entity?.name ?? "Production Solutions Group"} · ${q.kind ?? "Quote"} ${q.number}`, M, 290);
-    doc.text(`Page ${i} of ${pages}`, W - M, 290, { align: "right" });
+    doc.text(`Page ${i - first + 1} of ${pages - first + 1}`, W - M, 290, { align: "right" });
   }
   return doc;
 }
@@ -186,6 +189,72 @@ export async function projectLogoFor(q: Pick<QuoteForPdf, "projectLogoUrl" | "jo
   if (!brand.rule || brand === PSG_SALES_BRAND) return null;
   const url = q.projectLogoUrl ?? (q.job?.id ? projectLogoUrl(q.job as ProjectLogoSource) : null);
   return url ? fetchLogoAsset(url) : null;
+}
+
+export const TITLE_NOTE_DEFAULT = "Thank you for asking us to quote for your upcoming production.";
+
+/** A title page in front of a quote (16 Dec 2026, Toby): the company's logo, the show's logo large in the
+ *  middle, the quote's title, who it's for, its number and dates, an optional note, and the company's
+ *  details at the foot. In the company's own colours. */
+export function drawTitlePage(doc: jsPDF, q: QuoteForPdf, logo: LogoAsset | undefined, brand: Brand, project?: LogoAsset) {
+  const W = 210, H = 297, M = 18, ink: [number, number, number] = [25, 25, 28], soft: [number, number, number] = [95, 98, 105];
+  const accent = brand.rule ?? brand.header;
+  const kind = q.kind && q.kind !== "Quote" ? q.kind : brand.rule ? "Sales Quote" : "Quote";
+  // bands top and bottom in the company's colour, with its accent rule
+  doc.setFillColor(...brand.header); doc.rect(0, 0, W, 8, "F"); doc.rect(0, H - 8, W, 8, "F");
+  doc.setFillColor(...accent); doc.rect(0, 8, W, 1.4, "F"); doc.rect(0, H - 9.4, W, 1.4, "F");
+  // the company's logo, top left, on its paper ground when it has one (TWS's white T vanishes on white;
+  // a logo made for white paper would drop this)
+  if (logo) {
+    const h = 24, w = Math.min(60, (logo.w / logo.h) * h), lh = w / (logo.w / logo.h);
+    if (brand.logoGround) { doc.setFillColor(...brand.logoGround); doc.rect(M - 2, 20 - 2, w + 4, lh + 4, "F"); }
+    doc.addImage(logo.dataUrl, /^data:image\/jpe?g/i.test(logo.dataUrl) ? "JPEG" : "PNG", M, 20, w, lh, undefined, "FAST");
+  }
+  // the show's logo, large in the middle
+  let y = 70;
+  if (project) {
+    const ratio = project.w / project.h;
+    let h = 95, w = h * ratio;
+    if (w > 130) { w = 130; h = w / ratio; }
+    doc.addImage(project.dataUrl, /^data:image\/jpe?g/i.test(project.dataUrl) ? "JPEG" : "PNG", (W - w) / 2, y, w, h, undefined, "FAST");
+    y += h + 16;
+  } else y = 110;
+  // what it is, the title, who it's for
+  doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor(...brand.accentInk);
+  { // letter-spaced, so centred by hand (jsPDF's centring leaves out the spacing)
+    const label = kind.toUpperCase(), cs = 1.2, lw = doc.getTextWidth(label) + cs * (label.length - 1);
+    doc.setCharSpace(cs); doc.text(label, (W - lw) / 2, y); doc.setCharSpace(0);
+  }
+  y += 12;
+  doc.setTextColor(...ink); doc.setFontSize(28);
+  const title = (doc.splitTextToSize(q.title, W - 2 * M - 10) as string[]).slice(0, 3);
+  doc.text(title, W / 2, y, { align: "center" });
+  y += title.length * 11 + 2;
+  const client = q.client ? q.client.billingName ?? q.client.name : "";
+  doc.setFont("helvetica", "normal"); doc.setFontSize(13); doc.setTextColor(...soft);
+  if (client) { doc.text(`Prepared for ${client}`, W / 2, y, { align: "center" }); y += 8; }
+  doc.setFontSize(10.5);
+  const facts = [q.number, fmtDate(q.sentAt ?? q.createdAt), q.validUntil ? `Valid until ${fmtDate(q.validUntil)}` : null].filter(Boolean).join("   ·   ");
+  doc.text(facts, W / 2, y, { align: "center" });
+  y += 12;
+  // the note: the quote's own, else a plain thank-you (16 Dec 2026, Toby)
+  {
+    doc.setFillColor(...accent); doc.rect(W / 2 - 15, y - 4, 30, 0.6, "F");
+    doc.setFontSize(10.5); doc.setTextColor(...ink);
+    const note = (doc.splitTextToSize(q.titleNote?.trim() || TITLE_NOTE_DEFAULT, 140) as string[]).slice(0, Math.max(2, Math.floor((H - 62 - y) / 5)));
+    doc.text(note, W / 2, y + 4, { align: "center", lineHeightFactor: 1.4 });
+  }
+  // the company's details at the foot
+  const addr = (q.entity?.address ?? "").split(/\r?\n/).map(l => l.trim()).filter(Boolean).join(", ");
+  const foot = H - 40;
+  doc.setFillColor(...accent); doc.rect(M, foot - 6, W - 2 * M, 0.5, "F");
+  doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(...ink);
+  doc.text(q.entity?.name ?? "", M, foot);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...soft);
+  const al = addr ? (doc.splitTextToSize(addr, 120) as string[]) : [];
+  if (al.length) doc.text(al, M, foot + 5);
+  if (q.entity?.phone) doc.text(`Phone: ${q.entity.phone}`, M, foot + 5 + al.length * 4.2);
+  if (q.createdBy?.name) doc.text(`Prepared by ${q.createdBy.name}`, W - M, foot, { align: "right" });
 }
 
 /** The project logo, fitted into a box (right-aligned to x + w), on white; returns its height. */
@@ -282,6 +351,7 @@ function drawTermsPages(doc: jsPDF, text: string, o: { M: number; W: number; ink
 export function buildSalesQuotePDF(q0: QuoteForPdf, logo: LogoAsset | undefined, brand: Brand, project?: LogoAsset): jsPDF {
   const q = { ...q0, lines: q0.lines.filter(l => !l.leaveOut) }; // items left out aren't on the PDF
   const doc = pdfSafe(new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" }));
+  if (q.titlePage) { drawTitlePage(doc, q, logo, brand, project); doc.addPage(); }
   const W = 210, M = 12, ink: Rgb = [25, 25, 28], soft: Rgb = [95, 98, 105], line: Rgb = [70, 72, 78];
   // A variation, a hire quote or hire confirmation says so; anything else is a sales quote
   const kind = q.kind && q.kind !== "Quote" ? q.kind : "Sales Quote";
@@ -448,11 +518,12 @@ export function buildSalesQuotePDF(q0: QuoteForPdf, logo: LogoAsset | undefined,
   // Footer: company and number left, page count centre, when it was printed right
   const pages = (doc as unknown as { internal: { getNumberOfPages(): number } }).internal.getNumberOfPages();
   const printed = new Date().toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" }).replace(",", "");
-  for (let i = 1; i <= pages; i++) {
+  const first = q.titlePage ? 2 : 1; // the title page has no footer and isn't counted
+  for (let i = first; i <= pages; i++) {
     doc.setPage(i);
     doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...soft);
     doc.text(`${q.entity?.name ?? ""} · ${kind} ${q.number}`, M, 289);
-    doc.text(`Page ${i} of ${pages}`, W / 2, 289, { align: "center" });
+    doc.text(`Page ${i - first + 1} of ${pages - first + 1}`, W / 2, 289, { align: "center" });
     doc.text(printed, W - M, 289, { align: "right" });
   }
   return doc;

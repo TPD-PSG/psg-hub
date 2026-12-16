@@ -24,6 +24,13 @@ export default () => run("sales-quote", async ({ db, users, login, results }) =>
     r = await a(`/api/quotes/${qid}`, { method: "PUT", body: JSON.stringify({ dueDate: "nonsense", customerPo: "" }) });
     const cleared = await r.json();
     ok(cleared.dueDate === null && cleared.customerPo === null && cleared.lines.length === 1, "a bad date or a blank box clears it, and leaves the lines alone");
+    // a title page in front (16 Dec 2026)
+    ok(cleared.titlePage === false && cleared.titleNote === null, "a quote has no title page to start with");
+    r = await a(`/api/quotes/${qid}`, { method: "PUT", body: JSON.stringify({ titlePage: true, titleNote: "  ZZ Thanks for asking us  " }) });
+    const tp = await r.json();
+    ok(r.status === 200 && tp.titlePage === true && tp.titleNote === "ZZ Thanks for asking us" && tp.lines.length === 1, "a title page and its note can be switched on");
+    r = await a(`/api/quotes/${qid}`, { method: "PUT", body: JSON.stringify({ titleNote: "   " }) });
+    ok((await r.json()).titleNote === null, "an empty note goes back to the standard thank-you");
   } catch (err) {
     ok(false, `threw: ${err instanceof Error ? err.message : err}`);
   } finally {

@@ -73,6 +73,8 @@ export function quoteFields(body: Record<string, unknown>) {
   if (has("terms")) d.terms = text(body.terms);
   if (has("internalNotes")) d.internalNotes = text(body.internalNotes);
   if (has("showSubtotals")) d.showSubtotals = !!body.showSubtotals;
+  if (has("titlePage")) d.titlePage = !!body.titlePage;
+  if (has("titleNote")) d.titleNote = typeof body.titleNote === "string" && body.titleNote.trim() ? body.titleNote.trim().slice(0, 1500) : null;
   if (has("pdfDetail") && (body.pdfDetail === "lines" || body.pdfDetail === "items")) d.pdfDetail = body.pdfDetail;
   // Sales-quote boxes (a space's PDF layout)
   for (const k of ["customerPo", "paymentTerms", "shippingMethod", "shipTo"] as const) if (has(k)) d[k] = text(body[k]);

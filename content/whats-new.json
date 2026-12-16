@@ -80,6 +80,14 @@
   "summary": "PSG Apps now has a Dev schedule: apps down the side and weeks across, showing who gets the development time each week. A solid block is planned and a dashed block is pencilled in. Click a square to book a week, drag a block to move it, or close a whole week (a holiday, say). All apps shows this week's dev focus and the next PSG Hub freeze. From the same page you can set up a PSG Hub notice, such as \"emergency fixes only, 4–17 Jan\", with what still counts as an emergency. It shows as a band on Hub Home and the help pages for everyone from its start date, and posts to the Teams channels on its first day."
  },
  {
+  "key": "quote-title-page",
+  "shippedAt": "2026-12-19T03:21:00.000Z",
+  "area": "hub",
+  "link": "/bd/quotes",
+  "title": "A title page for a quote",
+  "summary": "A quote can now have a title page in front: tick Title page in front under On the client's PDF. It has the company's logo, the show's logo large in the middle, the quote's title, who it's for, its number and dates, and the company's details at the foot. It says Thank you for asking us to quote for your upcoming production, or type your own note."
+ },
+ {
   "key": "quote-auto-save",
   "shippedAt": "2026-12-19T03:19:00.000Z",
   "area": "hub",

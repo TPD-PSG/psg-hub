@@ -30,7 +30,7 @@ export type PLSettings = {
 type V = {
   id: number; canEdit: boolean; parts: { id: number; name: string }[]; lines: { id: number; name: string }[];
   pl: { all: PL; parts: Record<string, PL> }; bs: BS; plSettings: PLSettings; nominalNames: Record<string, string>;
-  settings: { openingBalance: number; openingVat: number };
+  settings: { openingBalance: number; openingVat: number; startsFrom?: string | null };
   follow?: Follow;
   yearWeeks: { count: number; left: number; lastWeek: string | null };
   earned?: { pl: PL; sales: EarnedSide; costs: EarnedSide } | null;
@@ -95,10 +95,12 @@ export function PLView({ v, onChanged }: { v: V; onChanged?: () => Promise<void>
     </tr>
   );
   const nameBg = { backgroundColor: "var(--psg-card-bg)" };
+  // a projection that starts part-way through the year (16 Dec 2026) only shows its months from the start
+  const fromMonth = v.settings.startsFrom ? (Number(v.settings.startsFrom.slice(5, 7)) + 8) % 12 : 0;
   const row = (label: React.ReactNode, months: (number | null)[], total: number | null, o: { strong?: boolean; sign?: boolean; key?: string; title?: string } = {}) => (
     <tr key={o.key} className="border-t" style={border}>
       <th scope="row" className={`sticky left-0 px-3 py-1 text-left whitespace-nowrap ${o.strong ? "font-semibold text-white" : "font-normal"}`} style={nameBg} title={o.title}>{label}</th>
-      {months.map((n, i) => <td key={i} className={`px-2 py-1 text-right tabular-nums ${o.strong ? "font-semibold" : ""}`} style={{ color: o.sign && n != null && n < 0 ? red : o.strong ? "#fff" : undefined }}>{cell(n)}</td>)}
+      {months.map((n, i) => i < fromMonth ? null : <td key={i} className={`px-2 py-1 text-right tabular-nums ${o.strong ? "font-semibold" : ""}`} style={{ color: o.sign && n != null && n < 0 ? red : o.strong ? "#fff" : undefined }}>{cell(n)}</td>)}
       <td className={`px-3 py-1 text-right tabular-nums ${o.strong ? "font-semibold" : ""}`} style={{ color: o.sign && total != null && total < 0 ? red : "#fff" }}>{total == null ? "" : cell(total) || "–"}</td>
     </tr>
   );
@@ -159,19 +161,19 @@ export function PLView({ v, onChanged }: { v: V; onChanged?: () => Promise<void>
         <table ref={gridRef} className="proj-grid text-xs border-separate border-spacing-0 w-full">
           <thead><tr style={muted}>
             <th scope="col" className="sticky left-0 px-3 py-1.5 text-left font-medium min-w-[16rem]" style={nameBg}>Sage code</th>
-            {MONTH_NAMES.map(m => <th key={m} scope="col" className="px-2 py-1.5 text-right font-medium">{m}</th>)}
+            {MONTH_NAMES.map((m, i) => i < fromMonth ? null : <th key={m} scope="col" className="px-2 py-1.5 text-right font-medium">{m}</th>)}
             <th scope="col" className="px-3 py-1.5 text-right font-medium">Year</th>
           </tr></thead>
           <tbody>
             {pl.sections.map(s => [
-              <tr key={`${s.key}-h`}><th scope="rowgroup" colSpan={14} className="px-3 pt-3 pb-1 text-left text-[11px] font-semibold uppercase tracking-wide" style={muted}>{LABEL[s.key]}</th></tr>,
+              <tr key={`${s.key}-h`}><th scope="rowgroup" colSpan={14 - fromMonth} className="px-3 pt-3 pb-1 text-left text-[11px] font-semibold uppercase tracking-wide" style={muted}>{LABEL[s.key]}</th></tr>,
               ...s.rows.map(r => row(<><span style={muted}>{r.code}</span> <span className="text-white">{v.nominalNames[r.code] ?? ""}</span></>, r.months, r.total, { key: r.code, title: lineNames(r) })),
               ...pl.extras.filter(e => e.section === s.key).map(e => row(<><span style={muted}>{e.code}</span> <span className="text-white italic">{e.label}</span></>, e.months, e.total, { key: `x-${e.label}` })),
-              !s.rows.length && !pl.extras.some(e => e.section === s.key) ? <tr key={`${s.key}-none`}><td colSpan={14} className="px-3 py-1" style={muted}>None</td></tr> : null,
+              !s.rows.length && !pl.extras.some(e => e.section === s.key) ? <tr key={`${s.key}-none`}><td colSpan={14 - fromMonth} className="px-3 py-1" style={muted}>None</td></tr> : null,
               row(`Total ${LABEL[s.key].toLowerCase()}`, s.months, s.total, { strong: true, key: `${s.key}-t` }),
               s.key === "cos" ? row("Gross profit", pl.gross, pl.grossTotal, { strong: true, sign: true, key: "gross" }) : null,
             ])}
-            <tr><td colSpan={14} className="pt-2" /></tr>
+            <tr><td colSpan={14 - fromMonth} className="pt-2" /></tr>
             {row("Net profit before tax", pl.net, pl.netTotal, { strong: true, sign: true, key: "net" })}
             {pl.ct && row(<>Corporation tax <span style={muted}>(estimate)</span></>, Array(12).fill(null), pl.ct.tax, { key: "ct" })}
             {pl.ct && row("Profit after tax", Array(12).fill(null), pl.afterTax, { strong: true, sign: true, key: "after" })}

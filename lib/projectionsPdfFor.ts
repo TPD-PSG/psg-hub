@@ -7,7 +7,7 @@ import { SECTIONS, SECTION_LABELS } from "@/lib/projectionsCore";
 import { monthlyCash } from "@/lib/projectionsMonthly";
 import { ASSETS, GROUP_LABELS, LIABILITIES, LOAN_INTEREST_CODE, LOAN_INTEREST_NAME, MONTH_NAMES } from "@/lib/projectionsPL";
 import { buildProjectionPdf, type PdfRow, type PdfTable } from "@/lib/projectionsPdf";
-import { accountsOf, gridOf, type LoadedVersion } from "@/lib/projectionsVersion";
+import { accountsOf, gridOf, settingsOf, startMonthOf, type LoadedVersion } from "@/lib/projectionsVersion";
 import { extraTables } from "@/lib/projectionsExtras";
 
 const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
@@ -22,6 +22,8 @@ export async function projectionPdf(v: LoadedVersion, opts: { compare?: number |
   const mc = monthlyCash(grid, ye);
   const tables: PdfTable[] = [];
   const outSec = (s: string) => s !== "income" && s !== "other_in";
+  // a projection that starts part-way through the year (16 Dec 2026) only shows its weeks and months from the start
+  const start = settingsOf(v).startWeek, fm = startMonthOf(v.projection.startsFrom);
 
   // cash by month
   const cashRows: PdfRow[] = [];
@@ -79,7 +81,7 @@ export async function projectionPdf(v: LoadedVersion, opts: { compare?: number |
 
   // weekly cash, 13 weeks a page
   const byLine = new Map(grid.lines.map(l => [l.id, l]));
-  for (let from = 0; from < grid.dates.length; from += 13) {
+  for (let from = start; from < grid.dates.length; from += 13) {
     const wk = grid.dates.slice(from, from + 13).map((_, i) => from + i);
     const pick = (a: number[]) => wk.map(i => a[i] ?? 0);
     const rows: PdfRow[] = [];
@@ -98,7 +100,14 @@ export async function projectionPdf(v: LoadedVersion, opts: { compare?: number |
     rows.push({ cells: ["Money out", ...pick(grid.moneyOut)], bold: true });
     rows.push({ cells: ["Cash at the end of the week", ...pick(grid.closing)], bold: true, rule: true });
     const head = wk.map(i => new Date(`${grid.dates[i]}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }));
-    tables.push({ title: `Weekly cash: weeks ${from + 1}–${from + wk.length}`, note: "Week commencing; with VAT where the line has it", head: ["Line", ...head], widths: [58, ...Array(13).fill(16.5)], rows: rows.map(r => ({ ...r, cells: r.heading ? r.cells : [...r.cells, ...Array(13 - wk.length).fill(null)] })) });
+    tables.push({ title: `Weekly cash: weeks ${from - start + 1}–${from - start + wk.length}`, note: "Week commencing; with VAT where the line has it", head: ["Line", ...head], widths: [58, ...Array(13).fill(16.5)], rows: rows.map(r => ({ ...r, cells: r.heading ? r.cells : [...r.cells, ...Array(13 - wk.length).fill(null)] })) });
+  }
+
+  // monthly tables: leave out the months before the start
+  if (fm) for (const t of tables) if (t.head[1] === MONTH_NAMES[0] && t.head.length === 14) {
+    t.head = [t.head[0], ...t.head.slice(1 + fm)];
+    t.widths = [t.widths[0] + 15 * fm * 0.4, ...Array(13 - fm).fill(15 + (15 * fm * 0.6) / (13 - fm))];
+    t.rows = t.rows.map(row => (row.heading ? row : { ...row, cells: [row.cells[0], ...row.cells.slice(1 + fm)] }));
   }
 
   tables.push(...await extraTables(v, opts));
@@ -106,7 +115,7 @@ export async function projectionPdf(v: LoadedVersion, opts: { compare?: number |
   const doc = buildProjectionPdf({
     company: v.projection.entity.name, year: `Year to ${day(ye)}`, version: v.label, saved: day(v.createdAt), brand: await projectionBrand(v.projection.entityId),
     summary: [
-      ["Cash at the start", pounds(v.openingBalance)],
+      [start ? `Cash on ${day(v.projection.startsFrom!)}` : "Cash at the start", pounds(v.openingBalance)],
       ["Money in over the year", pounds(sum(mc.moneyIn))],
       ["Money out over the year", pounds(sum(mc.moneyOut))],
       ["Lowest point", `${pounds(grid.lowest.amount)} (w/c ${day(grid.dates[grid.lowest.week] ?? ye)})`],

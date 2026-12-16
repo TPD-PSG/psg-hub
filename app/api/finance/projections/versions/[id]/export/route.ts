@@ -8,7 +8,7 @@ import { requireProjections } from "@/lib/projectionsAccess";
 import { bookOfEntity, nominalList } from "@/lib/nominalCodes";
 import { SECTIONS, SECTION_LABELS } from "@/lib/projectionsCore";
 import { GROUP_LABELS, ASSETS, LIABILITIES, LOAN_INTEREST_CODE, LOAN_INTEREST_NAME, MONTH_NAMES } from "@/lib/projectionsPL";
-import { accountsOf, gridOf, loadVersion, positiveId } from "@/lib/projectionsVersion";
+import { accountsOf, gridOf, loadVersion, positiveId, settingsOf, startMonthOf } from "@/lib/projectionsVersion";
 import { extraTables } from "@/lib/projectionsExtras";
 
 export const dynamic = "force-dynamic";
@@ -29,12 +29,15 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   const wb = new ExcelJS.Workbook();
   wb.creator = "PSG Hub";
   const bold = (r: ExcelJS.Row) => { r.font = { bold: true }; };
+  // a projection that starts part-way through the year (16 Dec 2026) only shows its weeks and months from the start
+  const from = settingsOf(v).startWeek, fm = startMonthOf(v.projection.startsFrom);
+  const w = (a: (number | null)[]) => a.slice(from), m = (a: (number | null)[]) => a.slice(fm);
 
   // Weekly cash
   const cash = wb.addWorksheet("Cashflow");
   cash.addRow([title]).font = { bold: true, size: 13 };
   cash.addRow(["Figures include VAT where the line does."]);
-  bold(cash.addRow(["Sage code", "Line", "Year", ...grid.dates.map(d => new Date(`${d}T00:00:00Z`))]));
+  bold(cash.addRow(["Sage code", "Line", "Year", ...grid.dates.slice(from).map(d => new Date(`${d}T00:00:00Z`))]));
   cash.getRow(3).eachCell((c, n) => { if (n > 3) c.numFmt = "dd mmm"; });
   const byLine = new Map(grid.lines.map(l => [l.id, l]));
   for (const sec of SECTIONS) {
@@ -43,18 +46,18 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     const ctAuto = sec === "tax" ? byLine.get(-1) : undefined;
     if (!ls.length && !(sec === "tax" && grid.vat) && !ctAuto) continue;
     bold(cash.addRow(["", SECTION_LABELS[sec].toUpperCase()]));
-    for (const l of ls) { const g = byLine.get(l.id)!; if (!g.replaced) cash.addRow([l.nominalCode, l.name, g.total, ...g.amounts]); }
-    if (sec === "tax" && grid.vat) cash.addRow(["2202", "VAT, worked out", grid.vat.total, ...grid.vat.amounts]);
-    if (ctAuto) cash.addRow(["2110", "Last year's corporation tax (paid automatically)", ctAuto.total, ...ctAuto.amounts]);
-    bold(cash.addRow(["", `Total ${SECTION_LABELS[sec].toLowerCase()}`, t.total, ...t.amounts]));
+    for (const l of ls) { const g = byLine.get(l.id)!; if (!g.replaced) cash.addRow([l.nominalCode, l.name, g.total, ...w(g.amounts)]); }
+    if (sec === "tax" && grid.vat) cash.addRow(["2202", "VAT, worked out", grid.vat.total, ...w(grid.vat.amounts)]);
+    if (ctAuto) cash.addRow(["2110", "Last year's corporation tax (paid automatically)", ctAuto.total, ...w(ctAuto.amounts)]);
+    bold(cash.addRow(["", `Total ${SECTION_LABELS[sec].toLowerCase()}`, t.total, ...w(t.amounts)]));
   }
   cash.addRow([]);
   const tot = (a: number[]) => a.reduce((x, y) => x + y, 0);
-  bold(cash.addRow(["", "Money in", tot(grid.moneyIn), ...grid.moneyIn]));
-  bold(cash.addRow(["", "Money out", tot(grid.moneyOut), ...grid.moneyOut]));
-  bold(cash.addRow(["", "Net cash flow", tot(grid.net), ...grid.net]));
-  cash.addRow(["", "Cash at the start of the week", null, ...grid.opening]);
-  bold(cash.addRow(["", "Cash at the end of the week", grid.yearEnd, ...grid.closing]));
+  bold(cash.addRow(["", "Money in", tot(grid.moneyIn), ...w(grid.moneyIn)]));
+  bold(cash.addRow(["", "Money out", tot(grid.moneyOut), ...w(grid.moneyOut)]));
+  bold(cash.addRow(["", "Net cash flow", tot(grid.net), ...w(grid.net)]));
+  cash.addRow(["", "Cash at the start of the week", null, ...w(grid.opening)]);
+  bold(cash.addRow(["", "Cash at the end of the week", grid.yearEnd, ...w(grid.closing)]));
   cash.columns.forEach((c, i) => { c.width = i === 1 ? 34 : i === 0 ? 10 : 11; if (i >= 2) c.numFmt = MONEY; });
   cash.views = [{ state: "frozen", xSplit: 3, ySplit: 3 }];
 
@@ -62,19 +65,19 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   const p = wb.addWorksheet("P&L");
   p.addRow([title]).font = { bold: true, size: 13 };
   p.addRow(["Counted when paid, without VAT."]);
-  bold(p.addRow(["Sage code", "", ...MONTH_NAMES, "Year"]));
+  bold(p.addRow(["Sage code", "", ...MONTH_NAMES.slice(fm), "Year"]));
   const labels = { sales: "SALES", cos: "COST OF SALES", overheads: "OVERHEADS" } as const;
   for (const s of pl.all.sections) {
     bold(p.addRow(["", labels[s.key]]));
-    for (const r of s.rows) p.addRow([r.code, names.get(r.code) ?? (r.code === LOAN_INTEREST_CODE ? LOAN_INTEREST_NAME : r.code), ...r.months, r.total]);
-    for (const e of pl.all.extras.filter(x => x.section === s.key)) p.addRow([e.code, e.label, ...e.months, e.total]);
-    bold(p.addRow(["", `Total ${labels[s.key].toLowerCase()}`, ...s.months, s.total]));
-    if (s.key === "cos") bold(p.addRow(["", "Gross profit", ...pl.all.gross, pl.all.grossTotal]));
+    for (const r of s.rows) p.addRow([r.code, names.get(r.code) ?? (r.code === LOAN_INTEREST_CODE ? LOAN_INTEREST_NAME : r.code), ...m(r.months), r.total]);
+    for (const e of pl.all.extras.filter(x => x.section === s.key)) p.addRow([e.code, e.label, ...m(e.months), e.total]);
+    bold(p.addRow(["", `Total ${labels[s.key].toLowerCase()}`, ...m(s.months), s.total]));
+    if (s.key === "cos") bold(p.addRow(["", "Gross profit", ...m(pl.all.gross), pl.all.grossTotal]));
   }
-  bold(p.addRow(["", "Net profit before tax", ...pl.all.net, pl.all.netTotal]));
+  bold(p.addRow(["", "Net profit before tax", ...m(pl.all.net), pl.all.netTotal]));
   if (pl.all.ct) {
-    p.addRow(["2110", "Corporation tax (estimate)", ...Array(12).fill(null), pl.all.ct.tax]);
-    bold(p.addRow(["", "Profit after tax", ...Array(12).fill(null), pl.all.afterTax]));
+    p.addRow(["2110", "Corporation tax (estimate)", ...Array(12 - fm).fill(null), pl.all.ct.tax]);
+    bold(p.addRow(["", "Profit after tax", ...Array(12 - fm).fill(null), pl.all.afterTax]));
   }
   p.columns.forEach((c, i) => { c.width = i === 1 ? 34 : i === 0 ? 10 : 11; if (i >= 2) c.numFmt = MONEY; });
   p.views = [{ state: "frozen", xSplit: 2, ySplit: 3 }];

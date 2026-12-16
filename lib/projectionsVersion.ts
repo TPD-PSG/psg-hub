@@ -75,6 +75,9 @@ export const cashLinesOf = (v: Pick<LoadedVersion, "lines">): CashLine[] =>
 
 /** The week a projection starts in (16 Dec 2026): the first week whose Friday is on or after its "starts on"
  *  day (weeks go in the month their Friday is in); 0 when it starts with the year. */
+// the P&L month (0 = April … 11 = March) a projection starts in; 0 when it starts with the year (16 Dec 2026)
+export const startMonthOf = (startsFrom: Date | string | null | undefined) => (startsFrom ? (new Date(startsFrom).getUTCMonth() + 1 + 8) % 12 : 0);
+
 export function startWeekOf(firstWeek: string, weeks: number, startsFrom: Date | null | undefined) {
   if (!startsFrom) return 0;
   const from = startsFrom.toISOString().slice(0, 10);

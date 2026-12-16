@@ -31,6 +31,14 @@ export default () => run("projections-starts-from", async ({ db, users, login, r
     // 1 Dec 2031 is a Monday, so the first week counted is w/c 1 Dec
     ok(d.settings?.startsFrom === "2031-12-01" && d.weeks?.[d.settings.startWeek] === "2031-12-01", `it starts in the week holding 1 December (${d.settings?.startsFrom}, ${d.weeks?.[d.settings?.startWeek]})`);
     ok(sales && sales.total === (52 - d.settings.startWeek) * 1000, "the line's total is only the weeks from the start");
+    const xr = await a(`/api/finance/projections/versions/${v.id}/export`);
+    const ExcelJS = (await import("exceljs")).default;
+    const wb = new ExcelJS.Workbook(); await wb.xlsx.load(Buffer.from(await xr.arrayBuffer()));
+    const head = wb.getWorksheet("Cashflow").getRow(3).values.slice(1), plHead = wb.getWorksheet("P&L").getRow(3).values.slice(1);
+    ok((typeof head[3] === "number" ? new Date(Date.UTC(1899, 11, 30) + head[3] * 864e5) : new Date(head[3])).toISOString().slice(0, 10) === "2031-12-01" && head.length === 3 + 52 - d.settings.startWeek, `the Excel cash sheet starts at w/c 1 Dec (${head[3]}, ${head.length} columns)`);
+    ok(plHead[2] === "Dec" && plHead.length === 2 + 4 + 1, `the Excel P&L shows Dec to Mar (${plHead.slice(2).join(" ")})`);
+    const pr = await a(`/api/finance/projections/versions/${v.id}/pdf`);
+    ok(pr.status === 200 && (pr.headers.get("content-type") ?? "").includes("pdf"), "the PDF still downloads");
     ok((await patch({ startsFrom: null })).status === 200 && (await (await a(`/api/finance/projections/versions/${v.id}`)).json()).settings?.startsFrom === null, "Start with the year puts it back");
   } finally {
     if (e) { await db.projection.deleteMany({ where: { entityId: e.id } }).catch(() => {}); await db.entity.delete({ where: { id: e.id } }).catch(() => {}); }

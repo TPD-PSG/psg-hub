@@ -69,7 +69,8 @@ const cell = (n: number) => (Math.round(n) ? Math.round(n).toLocaleString("en-GB
 const short = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const monthOf = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", year: "2-digit", timeZone: "UTC" });
 /** A firmer line down the grid where a new month starts (15 Dec 2026) */
-const ms = (weeks: string[], i: number) => (i > 0 && monthOf(weeks[i]) !== monthOf(weeks[i - 1]) ? " proj-ms" : "");
+// weeks before the projection's start day (from) aren't shown at all (16 Dec 2026)
+const ms = (weeks: string[], i: number, from = 0) => (i < from ? " hidden" : i > from && monthOf(weeks[i]) !== monthOf(weeks[i - 1]) ? " proj-ms" : "");
 const STAGGERS = [{ v: 3, t: "Mar, Jun, Sep, Dec" }, { v: 1, t: "Jan, Apr, Jul, Oct" }, { v: 2, t: "Feb, May, Aug, Nov" }];
 const EVERY_TEXT: Record<Every, string> = { week: "every week", month: "every month", quarter: "every quarter", year: "once" };
 const STAFF_TEXT: Record<StaffKind, string> = { wages: "Wages", ni: "Employer NI", pension: "Pension" };
@@ -121,18 +122,27 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
     for (const n of v?.notes ?? []) m.set(n.week, [...(m.get(n.week) ?? []), `${n.label}: ${n.text}`]);
     return m;
   }, [v?.notes]);
+  const startWeek = v?.settings.startWeek ?? 0;
   const months = useMemo(() => {
     const out: { label: string; span: number }[] = [];
-    for (const d of v?.weeks ?? []) { const m = monthOf(d); if (out.at(-1)?.label === m) out.at(-1)!.span++; else out.push({ label: m, span: 1 }); }
+    for (const d of (v?.weeks ?? []).slice(startWeek)) { const m = monthOf(d); if (out.at(-1)?.label === m) out.at(-1)!.span++; else out.push({ label: m, span: 1 }); }
     return out;
-  }, [v?.weeks]);
+  }, [v?.weeks, startWeek]);
   const gridRef = useGridHover();
 
   if (err && !v) return <p className="text-sm text-red-400">{err}</p>;
   if (!v) return <p className="text-sm" style={muted}>Opening…</p>;
   const edit = v.canEdit;
   const s = v.settings;
+  const from = s.startWeek ?? 0;
 
+  // delete a line straight from the sheet (16 Dec 2026), as well as from inside the line
+  const delLine = async (l: { id: number; name: string }) => {
+    if (!v || !(await confirmDialog(`Delete the line "${l.name}"? This can't be undone (Save as new version first to keep a copy).`, { danger: true, confirmLabel: "Delete" }))) return;
+    const r = await send(`/api/finance/projections/versions/${v.id}/lines/${l.id}`, "DELETE");
+    if (!r.ok) { setErr(r.error); return; }
+    setErr(""); await load();
+  };
   const saveSetting = async (body: Record<string, unknown>) => {
     const r = await send(`/api/finance/projections/versions/${v.id}`, "PATCH", body);
     if (!r.ok) { setErr(r.error); return; }
@@ -181,7 +191,7 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
     <tr className="border-t" style={border}>
       <th scope="row" className={`${stickyL} px-3 py-1 text-left whitespace-nowrap ${opts.strong ? "font-semibold text-white" : "font-normal"} ${opts.italic ? "italic" : ""}`} style={nameBg}>{label}</th>
       <td className={`px-2 py-1 text-right whitespace-nowrap ${opts.strong ? "font-semibold text-white" : ""}`}>{total == null ? "" : whole(total)}</td>
-      {amounts.map((n, i) => <td key={i} className={`px-1.5 py-1 text-right tabular-nums ${opts.strong ? "font-semibold" : ""}${ms(v.weeks, i)}`} style={{ color: opts.color?.(n) }}>{cell(n)}</td>)}
+      {amounts.map((n, i) => <td key={i} className={`px-1.5 py-1 text-right tabular-nums ${opts.strong ? "font-semibold" : ""}${ms(v.weeks, i, from)}`} style={{ color: opts.color?.(n) }}>{cell(n)}</td>)}
     </tr>
   );
 
@@ -191,7 +201,7 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="text-white font-semibold">{v.company} · Year to {fmtDate(v.yearEnd)} · {v.label}{v.main && <span className="ml-2 text-xs font-semibold px-1.5 py-0.5 rounded" style={{ backgroundColor: "rgba(91,141,239,0.2)" }}>main</span>}{v.latest && <span className="ml-2 text-xs font-normal" style={muted}>latest</span>}</div>
-            <div className="text-xs mt-1" style={muted}>{v.weeks.length} weeks from w/c {fmtDate(v.weeks[0])}{v.source ? ` · from ${v.source}` : ""} · saved {fmtDate(v.createdAt)}{v.by ? ` by ${v.by}` : ""}. Figures include VAT, as the workbook has them.</div>
+            <div className="text-xs mt-1" style={muted}>{v.weeks.length - from} weeks from w/c {fmtDate(v.weeks[from])}{v.source ? ` · from ${v.source}` : ""} · saved {fmtDate(v.createdAt)}{v.by ? ` by ${v.by}` : ""}. Figures include VAT, as the workbook has them.</div>
           </div>
           <div className="flex gap-2 flex-wrap">
             <a href={`/api/finance/projections/versions/${v.id}/export`} className={`${btn} border`} style={{ ...border, ...muted }}>Download Excel</a>
@@ -222,7 +232,7 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
           </div>
         )}
         {!v.signed && v.yearSigned && <p className="text-xs" style={muted}>{v.yearSigned} of this year is signed off, so the year&apos;s shared figures (last year end, staff rates, tax settings) are locked.</p>}
-        {s.startsFrom && <p className="text-xs" style={muted}>This projection starts on {fmtDate(s.startsFrom)}: the weeks before w/c {v.weeks[s.startWeek] ? fmtDate(v.weeks[s.startWeek]) : "–"} count nothing (in the cash, the P&amp;L and the reports), and the cash at the start is the bank balance on that day.</p>}
+        {s.startsFrom && <p className="text-xs" style={muted}>This projection starts on {fmtDate(s.startsFrom)}: the weeks before w/c {v.weeks[s.startWeek] ? fmtDate(v.weeks[s.startWeek]) : "–"} aren&apos;t shown and count nothing (in the cash, the P&amp;L and the reports), and the cash at the start is the bank balance on that day.</p>}
         {v.actual && <p className="text-xs" style={muted}>The weeks to w/c {v.actual.through ? fmtDate(v.actual.through) : "–"} are the real money{v.actual.from ? ` (rolled in from ${v.actual.from})` : ""}; the weeks after are the projection. VAT in those weeks is the VAT really paid (on 2202).</p>}
         {low.amount < 0 && <p className="text-sm" style={{ color: red }} role="alert">Cash goes below £0: lowest {fmtMoney(low.amount, { whole: true })} in w/c {fmtDate(v.weeks[low.week])}.</p>}
         {tab === "cash" && <>
@@ -279,7 +289,7 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
               {v.weeks.map((d, i) => {
                 const n = notesByWeek.get(i);
                 return (
-                  <th key={d} scope="col" className={`px-1.5 pb-1 text-right font-normal whitespace-nowrap${ms(v.weeks, i)}`} title={`${n ? n.join("\n") : `w/c ${fmtDate(d)}`}${v.actual && i < v.actual.weeks ? "\nReal money" : ""}`}
+                  <th key={d} scope="col" className={`px-1.5 pb-1 text-right font-normal whitespace-nowrap${ms(v.weeks, i, from)}`} title={`${n ? n.join("\n") : `w/c ${fmtDate(d)}`}${v.actual && i < v.actual.weeks ? "\nReal money" : ""}`}
                     style={v.actual && i < v.actual.weeks ? { color: "#4ade80" } : undefined}>
                     {short(d)}{n && <span className="ml-0.5" style={{ color: "#fbbf24" }} aria-label={n.join("; ")}>•</span>}
                     {v.actual && i < v.actual.weeks && <span className="sr-only"> (real money)</span>}
@@ -301,7 +311,7 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
                     {SECTION_LABELS[sec]}
                     {edit && <button type="button" onClick={() => setEditing({ line: null, section: sec })} className="ml-2 normal-case font-normal underline" style={{ color: "#93c5fd" }}>+ Add a line</button>}
                   </th>
-                  <td colSpan={v.weeks.length + 1} />
+                  <td colSpan={v.weeks.length - from + 1} />
                 </tr>,
                 ...ls.map(l => {
                   const rt = ruleText(l, v.lines);
@@ -315,24 +325,25 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
                         <span className="ml-1" style={muted}>{l.nominalCode}{v.parts.length > 1 && l.part ? ` · ${l.part.name}` : ""}</span>
                         {rt && <span className="ml-1 rounded px-1" style={{ backgroundColor: "rgba(91,141,239,0.15)", color: "#93c5fd" }}>{rt}</span>}
                         {l.replaced && <span className="ml-1" style={muted}>(left out: VAT is worked out)</span>}
+                        {edit && <button type="button" onClick={() => void delLine(l)} className="ml-2 text-red-400 hover:underline" aria-label={`Delete the line ${l.name}`} title="Delete this line">×</button>}
                       </th>
                       <td className="px-2 py-1 text-right whitespace-nowrap">{whole(l.total)}</td>
                       {l.amounts.map((n, i) => {
                         const typing = cellEdit?.line === l.id && cellEdit.week === i;
                         if (typing) return (
-                          <td key={i} className={`p-0${ms(v.weeks, i)}`}>
+                          <td key={i} className={`p-0${ms(v.weeks, i, from)}`}>
                             <input autoFocus aria-label={`${l.name}, w/c ${fmtDate(v.weeks[i])}`} className="w-20 px-1 py-0.5 text-right text-xs text-white border rounded" style={inpStyle} inputMode="decimal"
                               value={cellEdit.value} onChange={e => setCellEdit({ ...cellEdit, value: e.target.value })}
                               onBlur={() => void saveCell()}
                               onKeyDown={e => {
                                 if (e.key === "Escape") setCellEdit(null);
-                                if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); void saveCell(i + 1 < v.weeks.length ? { line: l.id, week: i + (e.shiftKey ? -1 : 1) } : undefined); }
+                                if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); void saveCell(i + 1 < v.weeks.length && !(e.shiftKey && i <= from) ? { line: l.id, week: i + (e.shiftKey ? -1 : 1) } : undefined); }
                               }} />
                           </td>
                         );
                         const canType = edit && l.rule === "typed";
                         return (
-                          <td key={i} className={`px-1.5 py-1 text-right tabular-nums ${canType ? "cursor-text" : ""}${ms(v.weeks, i)}`}
+                          <td key={i} className={`px-1.5 py-1 text-right tabular-nums ${canType ? "cursor-text" : ""}${ms(v.weeks, i, from)}`}
                             onClick={canType ? () => setCellEdit({ line: l.id, week: i, value: n ? String(n) : "" }) : undefined}
                             title={canType ? undefined : l.rule !== "typed" ? "Worked out by the line's rule" : undefined}
                             style={{ color: l.rule !== "typed" ? "#93c5fd" : undefined }}>{cell(n)}</td>
@@ -341,24 +352,24 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
                     </tr>
                   );
                 }),
-                sec === "tax" && v.grid.vat ? <VatRow key={`${sec}-vat`} vat={v.grid.vat} weeks={v.weeks} /> : null,
+                sec === "tax" && v.grid.vat ? <VatRow key={`${sec}-vat`} vat={v.grid.vat} weeks={v.weeks} from={from} /> : null,
                 ctLine ? (
                   <tr key={`${sec}-ct`} className="border-t" style={border}>
                     <th scope="row" className={`${stickyL} px-3 py-1 text-left font-normal italic whitespace-nowrap`} style={nameBg}>
                       <span className="text-white">Last year&apos;s corporation tax</span> <span style={muted}>2110 · paid automatically{v.ct ? `, due ${fmtDate(v.ct.due)}` : ""}</span>
                     </th>
                     <td className="px-2 py-1 text-right whitespace-nowrap">{whole(ctLine.total)}</td>
-                    {ctLine.amounts.map((n, i) => <td key={i} className={`px-1.5 py-1 text-right tabular-nums italic${ms(v.weeks, i)}`} style={{ color: "#93c5fd" }}>{cell(n)}</td>)}
+                    {ctLine.amounts.map((n, i) => <td key={i} className={`px-1.5 py-1 text-right tabular-nums italic${ms(v.weeks, i, from)}`} style={{ color: "#93c5fd" }}>{cell(n)}</td>)}
                   </tr>
                 ) : null,
                 (ls.length > 0 || vatRow) ? <tr key={`${sec}-t`} className="border-t" style={border}>
                   <th scope="row" className={`${stickyL} px-3 py-1 text-left font-semibold`} style={{ ...nameBg, ...muted }}>Total {SECTION_LABELS[sec].toLowerCase()}</th>
                   <td className="px-2 py-1 text-right font-semibold text-white whitespace-nowrap">{whole(total.total)}</td>
-                  {total.amounts.map((n, i) => <td key={i} className={`px-1.5 py-1 text-right tabular-nums font-semibold${ms(v.weeks, i)}`} style={muted}>{cell(n)}</td>)}
+                  {total.amounts.map((n, i) => <td key={i} className={`px-1.5 py-1 text-right tabular-nums font-semibold${ms(v.weeks, i, from)}`} style={muted}>{cell(n)}</td>)}
                 </tr> : null,
               ];
             })}
-            <tr><td colSpan={v.weeks.length + 2} className="pt-3" /></tr>
+            <tr><td colSpan={v.weeks.length - from + 2} className="pt-3" /></tr>
             {row("Money in", v.grid.moneyIn, v.grid.moneyIn.reduce((a, b) => a + b, 0), { strong: true })}
             {row("Money out", v.grid.moneyOut, v.grid.moneyOut.reduce((a, b) => a + b, 0), { strong: true })}
             {row("Net cash flow", v.grid.net, v.grid.net.reduce((a, b) => a + b, 0), { strong: true, color: n => (n < 0 ? red : undefined) })}
@@ -377,7 +388,7 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
   );
 }
 
-function VatRow({ vat, weeks }: { vat: NonNullable<Version["grid"]["vat"]>; weeks: string[] }) {
+function VatRow({ vat, weeks, from }: { vat: NonNullable<Version["grid"]["vat"]>; weeks: string[]; from: number }) {
   const byWeek = new Map<number, Quarter[]>();
   for (const q of vat.quarters) if (q.week != null) byWeek.set(q.week, [...(byWeek.get(q.week) ?? []), q]);
   return (
@@ -388,7 +399,7 @@ function VatRow({ vat, weeks }: { vat: NonNullable<Version["grid"]["vat"]>; week
       <td className="px-2 py-1 text-right whitespace-nowrap">{whole(vat.total)}</td>
       {vat.amounts.map((n, i) => {
         const qs = byWeek.get(i);
-        return <td key={i} className={`px-1.5 py-1 text-right tabular-nums italic${ms(weeks, i)}`} style={{ color: n < 0 ? "#4ade80" : "#93c5fd" }}
+        return <td key={i} className={`px-1.5 py-1 text-right tabular-nums italic${ms(weeks, i, from)}`} style={{ color: n < 0 ? "#4ade80" : "#93c5fd" }}
           title={qs ? qs.map(q => `Quarter to ${fmtDate(q.end)}: ${fmtMoney(q.owed)} ${q.owed < 0 ? "back" : "to pay"}, due ${fmtDate(q.due)}`).join("\n") : `w/c ${fmtDate(weeks[i])}`}>{cell(n)}</td>;
       })}
     </tr>
@@ -476,7 +487,7 @@ function LineEditor({ v, nominals, onNominal, line, section, onClose, onDone }: 
     if (!r.ok) { setErr(r.error); return; }
     await onDone();
   };
-  const weekOpts = v.weeks.map((d, i) => <option key={i} value={i}>w/c {fmtDate(d)}</option>);
+  const weekOpts = v.weeks.map((d, i) => (i < (v.settings.startWeek ?? 0) ? null : <option key={i} value={i}>w/c {fmtDate(d)}</option>));
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundColor: "rgba(0,0,0,0.6)" }} onClick={e => { if (e.target === e.currentTarget) onClose(); }}

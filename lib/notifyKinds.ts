@@ -100,6 +100,7 @@ export const NOTIFY_KINDS = [
   { key: "ticket_resolved_client", label: "A help desk ticket you raised is resolved or needs more from you", area: "Help desk", audience: "client" },
   { key: "app_failed_payment", label: "A customer's payment failed in one of PSG's apps (x-over, Stage Door, Stagecycle, Nightrun)", area: "PSG Apps", audience: "staff", needs: { module: "apps" }, email: true },
   { key: "app_report", label: "A bug, idea or support email comes in for a PSG app (if you can act in the apps)", area: "PSG Apps", audience: "staff", needs: { module: "apps" } },
+  { key: "app_down", label: "A PSG app stops answering, or is back up (if you can act in the apps)", area: "PSG Apps", audience: "staff", needs: { module: "apps" }, email: true, teams: true },
   { key: "hub_notice", label: "A PSG Hub notice starts, e.g. emergency fixes only (also shown as a band on Hub Home)", area: "PSG Apps", audience: "staff", hub: false },
   { key: "designer_added", label: "You're added as the designer on a build", area: "Your builds", audience: "client" },
 ] as const satisfies readonly KindDef[];

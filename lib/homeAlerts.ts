@@ -32,7 +32,7 @@ export async function homeAlerts(viewer: { id: number; role: string; permissions
   return alertsFrom({
     overspends: over.length, overspendHref: shows.length === 1 ? `/productions/${shows[0]}?section=budget` : "/productions",
     renewalsLate: renewals.filter(r => r.late).length, renewalsDue: renewals.filter(r => !r.late).length,
-    renewalsHref: renewals.length && renewals.every(r => r.href === "/health-safety/me") ? "/health-safety/me" : "/compliance",
+    renewalsHref: renewals.length && renewals.every(r => r.href === renewals[0].href) ? renewals[0].href : "/compliance", // all one place (their tickets, or app renewals): go there
     certsLate: certs.filter(c => c.expiresAt! < now).length, certsDue: certs.filter(c => c.expiresAt! >= now).length,
     importsFailing: jobs.filter(j => IMPORT_JOBS.includes(j.job) && (j.state === "failing" || j.state === "late")).map(j => j.label),
     reportsNotImported: attention?.items.length ?? 0,

@@ -46,7 +46,7 @@ export default async () => {
 
   // ── The menu ──
   const nav = N.appsDevNav("/spaces/apps", [{ key: "ticketnest", name: "Ticketnest" }]);
-  ok(nav.dev.map(i => i.label).join() === "All apps,Dev schedule,Bugs and feedback,Shows and audiences,Events and on site,Kit and touring,PSG products" && nav.dev[1].href === "/spaces/apps/apps/schedule" && nav.dev[2].href === "/spaces/apps/apps/reports" && nav.dev[3].href === "/spaces/apps/apps/group/shows", "DEVELOPMENT: All apps, Dev schedule, Bugs and feedback and the four groups");
+  ok(nav.dev.map(i => i.label).join() === "All apps,Dev schedule,Bugs and feedback,Health and renewals,Shows and audiences,Events and on site,Kit and touring,PSG products" && nav.dev[1].href === "/spaces/apps/apps/schedule" && nav.dev[2].href === "/spaces/apps/apps/reports" && nav.dev[3].href === "/spaces/apps/apps/upkeep" && nav.dev[4].href === "/spaces/apps/apps/group/shows", "DEVELOPMENT: All apps, Dev schedule, Bugs and feedback, Health and renewals and the four groups");
   ok(nav.pinned.length === 1 && nav.pinned[0].href === "/spaces/apps/apps/app/ticketnest", "PINNED apps link to their pages");
 
   // ── Stage 2: roadmaps ──
@@ -166,6 +166,37 @@ export default async () => {
   const kt = RB.parseKit({ brandId: "3", psgLine: false, taglines: " One \n\n Two ", childrensData: true });
   ok(kt.patch?.brandId === 3 && kt.patch.psgLine === false && kt.patch.taglines === '["One","Two"]' && kt.patch.childrensData === true && RB.parseKit({ brandId: "x" }).error && RB.parseKit({ brandId: "" }).patch.brandId === null, "the brand kit: brand, taglines one a line, the PSG line, children's data");
   ok(RB.readTaglines('["a"]').join() === "a" && RB.readTaglines("bad").length === 0, "taglines read back safely");
+
+  // ── Stage 9: health and renewals (plain rules) ──
+  const HB = await import("../lib/devHealthCore.ts");
+  const t0 = new Date("2026-12-16T10:00:00Z"), t1 = new Date("2026-12-16T10:02:00Z"), t2 = new Date("2026-12-16T10:04:00Z");
+  const bad1 = { ok: false, ms: null, error: "No answer" }, good1 = { ok: true, ms: 120, error: null };
+  const s1 = HB.nextHealth({ state: "up", fails: 0, since: t0 }, bad1, t1);
+  const s2 = HB.nextHealth(s1, bad1, t2);
+  const s3 = HB.nextHealth(s2, good1, new Date("2026-12-16T10:30:00Z"));
+  ok(s1.state === "up" && s1.event === null && s1.fails === 1 && s2.state === "down" && s2.event === "down" && +s2.since === +t2 && s3.state === "up" && s3.event === "up" && s3.fails === 0, "one miss isn't down; two in a row are (alert); one good answer brings it back (alert)");
+  ok(HB.nextHealth(s2, bad1, t2).event === null && HB.nextHealth({ state: "unknown", fails: 0, since: null }, good1, t0).event === null, "no second alert while it stays down; the first good answer after unknown is quiet");
+  ok(HB.verdict({ status: 302 }).ok && HB.verdict({ status: 404 }).ok && !HB.verdict({ status: 503 }).ok && HB.verdict({ status: 503 }).error === "It answered 503" && !HB.verdict({ error: "x" }).ok, "anything below 500 is up (sign-in pages, redirects); 500s and no answer are down");
+  ok(HB.checkUrlProblem("https://ticketnest.uk") === null && HB.checkUrlProblem("https://zz.example.test/health") === null && HB.checkUrlProblem("http://localhost:3000") && HB.checkUrlProblem("http://10.0.0.1") && HB.checkUrlProblem("ftp://a.uk") && HB.checkUrlProblem("https://a:b@x.uk") && HB.checkUrlProblem("nope"), "check addresses: a public web address only, never local or an IP");
+  ok(HB.uptimePct([{ checks: 720, fails: 0 }, { checks: 720, fails: 36 }]) === 97.5 && HB.uptimePct([]) === null, "uptime from the daily counts");
+  const bars = HB.dayBars([{ day: "2026-12-16", checks: 10, fails: 0 }, { day: "2026-12-15", checks: 10, fails: 5 }, { day: "2026-12-14", checks: 100, fails: 2 }], "2026-12-16", 90);
+  ok(bars.length === 90 && bars[89].level === "good" && bars[88].level === "down" && bars[87].level === "some" && bars[0].level === "none", "90 day squares: good, some missed, mostly down, not checked");
+  ok(HB.lengthText(3 * 60e3) === "3 minutes" && HB.lengthText(80 * 60e3) === "1 hour 20 minutes" && HB.lengthText(52 * 3600e3) === "2 days 4 hours", "how long, in words");
+  const rv = (o) => ({ key: "r:1", source: "renewal", id: 1, appKey: null, appName: null, kind: "key", name: "ZZ", dueOn: "2027-01-10", everyMonths: null, autoRenew: false, note: null, lastDoneOn: null, lastDoneBy: null, ...o });
+  const fz = [{ startsOn: "2027-01-04", endsOn: "2027-01-17", title: "Emergency fixes only" }];
+  const inFreeze = HB.renewalDue(rv({}), fz, "2026-12-16");
+  ok(inFreeze.doBy === "2027-01-03" && inFreeze.freeze?.title === "Emergency fixes only" && inFreeze.daysLeft === 18 && inFreeze.soon && !inFreeze.late && HB.dueText(inFreeze).includes("in the Emergency fixes only freeze"), "due in a freeze week: due the day before the freeze instead");
+  const back2back = HB.renewalDue(rv({ dueOn: "2027-01-20" }), [...fz, { startsOn: "2027-01-18", endsOn: "2027-01-24", title: "B" }], "2026-12-16");
+  ok(back2back.doBy === "2027-01-03", "freezes back to back move it before the first");
+  ok(!HB.renewalDue(rv({ dueOn: "2027-02-20" }), fz, "2026-12-16").soon && HB.renewalDue(rv({ dueOn: "2026-12-10" }), [], "2026-12-16").late, "more than 30 days away isn't due yet; past the date is late");
+  ok(!HB.renewalDue(rv({ source: "ssl", kind: "ssl", dueOn: "2027-01-05" }), [], "2026-12-16").soon && HB.renewalDue(rv({ source: "ssl", kind: "ssl", dueOn: "2026-12-29" }), [], "2026-12-16").soon, "certificates (which renew themselves) only count from 14 days");
+  ok(HB.nextDue("2026-01-31", 1, "2026-01-20") === "2026-02-28" && HB.nextDue("2026-03-15", 3, "2026-04-01") === "2026-07-01" && HB.nextDue("2026-12-16", 12, "2026-12-01") === "2027-12-16", "repeating renewals move on by their months (from the day done if later)");
+  ok(HB.parseRenewal({ name: "ZZ", dueOn: "2027-01-01", everyMonths: "3", kind: "backup" }, true).patch?.everyMonths === 3 && HB.parseRenewal({ name: "ZZ", dueOn: "2027-13-01" }, true).error && HB.parseRenewal({ name: "ZZ", dueOn: "2027-01-01", everyMonths: "0" }, true).error && HB.parseRenewal({ name: "ZZ", dueOn: "2027-01-01", kind: "domain" }, true).patch.kind === "other", "a renewal needs what and a real date; repeats 1–60 months; domains are kept on the domain");
+  ok(HB.parseIncident({ title: "ZZ", startedAt: "2026-12-16T10:00:00Z", endedAt: "2026-12-16T09:00:00Z" }, true).error && HB.parseIncident({ title: "" }, true).error && HB.parseIncident({ title: "ZZ" }, true).patch.startedAt instanceof Date, "an incident needs what went wrong; it can't end before it starts");
+  const cv = HB.currentVersions([{ id: 1, env: "live", version: "1.0", deployedOn: "2026-12-01" }, { id: 2, env: "live", version: "1.1", deployedOn: "2026-12-10" }, { id: 3, env: "test", version: "1.2-beta", deployedOn: "2026-12-12" }]);
+  ok(cv.live?.version === "1.1" && cv.test?.version === "1.2-beta", "the version on live and on test is the latest of each");
+  ok(HB.alertText({ name: "Ticketnest" }, "down", { error: "No answer", url: "https://ticketnest.uk" }).title === "Ticketnest is down" && HB.alertText({ name: "Ticketnest" }, "up", { downFor: 6 * 60e3, url: "https://ticketnest.uk" }).body.includes("after 6 minutes"), "alert words: down, and back up after how long");
+  ok(N.appsDevNav("/spaces/psg-apps").dev.some(i => i.label === "Health and renewals" && i.href.endsWith("/apps/upkeep")), "Development menu has Health and renewals");
 
   // ── Through the API (needs the dev server) ──
   const api = await run("apps-dev", async ({ db, users, login, anon, check, results: r }) => {
@@ -477,6 +508,82 @@ export default async () => {
         if (hadIc) await db.icSettings.update({ where: { id: 1 }, data: { tknApprovers: hadIc.tknApprovers } });
         else await db.icSettings.deleteMany({ where: { id: 1 } });
         await db.devAppLog.deleteMany({ where: { appId: foyer.id, action: "numbers", userId: { in: users.map(u => u.id) } } });
+      }
+
+      // Stage 9: health and renewals. The Foyer, launching, checked at an address that can't be found (.test never
+      // resolves, so nothing outside is called); two misses = down, an incident and an alert to the Apps people
+      const hp = "/api/apps/dev/the-foyer/health";
+      const before9 = await db.devApp.findUnique({ where: { id: foyer.id } });
+      const adminUser = await db.user.findUnique({ where: { email: "test-admin@example.test" } });
+      const day = n => new Date(Date.now() + n * 86400e3).toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+      try {
+        await db.devApp.update({ where: { id: foyer.id }, data: { stage: "launching" } });
+        await check("member", "GET the Health tab with the Apps tick", m(hp), 200);
+        await check("member", "change health settings without Can act", m(hp, { method: "PATCH", body: JSON.stringify({ checkOn: false }) }), 403);
+        await check("member", "check now without Can act", m(hp, { method: "POST" }), 403);
+        await check("admin", "a local check address", admin(hp, { method: "PATCH", body: JSON.stringify({ checkUrl: "http://localhost:3000" }) }), 400);
+        await check("admin", "an IP check address", admin(hp, { method: "PATCH", body: JSON.stringify({ checkUrl: "http://10.0.0.1/" }) }), 400);
+        const set = await (await admin(hp, { method: "PATCH", body: JSON.stringify({ checkUrl: "https://zz-foyer-down.example.test", rollback: "ZZ redeploy the last good build" }) })).json();
+        r.push(`${set.health?.checkUrl === "https://zz-foyer-down.example.test" && set.health.checked && set.health.state === "unknown" && set.rollback?.startsWith("ZZ") ? "PASS" : "FAIL"}  admin      sets the check address and how to roll back`);
+        const c1 = await (await admin(hp, { method: "POST" })).json();
+        r.push(`${c1.result?.ok === false && c1.health?.state === "unknown" && c1.health.fails === 1 && c1.health.error?.includes("can't be found") ? "PASS" : "FAIL"}  one miss isn't down yet (${c1.health?.error})`);
+        const c2 = await (await admin(hp, { method: "POST" })).json();
+        const inc = c2.incidents?.find(i => i.auto && !i.endedAt);
+        r.push(`${c2.result?.event === "down" && c2.health?.state === "down" && inc?.title === "Not answering" && c2.health.openIncident?.id === inc.id ? "PASS" : "FAIL"}  two misses in a row: down, and an incident opens`);
+        const told = await db.notification.findFirst({ where: { userId: adminUser.id, kind: "app_down", title: "The Foyer is down" }, orderBy: { id: "desc" } });
+        r.push(`${told?.link?.endsWith("/apps/app/the-foyer?tab=health") && told.body?.includes("zz-foyer-down.example.test") ? "PASS" : "FAIL"}  the Apps people are told it's down, linking to its Health tab`);
+        const c3 = await (await admin(hp, { method: "POST" })).json();
+        r.push(`${c3.result?.event === null && c3.incidents.filter(i => i.auto && !i.endedAt).length === 1 && (await db.notification.count({ where: { userId: adminUser.id, kind: "app_down", title: "The Foyer is down" } })) === 1 ? "PASS" : "FAIL"}  still down: no second incident or alert`);
+        await check("admin", "an incident ending before it started", admin(`${hp}/items/${inc.id}?type=incident`, { method: "PATCH", body: JSON.stringify({ endedAt: "2001-01-01T00:00:00Z" }) }), 400);
+        const fixed = await (await admin(`${hp}/items/${inc.id}?type=incident`, { method: "PATCH", body: JSON.stringify({ cause: "ZZ secret cause", fix: "ZZ restarted the server", endedAt: new Date().toISOString() }) })).json();
+        r.push(`${fixed.incident?.fix === "ZZ restarted the server" && fixed.incident.endedAt ? "PASS" : "FAIL"}  admin      writes the cause and fix and ends it`);
+        await check("admin", "add a private incident", admin(`${hp}/items?type=incident`, { method: "POST", body: JSON.stringify({ title: "ZZ private wobble", public: false }) }), 201);
+        await check("admin", "add a deploy with no version", admin(`${hp}/items?type=deploy`, { method: "POST", body: JSON.stringify({ env: "live" }) }), 400);
+        await admin(`${hp}/items?type=deploy`, { method: "POST", body: JSON.stringify({ env: "live", version: "ZZ 1.0", deployedOn: day(-3) }) });
+        const dv = await (await admin(`${hp}/items?type=deploy`, { method: "POST", body: JSON.stringify({ env: "test", version: "ZZ 1.1-beta", note: "ZZ" }) })).json();
+        r.push(`${dv.deploys?.length >= 2 && dv.deploys.some(d => d.env === "test" && d.version === "ZZ 1.1-beta" && d.deployedOn === day(0)) ? "PASS" : "FAIL"}  deploys on live and test are logged (today if no date)`);
+        await check("anon", "no status page for The Foyer (not switched on)", anon("/status/the-foyer"), 404);
+        await admin(hp, { method: "PATCH", body: JSON.stringify({ statusPage: true }) });
+        const sp = await anon("/status/the-foyer");
+        const html = await sp.text();
+        r.push(`${sp.status === 200 && html.includes("The Foyer status") && html.includes("is having problems") && html.includes("ZZ restarted the server") && !html.includes("ZZ secret cause") && !html.includes("ZZ private wobble") && !html.includes("zz-foyer-down") ? "PASS" : "FAIL"}  the public status page shows it's down and the public fix, never the cause, private incidents or the check address`);
+        const tkn = await anon("/status/ticketnest");
+        r.push(`${tkn.status === 200 && (await tkn.text()).includes("Ticketnest status") ? "PASS" : "FAIL"}  Ticketnest has its public status page`);
+
+        // Renewals: 30 days ahead, never due in a freeze week, into Waiting on you
+        await check("member", "add a renewal without Can act", m("/api/apps/dev/upkeep", { method: "POST", body: JSON.stringify({ name: "ZZ no", dueOn: day(10) }) }), 403);
+        await check("admin", "add a renewal with no date", admin("/api/apps/dev/upkeep", { method: "POST", body: JSON.stringify({ name: "ZZ no date" }) }), 400);
+        const rn = await (await admin("/api/apps/dev/upkeep", { method: "POST", body: JSON.stringify({ appKey: "the-foyer", kind: "key", name: "ZZ Square token", dueOn: day(20), everyMonths: 3 }) })).json();
+        await db.devDomain.create({ data: { appId: foyer.id, name: "zz-foyer-renew.test", registrar: "Squarespace", renewsOn: day(25) } });
+        await db.hubNotice.create({ data: { title: "ZZ freeze", startsOn: day(28), endsOn: day(35), freeze: true, postTeams: false } });
+        await admin("/api/apps/dev/upkeep", { method: "POST", body: JSON.stringify({ kind: "backup", name: "ZZ restore test", dueOn: day(32) }) });
+        await admin("/api/apps/dev/upkeep", { method: "POST", body: JSON.stringify({ kind: "account", name: "ZZ Apple developer", dueOn: day(90) }) });
+        const uv = await (await m("/api/apps/dev/upkeep")).json();
+        const g = n => uv.renewals?.find(x => x.name === n);
+        r.push(`${g("ZZ Square token")?.soon && g("zz-foyer-renew.test")?.soon && g("zz-foyer-renew.test").kind === "domain" && !g("ZZ Apple developer")?.soon ? "PASS" : "FAIL"}  renewals and domains due in 30 days show as due; one in 90 days doesn't`);
+        r.push(`${g("ZZ restore test")?.doBy === day(27) && g("ZZ restore test").freeze?.title === "ZZ freeze" && g("ZZ restore test").soon ? "PASS" : "FAIL"}  one due in a freeze week is due the day before the freeze (${g("ZZ restore test")?.doBy})`);
+        r.push(`${uv.apps?.some(a => a.key === "the-foyer" && a.state === "down") && uv.incidents?.some(i => i.appKey === "the-foyer") ? "PASS" : "FAIL"}  Health and renewals lists The Foyer down and its incidents`);
+        const home = await (await admin("/")).text();
+        r.push(`${home.includes("zz-foyer-renew.test") && home.includes("ZZ Square token") && !home.includes("ZZ Apple developer") ? "PASS" : "FAIL"}  the domain due in 25 days and the token are in Waiting on you on Home`);
+        const done = await (await admin(`/api/apps/dev/upkeep/renewals/${rn.renewal.id}`, { method: "PATCH", body: JSON.stringify({ done: true }) })).json();
+        const moved9 = done.renewals?.find(x => x.name === "ZZ Square token");
+        r.push(`${moved9 && moved9.dueOn > day(80) && moved9.lastDoneOn === day(0) ? "PASS" : "FAIL"}  done: a repeating renewal moves on 3 months`);
+        const dr = await (await admin("/api/apps/dev/upkeep/domains", { method: "POST", body: JSON.stringify({ name: "zz-foyer-renew.test", renewsOn: day(390) }) })).json();
+        r.push(`${dr.renewals?.find(x => x.name === "zz-foyer-renew.test")?.soon === false ? "PASS" : "FAIL"}  a domain renewed takes its next date and drops off`);
+        await check("member", "remove a renewal without Can act", m(`/api/apps/dev/upkeep/renewals/${rn.renewal.id}`, { method: "DELETE" }), 403);
+        await check("admin", "remove a renewal", admin(`/api/apps/dev/upkeep/renewals/${rn.renewal.id}`, { method: "DELETE" }), 200);
+        const hl = await db.devAppLog.findMany({ where: { appId: foyer.id, action: "health" }, orderBy: { id: "desc" }, take: 20 });
+        r.push(`${hl.some(l => l.detail.startsWith("Down:")) && hl.some(l => l.detail.includes("Incident: changed")) && hl.some(l => l.detail.includes("Deploy: ZZ 1.1-beta")) ? "PASS" : "FAIL"}  health changes and the outage are in the history`);
+      } finally {
+        await db.devApp.update({ where: { id: foyer.id }, data: { stage: before9.stage, checkUrl: before9.checkUrl, checkOn: before9.checkOn, statusPage: before9.statusPage, rollback: before9.rollback, healthState: before9.healthState, healthSince: before9.healthSince, healthCheckedAt: before9.healthCheckedAt, healthMs: before9.healthMs, healthError: before9.healthError, healthFails: before9.healthFails, sslExpiresOn: before9.sslExpiresOn, sslCheckedAt: before9.sslCheckedAt } });
+        await db.devIncident.deleteMany({ where: { appId: foyer.id } });
+        await db.devDeploy.deleteMany({ where: { appId: foyer.id, version: { startsWith: "ZZ" } } });
+        await db.devHealthDay.deleteMany({ where: { appId: foyer.id } });
+        await db.devRenewal.deleteMany({ where: { name: { startsWith: "ZZ" } } });
+        await db.devDomain.deleteMany({ where: { name: "zz-foyer-renew.test" } });
+        await db.hubNotice.deleteMany({ where: { title: "ZZ freeze" } });
+        await db.notification.deleteMany({ where: { kind: "app_down", title: { startsWith: "The Foyer" } } });
+        await db.devAppLog.deleteMany({ where: { OR: [{ appId: foyer.id, action: "health" }, { appId: null, action: "health", detail: { contains: "ZZ" } }] } });
       }
     } finally {
       await db.devAppCost.deleteMany({ where: { softwareId: { in: (await db.software.findMany({ where: { name: { startsWith: "ZZ" } }, select: { id: true } })).map(x => x.id) } } }).catch(() => {});

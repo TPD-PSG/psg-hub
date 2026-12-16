@@ -43,6 +43,15 @@ export async function register() {
     .catch(e => console.error("[hub notices]", e instanceof Error ? e.message : e));
   setTimeout(hubNotices, 155e3);
   setInterval(hubNotices, 3600e3);
+  // Apps development stage 9 (16 Dec 2026): every 2 minutes, check each launching or live app answers (two misses in
+  // a row = down: incident + alert to the Apps people and ticked Teams channels); once a day, drop old daily counts
+  const appHealth = () => import("./lib/devHealth").then(m => m.runHealthChecks())
+    .then(r => { const ev = r.filter(x => x.event); if (ev.length) console.log(`[app health] ${ev.map(x => `${x.key} ${x.event}`).join(", ")}`); })
+    .catch(e => console.error("[app health]", e instanceof Error ? e.message : e));
+  setTimeout(appHealth, 65e3);
+  setInterval(appHealth, 120e3);
+  const appHealthPrune = () => import("./lib/devHealth").then(m => m.pruneHealthDays()).catch(e => console.error("[app health] prune", e instanceof Error ? e.message : e));
+  setInterval(appHealthPrune, 86400e3);
   // Apps development stage 5 (15 Dec 2026): every five minutes, file new emails in the shared support mailbox
   // (APPS_SUPPORT_MAILBOX) under the app they were for. Off until that setting is there.
   if (process.env.APPS_SUPPORT_MAILBOX) {

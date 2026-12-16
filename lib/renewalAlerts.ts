@@ -42,5 +42,10 @@ export async function renewalAlerts(viewer: { id: number; role: string }, now = 
     out.push({ key: `ticket:${t.id}`, version: d.toISOString(), href: "/health-safety/me", late, at: d.toISOString(),
       text: `Your ${t.title || t.type.name} ${late ? "ran out" : "runs out"} ${day(d)}` });
   }
+  // Apps development stage 9 (16 Dec 2026): app renewals (domains, certificates, keys, backups…) for people who can
+  // act in the apps, 30 days ahead and never due in a freeze week
+  const me = await prisma.user.findUnique({ where: { id: viewer.id }, select: { role: true, permissions: true } });
+  const { canManageApps } = await import("./permissions");
+  if (me && canManageApps(me.role, me.permissions)) out.push(...await (await import("./devHealth")).appRenewalAlerts(now).catch(() => []));
   return out.sort((a, b) => (a.at < b.at ? -1 : 1));
 }

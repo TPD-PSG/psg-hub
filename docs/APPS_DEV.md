@@ -155,3 +155,35 @@ links · 11 Ask Claude panel (needs an Anthropic API key and spend cap) · 12 PS
   privacy (10 Dec) and terms (the latest Admin › Terms version, if there is one); Stage Door privacy (15 Dec) and
   customer terms (14 Dec), dated from their last change in its code as the pages show no date. Brands linked: x-over, Night
   Run, Stagecycle, PSG Hub → PSG. Ticketnest doesn't carry the PSG line; Stagestruck holds children's data.
+
+## Stage 9 (16 Dec 2026): health and renewals
+
+- Toby's answers (16 Dec): an app going down alerts the Teams channels ticked for it (Hub Settings › Teams channels,
+  "A PSG app stops answering") and everyone who can act in the apps (notification kind `app_down`: Hub, email and
+  Teams on by default). No texts for now; wanted later for Ticketnest (would need a text service such as Twilio).
+- Every 2 minutes (instrumentation.ts, live server only) each launching or live app with checks on is asked for a page
+  at its check address (`DevApp.checkUrl`, else `liveUrl`), not following redirects. Anything below 500 is up; 500s,
+  no answer within 10 seconds or a name that can't be found are a miss. Two misses in a row = down: an automatic
+  `DevIncident` opens and the alert goes; one good answer = back up: the incident closes and they're told again.
+  Only the run that changes the state alerts (claimed with an update on the old state). Locally and in tests the
+  alert is a Hub notification only. Check addresses must be public web addresses (no IPs, localhost or local names).
+- Once a day per app the live site's certificate date is read (`sslExpiresOn`). Daily counts per app in
+  `DevHealthDay` (checks, misses, total ms) give uptime and the 90 squares; kept 400 days.
+- `DevIncident` (title, start, end, cause, fix, auto, public), `DevDeploy` (live/test, version, date, note) and
+  `DevApp.rollback` (how to roll back). `DevRenewal` (kind ssl/key/backup/packages/account/other, name, due date,
+  repeats every n months, last done); domains keep their date on `DevDomain` and certificates come from the checks.
+- Renewals (lib/devHealthCore.ts `renewalDue`): due within 30 days or late count as due (certificates from 14 days,
+  as the host renews them about 30 days out). One due inside a freeze week (Hub notices with the freeze tick) is due
+  the day before the freeze. They go into Waiting on you on Home (lib/renewalAlerts.ts) for people who can act in
+  the apps, linking to Health and renewals. Done on a repeating one moves it on by its months; a domain's "Renewed"
+  takes its next date.
+- Public status page `/status/<app>` (public in proxy.ts, no Hub frame): only apps with "Public status page" ticked
+  (Ticketnest from the migration, which also checks ticketnest.uk until Ticketnest has a live link). Shows up or
+  down, 90 days and incidents marked public: title, times and fix, never the cause, error or check address.
+- The Hub can't report its own outage (it checks PSG Hub too, but if the Hub is down nothing runs). An outside
+  checker for the Hub itself would be a later addition.
+- Pages: the app's Health tab (`?tab=health`), Development › Health and renewals (`apps/upkeep`).
+- API: `/api/apps/dev/<key>/health` (GET; PATCH { checkUrl, checkOn, statusPage, rollback }; POST = check now),
+  `…/health/items?type=incident|deploy` (POST), `…/health/items/<id>?type=…` (PATCH, DELETE), `/api/apps/dev/upkeep`
+  (GET; POST a renewal { appKey?, kind, name, dueOn, everyMonths, note }), `/api/apps/dev/upkeep/renewals/<id>`
+  (PATCH, `{ done: true }`; DELETE), `/api/apps/dev/upkeep/domains` (POST { name, renewsOn }).

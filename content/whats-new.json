@@ -1,5 +1,13 @@
 [
  {
+  "key": "apps-dev-health-and-renewals",
+  "shippedAt": "2026-12-19T03:50:00.000Z",
+  "area": "hub",
+  "link": "/apps",
+  "title": "PSG Apps: up or down checks, incidents, deploys and renewals",
+  "summary": "The Hub now checks every launching and live app every 2 minutes. If one stops answering twice in a row, everyone who can act in the apps is told (in the Hub, by email and in Teams), and so is any Teams channel with \"A PSG app stops answering\" ticked. An incident opens by itself and closes when the app is back; add the cause and fix. Each app has a Health tab with its uptime, certificate date, incidents, the versions on live and test, how to roll back, and its renewals. The new Health and renewals page lists every app and everything to renew. Domains, certificates, API keys, backup tests and developer accounts come into Waiting on you 30 days ahead, and anything due in a freeze week is due the day before. Ticketnest has a public status page."
+ },
+ {
   "key": "apps-dev-rules-and-brand",
   "shippedAt": "2026-12-19T03:40:00.000Z",
   "area": "hub",

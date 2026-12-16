@@ -9526,6 +9526,90 @@ model DevApp {
   legalDocs      DevLegalDoc[]
   decisions      DevDecision[]
   prices         DevPrice[]
+  // Apps development stage 9 (16 Dec 2026): health and renewals. The address checked every 2 minutes (empty = the
+  // live link), whether it's checked, whether it has a public status page, how to roll back, and the latest check
+  checkUrl        String?
+  checkOn         Boolean   @default(true)
+  statusPage      Boolean   @default(false)
+  rollback        String?
+  healthState     String    @default("unknown") // up | down | unknown
+  healthSince     DateTime? // when it went up or down
+  healthCheckedAt DateTime?
+  healthMs        Int?
+  healthError     String?
+  healthFails     Int       @default(0) // failed checks in a row
+  sslExpiresOn    String? // "YYYY-MM-DD", read from the live site's certificate once a day
+  sslCheckedAt    DateTime?
+  healthDays      DevHealthDay[]
+  incidents       DevIncident[]
+  deploys         DevDeploy[]
+  renewals        DevRenewal[]
+}
+
+// Apps development stage 9 (16 Dec 2026): one app's checks on one day (London), for uptime and the status page
+model DevHealthDay {
+  id      Int    @id @default(autoincrement())
+  appId   Int
+  app     DevApp @relation(fields: [appId], references: [id], onDelete: Cascade)
+  day     String // "YYYY-MM-DD"
+  checks  Int    @default(0)
+  fails   Int    @default(0)
+  totalMs Int    @default(0)
+
+  @@unique([appId, day])
+}
+
+// Apps development stage 9 (16 Dec 2026): an outage or problem, opened by the checker (auto) or by hand
+model DevIncident {
+  id        Int       @id @default(autoincrement())
+  appId     Int
+  app       DevApp    @relation(fields: [appId], references: [id], onDelete: Cascade)
+  title     String
+  startedAt DateTime
+  endedAt   DateTime?
+  cause     String?
+  fix       String?
+  auto      Boolean   @default(false)
+  public    Boolean   @default(true) // shown on the app's public status page (title, times and fix only)
+  addedBy   String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([appId, startedAt])
+}
+
+// Apps development stage 9 (16 Dec 2026): a version put live or on test
+model DevDeploy {
+  id         Int      @id @default(autoincrement())
+  appId      Int
+  app        DevApp   @relation(fields: [appId], references: [id], onDelete: Cascade)
+  env        String   @default("live") // live | test
+  version    String
+  deployedOn String // "YYYY-MM-DD"
+  note       String?
+  addedBy    String?
+  createdAt  DateTime @default(now())
+
+  @@index([appId, env, deployedOn])
+}
+
+// Apps development stage 9 (16 Dec 2026): upkeep with a due date (API key to rotate, backup restore test, package
+// updates, developer account, certificate…). Domains keep their date on DevDomain. Empty appId = across all apps.
+model DevRenewal {
+  id          Int      @id @default(autoincrement())
+  appId       Int?
+  app         DevApp?  @relation(fields: [appId], references: [id], onDelete: Cascade)
+  kind        String   @default("other") // ssl | key | backup | packages | account | other
+  name        String
+  dueOn       String // "YYYY-MM-DD"
+  everyMonths Int? // repeats: done moves the date on
+  note        String?
+  lastDoneOn  String?
+  lastDoneBy  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([dueOn])
 }
 
 // Apps development stage 8 (15 Dec 2026): one version of an app's legal document (privacy, terms, cookies,

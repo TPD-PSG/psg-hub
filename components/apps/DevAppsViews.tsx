@@ -14,6 +14,8 @@ import { ReleasesTab } from "@/components/apps/DevReports";
 import { LaunchTab } from "@/components/apps/DevLaunch";
 import { NumbersTab } from "@/components/apps/DevNumbers";
 import { RulesTab } from "@/components/apps/DevRules";
+import { HealthTab } from "@/components/apps/DevHealth";
+import type { HealthTabView } from "@/lib/devHealthCore";
 import type { RulesView } from "@/lib/devRulesCore";
 import { Panel, SidePanel, Tile, btnGhost, btnGhostStyle, btnSolid, btnSolidStyle, card, inputCls, inputStyle, muted, bad } from "@/components/apps/AppsUi";
 
@@ -228,6 +230,7 @@ export const APP_TABS = [
   { key: "numbers", label: "Numbers", stage: 7 },
   { key: "rules", label: "Rules and brand", stage: 8 },
   { key: "launch", label: "Launch and money", stage: 6 },
+  { key: "health", label: "Health", stage: 9 },
 ] as const;
 export type HistoryLine = { id: number; at: string; who: string; source: string; detail: string };
 
@@ -238,8 +241,8 @@ const Ext = ({ href, children }: { href: string; children: React.ReactNode }) =>
   <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 no-underline" style={{ color: "#C9D2F0" }}>{children}<ExternalLink size={12} aria-hidden /></a>
 );
 
-export function AppPage({ initial, apps, history: firstHistory, canManage, base, tab, roadmap, whiteboardReady, work = [], workOpen = null, reports = [], releases = [], reportOpenId = null, origin = "", launch, numbers = null, rules = null }: { initial: DevAppView; apps: DevAppView[]; history: HistoryLine[]; canManage: boolean; base: string; tab: string; roadmap: RoadmapItemView[]; whiteboardReady: number; work?: WorkItemView[]; workOpen?: number | null; reports?: ReportView[]; releases?: ReleaseView[]; reportOpenId?: number | null; origin?: string;
-  launch?: { items: LaunchItemView[]; costs: { lines: CostLineView[]; monthly: number; missing: number }; domains: DomainView[]; revenue: AppRevenueView }; numbers?: NumbersView | null; rules?: RulesView | null }) {
+export function AppPage({ initial, apps, history: firstHistory, canManage, base, tab, roadmap, whiteboardReady, work = [], workOpen = null, reports = [], releases = [], reportOpenId = null, origin = "", launch, numbers = null, rules = null, health = null }: { initial: DevAppView; apps: DevAppView[]; history: HistoryLine[]; canManage: boolean; base: string; tab: string; roadmap: RoadmapItemView[]; whiteboardReady: number; work?: WorkItemView[]; workOpen?: number | null; reports?: ReportView[]; releases?: ReleaseView[]; reportOpenId?: number | null; origin?: string;
+  launch?: { items: LaunchItemView[]; costs: { lines: CostLineView[]; monthly: number; missing: number }; domains: DomainView[]; revenue: AppRevenueView }; numbers?: NumbersView | null; rules?: RulesView | null; health?: HealthTabView | null }) {
   const [app, setApp] = useState(initial);
   const [history, setHistory] = useState(firstHistory);
   const [editing, setEditing] = useState(false);
@@ -298,6 +301,8 @@ export function AppPage({ initial, apps, history: firstHistory, canManage, base,
         <LaunchTab app={app} initialItems={launch.items} initialCosts={launch.costs} initialDomains={launch.domains} revenue={launch.revenue} canManage={canManage} />
       ) : current.key === "numbers" && numbers && launch ? (
         <NumbersTab app={app} initial={numbers} costsMonthly={launch.costs.monthly} costsMissing={launch.costs.missing} revenue={launch.revenue} canManage={canManage} base={base} />
+      ) : current.key === "health" && health ? (
+        <HealthTab app={app} initial={health} canManage={canManage} base={base} origin={origin} />
       ) : current.key === "rules" && rules ? (
         <RulesTab app={app} initial={rules} canManage={canManage} />
       ) : current.key === "releases" ? (

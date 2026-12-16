@@ -20,6 +20,7 @@ export function appsDevNav(base: string, pinned: { key: string; name: string }[]
       { href: `${base}/apps/all`, label: "All apps" },
       { href: `${base}/apps/schedule`, label: "Dev schedule" },
       { href: `${base}/apps/reports`, label: "Bugs and feedback" },
+      { href: `${base}/apps/upkeep`, label: "Health and renewals" },
       { href: `${base}/apps/group/shows`, label: "Shows and audiences" },
       { href: `${base}/apps/group/events`, label: "Events and on site" },
       { href: `${base}/apps/group/kit`, label: "Kit and touring" },

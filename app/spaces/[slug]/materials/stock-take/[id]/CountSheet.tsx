@@ -14,8 +14,8 @@ import { diffOf, valueOf, takeSummary, type TakeLine } from "@/lib/stockTakeCore
 import ScanBox from "@/components/stock/ScanBox";
 import { card, h2, muted, btnSolid, btnLine, input, pageHeader } from "@/lib/twsUi";
 
-type Take = { id: number; number: number; section: string | null; status: string; startedAt: string; finishedAt: string | null; applied: number | null; value: number | null; entityId: number; startedBy: { name: string } | null; finishedBy: { name: string } | null };
-export type SheetData = { take: Take; lines: TakeLine[]; summary: ReturnType<typeof takeSummary>; canApprove: boolean };
+type Take = { id: number; number: number; section: string | null; status: string; startedAt: string; sentForCheckAt?: string | null; finishedAt: string | null; applied: number | null; value: number | null; entityId: number; startedBy: { name: string } | null; finishedBy: { name: string } | null };
+export type SheetData = { take: Take; lines: TakeLine[]; summary: ReturnType<typeof takeSummary>; canApprove: boolean; checkers?: string | null };
 const qty = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
 const money = (n: number) => `${n < 0 ? "−" : n > 0 ? "+" : ""}£${Math.abs(n).toFixed(2)}`;
 type Show = "to-count" | "counted" | "differences" | "all";
@@ -172,7 +172,16 @@ export default function CountSheet({ space, initial }: { space: SpaceTheme; init
           <button type="button" onClick={backToScan} className="fixed z-20 font-bold shadow-lg print:hidden"
             style={{ ...btnSolid, right: "max(16px, env(safe-area-inset-right, 0px))", bottom: "calc(env(safe-area-inset-bottom, 0px) + 16px)" }}>↑ Scan next</button>
         )}
-        {counting && !canApprove && <p className="text-sm m-0" style={muted}>When the counting&apos;s done, a workshop manager checks the differences and finishes it.</p>}
+        {counting && !canApprove && (
+          <section style={card} className="flex flex-col gap-2" aria-label="Send for checking">
+            <p className="text-sm m-0" style={muted}>
+              {take.sentForCheckAt ? <>Sent for checking on {fmtDate(take.sentForCheckAt)}. </> : <>When the counting&apos;s done, send it for checking. </>}
+              {initial.checkers ?? "A workshop manager"} checks the differences and finishes it.
+            </p>
+            <button type="button" disabled={busy || !s.counted} onClick={async () => { if (await confirmDialog(`Send stock take ${take.number} for checking? ${initial.checkers ?? "The workshop managers"} will be told it's ready.`, { confirmLabel: "Send for checking" })) await act({ action: "send_for_check" }); }}
+              style={{ ...btnSolid, alignSelf: "flex-start" }}>{take.sentForCheckAt ? "Send for checking again" : "Send for checking"}</button>
+          </section>
+        )}
       </div>
     </>
   );

@@ -9,6 +9,9 @@ import { isWorkshopManager } from "@/lib/workshopCalendar";
 import { TAKE_SELECT, takeLines, recordCount, finishTake } from "@/lib/stockTake";
 import { readCount, takeSummary } from "@/lib/stockTakeCore";
 import { ensureCodes } from "@/lib/stockCodes";
+import { approverNames, twsApproversFor } from "@/lib/twsMaterialsApprovers";
+import { notify } from "@/lib/clientPortal";
+import { workshopManagers } from "@/lib/workshopCalendar";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +21,9 @@ async function load(idRaw: string) {
   const take = await prisma.stockTake.findUnique({ where: { id: parseInt(idRaw) || 0 }, select: TAKE_SELECT });
   if (!take) return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
   if (!(await canSeeCompanyRecord({ id: u.userId, role: u.role }, take.entityId))) return { error: NextResponse.json({ error: "This space isn't yours" }, { status: 403 }) };
-  return { u, take, canApprove: await isWorkshopManager(u.userId, u.role, take.entityId) };
+  // TWS's named materials approvers (16 Dec 2026), when an admin has named them; else workshop managers and admins
+  const named = await twsApproversFor(take.entityId);
+  return { u, take, named, canApprove: named ? named.includes(u.userId) : await isWorkshopManager(u.userId, u.role, take.entityId) };
 }
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -26,7 +31,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if ("error" in a) return a.error;
   await ensureCodes(a.take.entityId); // so every line can be scanned
   const lines = await takeLines(a.take.id);
-  return NextResponse.json({ take: a.take, lines, summary: takeSummary(lines), canApprove: a.canApprove });
+  return NextResponse.json({ take: a.take, lines, summary: takeSummary(lines), canApprove: a.canApprove, checkers: a.named ? await approverNames(a.named) : null });
 }
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -45,7 +50,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const lines = await takeLines(take.id);
     return NextResponse.json({ line: lines.find(l => l.id === lineId), summary: takeSummary(lines) });
   }
-  if (!a.canApprove) return NextResponse.json({ error: "Only workshop managers and admins can finish or cancel a stock take" }, { status: 403 });
+  // counting done: tell whoever checks and finishes it (16 Dec 2026)
+  if (b.action === "send_for_check") {
+    await prisma.stockTake.update({ where: { id: take.id }, data: { sentForCheckAt: new Date(), sentForCheckById: u.userId } });
+    const to = (a.named ?? await workshopManagers(take.entityId)).filter(id => id !== u.userId);
+    const e = await prisma.entity.findUnique({ where: { id: take.entityId }, select: { slug: true } });
+    await notify(to, { kind: "tws_materials_check", title: `Stock take ${take.number}${take.section ? ` (${take.section})` : ""} is counted: check and finish it`, link: `/spaces/${e?.slug}/materials/stock-take/${take.id}` }).catch(() => null);
+    return NextResponse.json({ ok: true });
+  }
+  if (!a.canApprove) return NextResponse.json({ error: a.named ? `Only ${await approverNames(a.named)} can finish or cancel a TWS stock take` : "Only workshop managers and admins can finish or cancel a stock take" }, { status: 403 });
   if (b.action === "finish") {
     const ids = Array.isArray(b.lineIds) ? b.lineIds.map(Number).filter(Number.isInteger) : [];
     const done = await finishTake(take, ids, u.userId);

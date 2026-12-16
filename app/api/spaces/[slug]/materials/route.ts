@@ -2,7 +2,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { staffInSpace } from "@/lib/spaceAccess";
-import { PO_INCLUDE, poApprovalLimit, poTotal } from "@/lib/purchaseOrders";
+import { PO_INCLUDE, isTwsEntity, poApprovalLimit, poTotal } from "@/lib/purchaseOrders";
+import { approverNames, materialsApprovers, setMaterialsApprovers, twsApproversFor } from "@/lib/twsMaterialsApprovers";
 import { isWorkshopManager } from "@/lib/workshopCalendar";
 import { ensureCodes } from "@/lib/stockCodes";
 
@@ -26,8 +27,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
     isWorkshopManager(user.userId, user.role, space.id), // Import from Flex (8 Dec 2026)
   ]);
   const canPo = user.role === "admin" || user.role === "member"; // freelancers with the Materials tick: stock only
+  // TWS's named materials approvers (16 Dec 2026)
+  const named = await twsApproversFor(space.id);
+  const approvers = await materialsApprovers();
+  const staff = user.role === "admin" ? await prisma.user.findMany({ where: { deactivatedAt: null, role: { in: ["admin", "member"] } }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : [];
   return NextResponse.json({
-    space, limit, canImport: canPo && canImport, canApprove: user.canApprove, isAdmin: user.role === "admin", me: user.userId, canPo,
+    space, limit, canImport: canPo && canImport, canApprove: named ? named.includes(user.userId) : user.canApprove, approvers, approverNames: named ? await approverNames(named) : null, staff, tws: await isTwsEntity(space.id), isAdmin: user.role === "admin", me: user.userId, canPo,
     items: items.map(i => ({ ...i, low: i.reorderLevel != null && i.quantity <= i.reorderLevel })),
     pos: canPo ? pos.map(p => ({ ...p, total: poTotal(p.lines) })) : [],
     jobs, suppliers,
@@ -40,7 +45,12 @@ export async function PUT(req: Request, { params }: { params: Promise<{ slug: st
   if ("error" in s) return s.error;
   if (s.user.role !== "admin") return NextResponse.json({ error: "Only admins can change these" }, { status: 403 });
   const body = await req.json().catch(() => ({}));
-  const out: Record<string, number | null> = {};
+  const out: Record<string, number | number[] | null> = {};
+  if ("materialsApprovers" in body) {
+    const r = await setMaterialsApprovers(body.materialsApprovers);
+    if ("error" in r) return NextResponse.json({ error: r.error }, { status: 400 });
+    out.approvers = r.ids;
+  }
   if ("poApprovalLimit" in body) {
     const n = Number(body.poApprovalLimit);
     if (!isFinite(n) || n < 0 || n > 1_000_000) return NextResponse.json({ error: "Enter an amount in pounds" }, { status: 400 });

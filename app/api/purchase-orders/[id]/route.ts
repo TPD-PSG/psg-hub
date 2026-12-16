@@ -9,6 +9,7 @@ import { requirePoUser, PO_INCLUDE, poLines, poTotal, submitStatus, tellFinanceO
 import { notify } from "@/lib/clientPortal";
 import { canSeeCompanyRecord } from "@/lib/spaces";
 import { checkBudgetLine, syncPoBudget } from "@/lib/poBudget";
+import { approverNames, isMaterialPo, twsApproversFor } from "@/lib/twsMaterialsApprovers";
 
 const load = (id: number) => prisma.purchaseOrder.findUnique({ where: { id }, include: PO_INCLUDE });
 // Every change ends here, so the PO's committed cost on its budget line keeps in step (14 Dec 2026)
@@ -68,7 +69,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     return done(id);
   }
   if (action === "approve" || action === "send_back") {
-    if (!u.canApprove) return bad("Only admins or Finance can approve purchase orders", 403);
+    // a TWS materials PO: only the named approvers, once they're named (16 Dec 2026)
+    const named = isMaterialPo(po) ? await twsApproversFor(po.entityId) : null;
+    if (named ? !named.includes(u.userId) : !u.canApprove) return bad(named ? `Only ${await approverNames(named)} can approve or send back a TWS materials PO` : "Only admins or Finance can approve purchase orders", 403);
     if (po.status !== "awaiting_approval") return bad("This PO isn't waiting for approval");
     const side = (await isTwsEntity(po.entityId)) ? "tws" : "psg";
     const what = `PO ${po.number}: £${poTotal(po.lines).toFixed(2)} to ${po.supplier?.name ?? po.supplierName ?? "the supplier"}`;

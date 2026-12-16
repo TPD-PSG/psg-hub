@@ -6920,6 +6920,9 @@ model StockTake {
   finishedAt   DateTime?
   applied      Int? // how many items had their level changed
   value        Float? // £ value of the changes applied (+ found, - missing)
+  // 16 Dec 2026: counting done, sent to the TWS materials approvers (or workshop managers) to check and finish
+  sentForCheckAt   DateTime?
+  sentForCheckById Int?
   lines        StockTakeLine[]
 
   @@index([entityId, status])

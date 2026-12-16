@@ -68,13 +68,20 @@ const myPlansWhere = (v: Viewer): Prisma.CrewPlanWhereInput => ({ isTemplate: fa
 /** Everything waiting on me to approve or confirm, each list only when I can act on it. */
 export async function approveLists(v: Viewer) {
   const today = ukDay(new Date());
+  // TWS materials POs go only to the named approvers, once they're named (16 Dec 2026)
+  const { materialsApprovers } = await import("@/lib/twsMaterialsApprovers");
+  const named = v.pos ? await materialsApprovers() : [];
+  const twsIds = named.length && !named.includes(v.id) ? (await prisma.entity.findMany({ where: { hasSpace: true, spaceKind: "workshop" }, select: { id: true } })).map(e => e.id) : [];
+  const poWhere: Prisma.PurchaseOrderWhereInput = twsIds.length
+    ? { status: "awaiting_approval", OR: [{ entityId: null }, { entityId: { notIn: twsIds } }, { crewPlanId: { not: null } }, { crewId: { not: null } }, { buildStaffId: { not: null } }] }
+    : { status: "awaiting_approval" };
   const [invoices, pos, crewExpenses, expenses, leavePending, plans] = await Promise.all([
     prisma.companyInvoice.findMany({
       where: await invoiceWhere(v), orderBy: [{ dueDate: "asc" }, { id: "asc" }], take: 100,
       select: { id: true, party: true, reference: true, forWhat: true, description: true, netAmount: true, vatAmount: true, dueDate: true, approvalNote: true, fileName: true, emailedInvoice: { select: { name: true } }, approver: { select: { name: true } }, approveProductionId: true },
     }),
     v.pos ? prisma.purchaseOrder.findMany({
-      where: { status: "awaiting_approval" }, orderBy: { createdAt: "asc" }, take: 100,
+      where: poWhere, orderBy: { createdAt: "asc" }, take: 100,
       select: { id: true, number: true, notes: true, createdAt: true, supplierName: true, supplier: { select: { name: true } }, raisedBy: { select: { name: true } }, production: { select: { name: true } }, job: { select: { number: true, title: true } }, crewPlanId: true, entity: { select: { name: true, shortName: true } }, lines: { orderBy: { sortOrder: "asc" }, select: { description: true, quantity: true, unitCost: true } } },
     }) : [],
     v.crewExpenses ? prisma.crewExpense.findMany({

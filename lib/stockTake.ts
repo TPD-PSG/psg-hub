@@ -4,7 +4,7 @@ import { NO_SECTION } from "@/lib/stockSections";
 import { diffOf, valueOf, type TakeLine } from "@/lib/stockTakeCore";
 
 export const TAKE_SELECT = {
-  id: true, number: true, section: true, status: true, note: true, startedAt: true, finishedAt: true, applied: true, value: true, entityId: true,
+  id: true, number: true, section: true, status: true, note: true, startedAt: true, sentForCheckAt: true, finishedAt: true, applied: true, value: true, entityId: true,
   startedBy: { select: { name: true } }, finishedBy: { select: { name: true } }, _count: { select: { lines: true } },
 } as const;
 

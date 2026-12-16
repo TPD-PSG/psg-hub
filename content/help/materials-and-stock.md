@@ -87,9 +87,10 @@ Click **Print labels** when the page looks right.
 2. Scan each item's label (or find it by name) and put what's there. The Hub shows what it expects next to it, and anyone on the team can count. Press Enter after a number to go back to scanning.
 3. After a scan the page jumps down to the item. Press **↑ Scan next** (bottom right) to get back to the scan box.
 4. Use **To count**, **Counted**, **Differences** and **All**, and the section buttons, to see what's left.
-5. A workshop manager or admin presses **Check the differences** under **Check and finish**, unticks any they don't want to accept, and presses **Finish and change** (the number of levels). Only the ticked levels change, each by the difference found, so anything booked out since it was counted still counts. Items nobody counted stay as they are.
+5. When the counting's done, press **Send for checking**. Whoever finishes stock takes is told, and it's on their **Approvals** page.
+6. They press **Check the differences** under **Check and finish**, untick any they don't want to accept, and press **Finish and change** (the number of levels). Only the ticked levels change, each by the difference found, so anything booked out since it was counted still counts. Items nobody counted stay as they are.
 
-Each change shows in the item's **Recent changes** as "Stock take 1", "Stock take 2" and so on. A manager can also press **Cancel the stock take**, which changes nothing. Past stock takes are listed on the **Stock take** page.
+Each change shows in the item's **Recent changes** as "Stock take 1", "Stock take 2" and so on. Whoever finishes stock takes can also press **Cancel the stock take**, which changes nothing. Past stock takes are listed on the **Stock take** page.
 
 ## Raising a purchase order
 
@@ -99,7 +100,9 @@ Each change shows in the item's **Recent changes** as "Stock take 1", "Stock tak
 4. Add lines. Link a line to a **Stock item** if it is going into stock.
 5. Add any notes, then click **Submit** or **Save draft**.
 
-A PO at or under the approval limit (£250 ex VAT unless an admin changes it with **change** next to **Approval over**) is approved straight away. Over the limit, the button says **Submit for approval**, and the PO waits for an admin or someone with Finance access. They click **Approve**, or **Send back** with a reason.
+A PO at or under the approval limit (£250 ex VAT unless an admin changes it with **change** next to **Approval over**) is approved straight away. Over the limit, the button says **Submit for approval**, and the PO waits for approval. They click **Approve**, or **Send back** with a reason.
+
+**Who approves TWS materials.** An admin names who approves on the Materials page (**name who approves**, under Purchase orders). Once they're named, only those people are told about a TWS materials PO over the limit, only they can approve it or send it back, and only they finish stock takes. Until anyone is named, POs go to admins and Finance, and workshop managers finish stock takes.
 
 ## Ordering and delivery
 

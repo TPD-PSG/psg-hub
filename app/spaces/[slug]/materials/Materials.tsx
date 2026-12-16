@@ -28,6 +28,8 @@ export type PO = {
 };
 export type MaterialsData = {
   space: SpaceTheme; limit: number; canApprove: boolean; isAdmin: boolean; me: number; canImport?: boolean; canPo?: boolean;
+  // TWS's named materials approvers (16 Dec 2026): who's picked, their names, and the staff an admin picks from
+  approvers?: number[]; approverNames?: string | null; staff?: Opt[]; tws?: boolean;
   items: Item[]; pos: PO[]; jobs: { id: number; number: string; title: string }[]; suppliers: Opt[];
 };
 
@@ -119,6 +121,10 @@ export default function Materials({ initial, start }: { initial: MaterialsData; 
   }
   async function removeDraft(po: PO) {
     if (await confirmDialog(`Delete draft ${po.number}?`) && await call(`/api/purchase-orders/${po.id}`, "DELETE")) reload();
+  }
+  const [pickApprovers, setPickApprovers] = useState<number[] | null>(null);
+  async function saveApprovers() {
+    if (pickApprovers && await call(`/api/spaces/${space.slug}/materials`, "PUT", { materialsApprovers: pickApprovers })) { setPickApprovers(null); reload(); }
   }
   async function setLimit(e: React.FormEvent) {
     e.preventDefault();
@@ -324,6 +330,28 @@ export default function Materials({ initial, start }: { initial: MaterialsData; 
                 </form>
               )}
             </div>
+            {data.tws && (data.isAdmin || data.approverNames) && (
+              <div className="text-xs flex flex-col gap-2" style={muted}>
+                {pickApprovers == null ? (
+                  <span>{data.approverNames ? <>Over the limit, POs go to <strong>{data.approverNames}</strong>, who also finish stock takes.</> : <>Over the limit, POs go to admins and Finance; workshop managers finish stock takes.</>}
+                    {data.isAdmin && <> · <button type="button" onClick={() => setPickApprovers(data.approvers ?? [])} className="underline">{data.approverNames ? "change who" : "name who approves"}</button></>}</span>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    <span>Who approves TWS materials POs over the limit and finishes stock takes (nobody else can):</span>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1">
+                      {(data.staff ?? []).map(u => (
+                        <label key={u.id} className="flex items-center gap-1.5"><input type="checkbox" checked={pickApprovers.includes(u.id)} onChange={e => setPickApprovers(e.target.checked ? [...pickApprovers, u.id] : pickApprovers.filter(x => x !== u.id))} />{u.name}</label>
+                      ))}
+                    </div>
+                    <div className="flex gap-2">
+                      <button type="button" disabled={busy} onClick={() => void saveApprovers()} style={{ ...btnSolid, padding: "4px 10px", fontSize: 12 }}>Save</button>
+                      <button type="button" onClick={() => setPickApprovers(null)} className="underline">Cancel</button>
+                    </div>
+                    {pickApprovers.length === 0 && <span>With nobody ticked, the old rules apply.</span>}
+                  </div>
+                )}
+              </div>
+            )}
             <div className="flex gap-1.5 flex-wrap" role="group" aria-label="Show">
               {FILTERS.map(([k, l]) => {
                 const n = k === "all" ? pos.length : k === "open" ? pos.filter(p => !["delivered", "cancelled"].includes(p.status)).length : pos.filter(p => p.status === k).length;
@@ -377,7 +405,7 @@ export default function Materials({ initial, start }: { initial: MaterialsData; 
                               ? <><button type="button" disabled={busy} onClick={() => act(p, "approve")} style={{ ...btnSolid, padding: "6px 12px", fontSize: 13 }}>Approve</button>
                                 <input aria-label="Why it's going back" style={{ ...input, width: 220, padding: "6px 8px" }} placeholder="Why it's going back (optional)" value={backReason[p.id] ?? ""} onChange={e => setBackReason(r => ({ ...r, [p.id]: e.target.value }))} />
                                 <button type="button" disabled={busy} onClick={() => sendBack(p)} style={{ ...btnLine, padding: "6px 12px", fontSize: 13 }}>Send back</button></>
-                              : <span className="text-[13px]" style={{ color: "var(--tws-warn-ink)" }}>Waiting for an admin or Finance to approve</span>)}
+                              : <span className="text-[13px]" style={{ color: "var(--tws-warn-ink)" }}>Waiting for {data.approverNames ?? "an admin or Finance"} to approve</span>)}
                             {p.status === "approved" && <button type="button" disabled={busy} onClick={() => act(p, "order")} style={{ ...btnSolid, padding: "6px 12px", fontSize: 13 }}>Mark ordered</button>}
                             {(p.status === "approved" || p.status === "ordered") && <button type="button" disabled={busy} onClick={() => act(p, "deliver")} style={{ ...btnLine, padding: "6px 12px", fontSize: 13 }}>Mark delivered</button>}
                             {!!p.emailedInvoices?.length && (

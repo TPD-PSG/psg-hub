@@ -80,6 +80,14 @@
   "summary": "PSG Apps now has a Dev schedule: apps down the side and weeks across, showing who gets the development time each week. A solid block is planned and a dashed block is pencilled in. Click a square to book a week, drag a block to move it, or close a whole week (a holiday, say). All apps shows this week's dev focus and the next PSG Hub freeze. From the same page you can set up a PSG Hub notice, such as \"emergency fixes only, 4–17 Jan\", with what still counts as an emergency. It shows as a band on Hub Home and the help pages for everyone from its start date, and posts to the Teams channels on its first day."
  },
  {
+  "key": "tws-materials-approvers",
+  "shippedAt": "2026-12-19T03:09:00.000Z",
+  "area": "tws",
+  "link": "/spaces",
+  "title": "TWS materials: named approvers for POs and stock takes",
+  "summary": "An admin can now name who approves TWS materials (Materials page, under Purchase orders: name who approves). Once they're named, only they're told about a materials PO over the limit and only they can approve it or send it back. Only they can finish a stock take, too: counters press Send for checking when they're done, and the approvers are told and see it on their Approvals page."
+ },
+ {
   "key": "projections-line-order",
   "shippedAt": "2026-12-19T03:08:00.000Z",
   "area": "hub",

@@ -65,12 +65,15 @@ export async function twsEntityIds() {
 export async function tellFinanceOfPo(poId: number) {
   const { financePeople } = await import("@/lib/purchaseApproval");
   const { notify } = await import("@/lib/clientPortal");
-  const po = await prisma.purchaseOrder.findUnique({ where: { id: poId }, select: { id: true, number: true, status: true, entityId: true, supplierName: true, supplier: { select: { name: true } }, raisedBy: { select: { name: true } }, lines: { select: { quantity: true, unitCost: true } } } });
+  const po = await prisma.purchaseOrder.findUnique({ where: { id: poId }, select: { id: true, number: true, status: true, entityId: true, crewPlanId: true, crewId: true, buildStaffId: true, supplierName: true, supplier: { select: { name: true } }, raisedBy: { select: { name: true } }, lines: { select: { quantity: true, unitCost: true } } } });
   if (!po || po.status !== "awaiting_approval") return;
+  // a TWS materials PO goes only to the named approvers, once they're named (16 Dec 2026)
+  const { isMaterialPo, twsApproversFor } = await import("@/lib/twsMaterialsApprovers");
+  const named = isMaterialPo(po) ? await twsApproversFor(po.entityId) : null;
   await prisma.purchaseOrder.update({ where: { id: po.id }, data: { approvalAskedAt: new Date() } }); // for the Approvals page
   const side = (await isTwsEntity(po.entityId)) ? "tws" : "psg";
-  await notify(await financePeople(), {
-    kind: "po_approval", title: `Approve PO ${po.number}: £${poTotal(po.lines).toFixed(2)} to ${po.supplier?.name ?? po.supplierName ?? "a supplier"}`,
+  await notify(named ?? await financePeople(), {
+    kind: named ? "tws_materials_check" : "po_approval", title: `Approve PO ${po.number}: £${poTotal(po.lines).toFixed(2)} to ${po.supplier?.name ?? po.supplierName ?? "a supplier"}`,
     body: po.raisedBy?.name ? `Raised by ${po.raisedBy.name}` : null, link: `/finance?tab=pos&side=${side}&po=${po.id}`,
   });
 }

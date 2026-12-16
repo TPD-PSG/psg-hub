@@ -9,6 +9,11 @@ import { londonToday } from "@/lib/today";
 import { HOSTING, LAUNCH_CHECKLIST, PAYMENTS, costLine, costTotal, costsMissing, mergeDomains, type AppRevenueView, type CostLineView, type DomainPatch, type DomainView, type LaunchItemView, type LaunchPatch } from "@/lib/devAppsCore";
 import { SUPPORT_EMAILS, matchApp, releaseWhatsNew, reportKindLabel, reportOpen, reportStatusLabel, type ReleasePatch, type ReleaseView, type ReportKind, type ReportPatch, type ReportView } from "@/lib/devAppsCore";
 
+// Later stages' starting values (also set by their migrations on databases that already had the apps)
+const SEED_EXTRA: Record<string, Record<string, unknown>> = {
+  ticketnest: { psgLine: false, statusPage: true, checkUrl: "https://ticketnest.uk" }, // stages 8 and 9
+  stagestruck: { childrensData: true }, // stage 8
+};
 let seeded = false;
 /** Add the starting apps if there are none yet (once per server start; safe to call on every page). */
 export async function ensureDevApps(): Promise<void> {
@@ -18,7 +23,7 @@ export async function ensureDevApps(): Promise<void> {
       const { domains, ...rest } = s;
       await prisma.devApp.upsert({
         where: { key: s.key }, update: {},
-        create: { ...rest, domains: JSON.stringify(domains ?? []), whiteboardUrl: WHITEBOARDS[s.key] ?? null, supportEmail: SUPPORT_EMAILS[s.key] ?? null, hosting: HOSTING[s.key] ?? null, payments: PAYMENTS[s.key] ?? null, sortOrder: (i + 1) * 10, stageChangedAt: new Date() } as Parameters<typeof prisma.devApp.create>[0]["data"],
+        create: { ...rest, domains: JSON.stringify(domains ?? []), whiteboardUrl: WHITEBOARDS[s.key] ?? null, supportEmail: SUPPORT_EMAILS[s.key] ?? null, hosting: HOSTING[s.key] ?? null, payments: PAYMENTS[s.key] ?? null, ...SEED_EXTRA[s.key], sortOrder: (i + 1) * 10, stageChangedAt: new Date() } as Parameters<typeof prisma.devApp.create>[0]["data"],
       });
     }
     await prisma.devAppLog.create({ data: { action: "created", detail: `The ${DEV_APPS_SEED.length} starting apps added`, source: "hub" } });

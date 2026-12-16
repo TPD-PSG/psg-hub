@@ -68,7 +68,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
       const g = byLine.get(l.id)!;
       const r = ruleOf(l);
       return {
-        id: l.id, section: l.section, dir: l.dir, nominalCode: l.nominalCode, otherEntityId: l.otherEntityId, note: l.note, loanRate: l.loanRate, loanOwed: l.loanOwed, loanCarry: v.loanCarry?.[l.id] ?? null, nominalName: names.get(l.nominalCode) ?? null, name: l.name,
+        id: l.id, section: l.section, dir: l.dir, nominalCode: l.nominalCode, otherEntityId: l.otherEntityId, note: l.note, cellNotes: cellNotesOf(l.cellNotes), loanRate: l.loanRate, loanOwed: l.loanOwed, loanCarry: v.loanCarry?.[l.id] ?? null, nominalName: names.get(l.nominalCode) ?? null, name: l.name,
         part: l.part ? { id: l.part.id, name: l.part.shortName || l.part.name } : null, vat: l.vat,
         rule: r.rule, ruleData: r.data, amounts: g.amounts, total: g.total, replaced: g.replaced,
       };
@@ -95,6 +95,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   });
 }
 
+const cellNotesOf = (raw: string | null): Record<string, string> => { try { const o = JSON.parse(raw ?? "{}"); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch { return {}; } };
 const plNotesOf = (raw: string | null) => { try { const o = JSON.parse(raw ?? "{}") as { rows?: Record<string, string>; months?: Record<string, string> }; return { rows: o.rows ?? {}, months: o.months ?? {} }; } catch { return { rows: {}, months: {} }; } };
 const WEEK_NOTE = "Note"; // the label of a note typed in the Hub (imported ones keep their workbook row's name)
 

@@ -49,7 +49,9 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     const ctAuto = sec === "tax" ? byLine.get(-1) : undefined;
     if (!ls.length && !(sec === "tax" && grid.vat) && !ctAuto) continue;
     bold(cash.addRow(["", SECTION_LABELS[sec].toUpperCase()]));
-    for (const l of ls) { const g = byLine.get(l.id)!; if (!g.replaced) { const r = cash.addRow([l.nominalCode, l.name, g.total, ...w(g.amounts)]); if (l.note) r.getCell(2).note = l.note; } }
+    for (const l of ls) { const g = byLine.get(l.id)!; if (!g.replaced) { const r = cash.addRow([l.nominalCode, l.name, g.total, ...w(g.amounts)]); if (l.note) r.getCell(2).note = l.note;
+      let cn: Record<string, string> = {}; try { cn = JSON.parse(l.cellNotes ?? "{}") ?? {}; } catch { cn = {}; }
+      for (const [wk, t] of Object.entries(cn)) if (Number(wk) >= from) r.getCell(4 + Number(wk) - from).note = t; } }
     if (sec === "tax" && grid.vat) cash.addRow(["2202", "VAT, worked out", grid.vat.total, ...w(grid.vat.amounts)]);
     if (ctAuto) cash.addRow(["2110", "Last year's corporation tax (paid automatically)", ctAuto.total, ...w(ctAuto.amounts)]);
     bold(cash.addRow(["", `Total ${SECTION_LABELS[sec].toLowerCase()}`, t.total, ...w(t.amounts)]));

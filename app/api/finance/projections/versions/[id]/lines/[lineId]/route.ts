@@ -37,6 +37,18 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   const b = await req.json().catch(() => ({})) as Record<string, unknown>;
   // 16 Dec 2026 (Toby: "can i reorder lines on the cashflow sheet"): { move: "up" | "down" } swaps the line with
   // the one next to it in its section; every line of the version is then numbered again in order
+  // a note on one cell, one week of this line (16 Dec 2026): { cellNote: { week, text } }; empty text removes it
+  if (b.cellNote !== undefined) {
+    const n = b.cellNote as { week?: unknown; text?: unknown } | null;
+    const week = Number(n?.week);
+    if (!Number.isInteger(week) || week < 0 || week >= v.weeks) return bad("That week isn't in this version");
+    let notes: Record<string, string> = {};
+    try { const o = JSON.parse(line.cellNotes ?? "{}"); if (o && typeof o === "object" && !Array.isArray(o)) notes = o; } catch { notes = {}; }
+    const text = String(n?.text ?? "").trim().slice(0, 1000);
+    if (text) notes[String(week)] = text; else delete notes[String(week)];
+    await prisma.projectionLine.update({ where: { id: line.id }, data: { cellNotes: Object.keys(notes).length ? JSON.stringify(notes) : null } });
+    return NextResponse.json({ ok: true });
+  }
   if (b.move !== undefined) {
     if (b.move !== "up" && b.move !== "down") return bad("Move the line up or down");
     const all = [...v.lines];

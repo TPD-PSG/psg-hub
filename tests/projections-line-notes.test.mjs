@@ -56,6 +56,21 @@ export default () => run("projections-line-notes", async ({ db, users, login, re
     await wk({ weekNote: { week: 3, text: "" } });
     notes = (await (await a(base)).json()).notes;
     ok(notes.length === 1 && notes[0].label === "Shows", "emptying it removes only the typed note");
+    // cell notes (16 Dec 2026)
+    const cn = body => a(`${base}/lines/${id}`, { method: "PATCH", headers: json, body: JSON.stringify({ cellNote: body }) });
+    ok((await cn({ week: 999, text: "ZZ" })).status === 400, "a cell note must be on a week of the version");
+    ok((await cn({ week: 5, text: " ZZ Jack 2nd instalment " })).status === 200 && (await cn({ week: 6, text: "ZZ Panto deposit" })).status === 200, "notes can go on single cells");
+    let ln = (await (await a(base)).json()).lines.find(l => l.id === id);
+    ok(ln.cellNotes?.["5"] === "ZZ Jack 2nd instalment" && ln.cellNotes?.["6"] === "ZZ Panto deposit", "each cell keeps its own note");
+    const wb3 = new ExcelJS.Workbook(); await wb3.xlsx.load(Buffer.from(await (await a(`${base}/export`)).arrayBuffer()));
+    const cashWs = wb3.getWorksheet("Cashflow"); let cellFound = false;
+    cashWs.eachRow(r => r.eachCell(c => { if (JSON.stringify(c.note ?? "").includes("ZZ Panto deposit")) cellFound = true; }));
+    ok(cellFound, "the Excel download has the cell note on that cell");
+    const cp3 = await (await a(`${base}/copy`, { method: "POST", headers: json, body: JSON.stringify({ label: "ZZ V4" }) })).json();
+    ok(Object.values((await (await a(`/api/finance/projections/versions/${cp3.versionId}`)).json()).lines.find(l => l.name === ln.name)?.cellNotes ?? {}).includes("ZZ Panto deposit"), "a copied version keeps the cell notes");
+    await cn({ week: 6, text: "" });
+    ln = (await (await a(base)).json()).lines.find(l => l.id === id);
+    ok(!ln.cellNotes["6"] && ln.cellNotes["5"], "emptying a cell note removes just that one");
     // P&L notes (16 Dec 2026)
     ok((await wk({ plNote: { text: "ZZ" } })).status === 400, "a P&L note needs a row or a month");
     ok((await wk({ plNote: { row: "4000", text: "ZZ PM fees from two shows" } })).status === 200 && (await wk({ plNote: { month: 8, text: "ZZ Panto opens" } })).status === 200, "a note can go on a P&L row and on a month");
@@ -69,6 +84,7 @@ export default () => run("projections-line-notes", async ({ db, users, login, re
     const view = await login(users[0].email);
     ok((await view(base, { method: "PATCH", headers: json, body: JSON.stringify({ weekNote: { week: 1, text: "ZZ no" } }) })).status >= 400, "someone who can't edit projections can't add a week note");
     ok((await view(`${base}/lines/${b2}`, { method: "PATCH", headers: json, body: JSON.stringify({ move: "up" }) })).status >= 400, "someone who can't edit projections can't reorder");
+    ok((await view(`${base}/lines/${id}`, { method: "PATCH", headers: json, body: JSON.stringify({ cellNote: { week: 1, text: "ZZ no" } }) })).status >= 400, "someone who can't edit projections can't add a cell note");
     ok((await view(`${base}/lines/${id}`, { method: "PATCH", headers: json, body: JSON.stringify({ note: "ZZ no" }) })).status >= 400, "someone who can't edit projections can't change a note");
   } finally {
     if (e) { await db.projection.deleteMany({ where: { entityId: e.id } }).catch(() => {}); await db.entity.delete({ where: { id: e.id } }).catch(() => {}); }

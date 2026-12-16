@@ -2261,6 +2261,8 @@ model ProjectionLine {
   loanOwed      Float?
   // 16 Dec 2026 (Toby: "can i make notes on lines … so i can note what the income is"): a free-text note
   note          String?
+  // 16 Dec 2026 (Toby: "a text per individual cell … like a little popup"): { [week index]: text }
+  cellNotes     String?
 
   @@index([versionId])
 }

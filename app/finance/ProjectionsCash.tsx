@@ -33,7 +33,7 @@ type StaffKind = "wages" | "ni" | "pension";
 type RuleData = { amount: number; every: Every; from: number; to: number | null } | { of: number[]; pct: number; exVat: boolean } | { kind: StaffKind; who: "all" | "part"; later: boolean } | null;
 type Line = {
   id: number; section: Section; dir: string; nominalCode: string; nominalName: string | null; name: string; part: { id: number; name: string } | null; otherEntityId?: number | null; loanRate?: number | null; loanOwed?: number | null; loanCarry?: { rate: number; owed: number; from: string } | null;
-  note?: string | null; vat: boolean; rule: "typed" | "repeat" | "percent" | "staff"; ruleData: RuleData; amounts: number[]; total: number; replaced: boolean;
+  note?: string | null; cellNotes?: Record<string, string>; vat: boolean; rule: "typed" | "repeat" | "percent" | "staff"; ruleData: RuleData; amounts: number[]; total: number; replaced: boolean;
 };
 type Quarter = { end: string; due: string; owed: number; week: number | null };
 type Version = {
@@ -103,6 +103,8 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
   const addNominal = useCallback((n: Nominal) => setNominals(list => [...list.filter(x => x.code !== n.code), n].sort((x, y) => x.code.localeCompare(y.code))), []);
   const [editing, setEditing] = useState<{ line: Line | null; section: Section } | null>(null);
   const [cellEdit, setCellEdit] = useState<{ line: number; week: number; value: string } | null>(null);
+  // the little pop-up for a note on one cell (16 Dec 2026)
+  const [cellNote, setCellNote] = useState<{ line: number; name: string; week: number; text: string; had: boolean; x: number; y: number } | null>(null);
   const [tab, setTab] = useState<"cash" | "pl" | "bs" | "actual" | "tests" | "whatif">("cash");
 
   const load = useCallback(async () => {
@@ -142,6 +144,18 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
     const r = await send(`/api/finance/projections/versions/${v.id}/lines/${l.id}`, "DELETE");
     if (!r.ok) { setErr(r.error); return; }
     setErr(""); await load();
+  };
+  const openCellNote = (l: Line, week: number, el: HTMLElement) => {
+    const b = el.getBoundingClientRect();
+    const now = l.cellNotes?.[String(week)] ?? "";
+    setCellEdit(null);
+    setCellNote({ line: l.id, name: l.name, week, text: now, had: !!now, x: Math.min(b.left, window.innerWidth - 300), y: b.bottom + 4 > window.innerHeight - 190 ? Math.max(8, b.top - 190) : b.bottom + 4 });
+  };
+  const saveCellNote = async (text: string) => {
+    if (!v || !cellNote) return;
+    const r = await send(`/api/finance/projections/versions/${v.id}/lines/${cellNote.line}`, "PATCH", { cellNote: { week: cellNote.week, text } });
+    if (!r.ok) { setErr(r.error); return; }
+    setErr(""); setCellNote(null); await load();
   };
   // a note on one week, e.g. which shows are on (16 Dec 2026)
   const editWeekNote = async (week: number, now: string) => {
@@ -376,11 +390,18 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
                           </td>
                         );
                         const canType = edit && l.rule === "typed";
+                        const cn = l.cellNotes?.[String(i)];
                         return (
-                          <td key={i} className={`px-1.5 py-1 text-right tabular-nums ${canType ? "cursor-text" : ""}${ms(v.weeks, i, from)}`}
+                          <td key={i} className={`relative px-1.5 py-1 text-right tabular-nums ${canType ? "cursor-text" : ""}${ms(v.weeks, i, from)}`}
                             onClick={canType ? () => setCellEdit({ line: l.id, week: i, value: n ? String(n) : "" }) : undefined}
-                            title={canType ? undefined : l.rule !== "typed" ? "Worked out by the line's rule" : undefined}
-                            style={{ color: l.rule !== "typed" ? "#93c5fd" : undefined }}>{cell(n)}</td>
+                            onContextMenu={edit ? e => { e.preventDefault(); openCellNote(l, i, e.currentTarget); } : undefined}
+                            title={cn ? `Note: ${cn}` : canType ? undefined : l.rule !== "typed" ? "Worked out by the line's rule" : undefined}
+                            style={{ color: l.rule !== "typed" ? "#93c5fd" : undefined }}>
+                            {cell(n)}
+                            {cn && <button type="button" aria-label={`Note on ${l.name}, w/c ${fmtDate(v.weeks[i])}: ${cn}`}
+                              onClick={e => { e.stopPropagation(); openCellNote(l, i, e.currentTarget.parentElement as HTMLElement); }}
+                              className="absolute top-0 right-0 h-0 w-0" style={{ borderTop: "7px solid #fbbf24", borderLeft: "7px solid transparent" }} />}
+                          </td>
                         );
                       })}
                     </tr>
@@ -412,13 +433,40 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
           </tbody>
         </table>
       </div>
-      {edit && <p className="text-xs" style={muted}>Click a week to change it (Enter or Tab moves on, Esc cancels). Blue figures come from the line&apos;s rule: click the line&apos;s name to change it.</p>}
+      {cellNote && <CellNotePopup note={cellNote} week={fmtDate(v.weeks[cellNote.week])} canEdit={edit} onSave={saveCellNote} onClose={() => setCellNote(null)} />}
+      {edit && <p className="text-xs" style={muted}>Right-click any figure to add a note to it; a yellow corner means it has one (click the corner to read or change it). Click a week to change it (Enter or Tab moves on, Esc cancels). Blue figures come from the line&apos;s rule: click the line&apos;s name to change it.</p>}
 
       <HubFigures v={v} onChanged={load} />
       <StaffPlan v={v} onChanged={load} />
       </>}
       {editing && <LineEditor v={v} nominals={nominals} onNominal={addNominal} line={editing.line} section={editing.section} onClose={() => setEditing(null)} onDone={async () => { setEditing(null); await load(); }} />}
     </div>
+  );
+}
+
+// the little pop-up for one cell's note (16 Dec 2026)
+function CellNotePopup({ note, week, canEdit, onSave, onClose }: { note: { name: string; text: string; had: boolean; x: number; y: number }; week: string; canEdit: boolean; onSave: (t: string) => Promise<void>; onClose: () => void }) {
+  const [text, setText] = useState(note.text);
+  const [busy, setBusy] = useState(false);
+  const save = async (t: string) => { setBusy(true); await onSave(t); setBusy(false); };
+  return (
+    <>
+      <div className="fixed inset-0 z-40" onClick={onClose} aria-hidden="true" />
+      <div role="dialog" aria-label={`Note on ${note.name}, w/c ${week}`} className="fixed z-50 w-72 rounded-lg border p-3 shadow-xl space-y-2"
+        style={{ left: Math.max(8, note.x), top: note.y, backgroundColor: "var(--psg-card-bg)", borderColor: "#fbbf24" }}
+        onKeyDown={e => { if (e.key === "Escape") onClose(); if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && canEdit) void save(text); }}>
+        <p className="text-xs" style={{ color: "var(--psg-muted)" }}><span className="text-white font-medium">{note.name}</span>, w/c {week}</p>
+        {canEdit ? (
+          <textarea autoFocus rows={3} maxLength={1000} value={text} onChange={e => setText(e.target.value)} placeholder="e.g. Jack and the Beanstalk: second instalment"
+            className="w-full rounded px-2 py-1 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-yellow-400" style={{ backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" }} />
+        ) : <p className="text-sm text-white whitespace-pre-wrap">{note.text}</p>}
+        <div className="flex gap-2 justify-end">
+          {canEdit && note.had && <button type="button" disabled={busy} onClick={() => void save("")} className="mr-auto px-2 py-1 rounded text-xs" style={{ color: "#f87171" }}>Remove</button>}
+          <button type="button" onClick={onClose} className="px-2 py-1 rounded text-xs" style={{ color: "var(--psg-muted)" }}>{canEdit ? "Cancel" : "Close"}</button>
+          {canEdit && <button type="button" disabled={busy || text.trim() === note.text} onClick={() => void save(text)} className="px-3 py-1 rounded text-xs font-medium text-black disabled:opacity-50" style={{ backgroundColor: "#fbbf24" }}>Save</button>}
+        </div>
+      </div>
+    </>
   );
 }
 

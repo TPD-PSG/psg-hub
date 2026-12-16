@@ -9,6 +9,7 @@
 // follow the section, insert a line anywhere, section subtotals, a running total, and Preview.
 import { addClient } from "@/components/QuickAdd";
 import SearchSelect from "@/components/SearchSelect";
+import VenuePicker from "@/components/VenuePicker";
 import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -59,10 +60,24 @@ const qtyFmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).re
 const sameSection = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 // listHref/jobsBase: inside a company space the editor's links stay in that space
+// a venue's delivery address for Ship to (16 Dec 2026, Toby: "can ships to link to venues"): the get-in
+// (loading) address when Venues has one, else its main address
+type VenueAddr = { name: string; city: string | null; address: string | null; postcode: string | null; dropOff?: { loadingAddress: string | null; loadingPostcode: string | null } | null };
+function shipToText(v: VenueAddr) {
+  const parts = (t: string | null | undefined) => (t ?? "").split(/[\n,]+/).map(x => x.trim()).filter(Boolean);
+  const load = parts(v.dropOff?.loadingAddress);
+  const lines = load.length ? load : parts(v.address);
+  const has = (x: string) => lines.some(l => l.toLowerCase().includes(x.toLowerCase()));
+  for (const x of [v.city, load.length ? v.dropOff?.loadingPostcode ?? v.postcode : v.postcode]) if (x && x.trim() && !has(x.trim())) lines.push(x.trim());
+  return [load.length ? `${v.name} (get-in)` : v.name, ...lines.filter(l => l.toLowerCase() !== v.name.toLowerCase())].join("\n").slice(0, 300);
+}
+
 export default function QuoteEditor({ initial, entities, clients, deals, listHref = "/bd/quotes", jobsBase = "/jobs" }: {
   initial: QuoteDetail; entities: Option[]; clients: Option[]; deals: Option[]; listHref?: string; jobsBase?: string;
 }) {
   const [clientList, setClientList] = useState(clients); // grows when a client is added from here (15 Dec 2026)
+  const [venues, setVenues] = useState<{ id: number; name: string; city: string | null }[] | null>(null);
+  useEffect(() => { fetch("/api/venues?list=1").then(r => (r.ok ? r.json() : [])).then(v => setVenues(Array.isArray(v) ? v : [])).catch(() => setVenues([])); }, []);
   const router = useRouter();
   const [q, setQ] = useState(initial);
   const [head, setHead] = useState({
@@ -361,7 +376,13 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
           <input id="q-ship" className={inp} style={inpStyle} value={head.shippingMethod} maxLength={60} list="q-ship-list" onChange={e => setH({ shippingMethod: e.target.value })} placeholder="e.g. Client collection" />
           <datalist id="q-ship-list"><option value="Client collection" /><option value="Client shipping" /><option value="Delivered by us" /><option value="Night Run" /></datalist></div>
         <div className="md:col-span-2"><label htmlFor="q-shipto" className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Ship to</label>
-          <textarea id="q-shipto" rows={2} className={inp} style={inpStyle} value={head.shipTo} maxLength={300} onChange={e => setH({ shipTo: e.target.value })} placeholder="Delivery address, if it's going somewhere" /></div>
+          {venues?.length !== 0 && <div className="mb-1.5"><VenuePicker ariaLabel="Ship to a venue from Venues" className={inp} style={inpStyle} listStyle={{ ...inpStyle, color: "#fff" }} venues={venues ?? []} value={null}
+            placeholder={venues ? "Ship to a venue: type its name or town" : "Loading venues…"} onPick={async v => {
+              if (!v) return;
+              const full: VenueAddr | null = await fetch(`/api/venues/${v.id}`).then(r => (r.ok ? r.json() : null)).catch(() => null);
+              setH({ shipTo: shipToText(full ?? { name: v.name, city: v.city, address: null, postcode: null }) });
+            }} /></div>}
+          <textarea id="q-shipto" rows={Math.min(6, Math.max(2, (head.shipTo || "").split("\n").length))} className={inp} style={inpStyle} value={head.shipTo} maxLength={300} onChange={e => setH({ shipTo: e.target.value })} placeholder="Delivery address, if it's going somewhere" /></div>
       </div>
 
       {/* Lines */}

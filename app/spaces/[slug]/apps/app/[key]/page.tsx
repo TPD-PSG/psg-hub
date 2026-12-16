@@ -3,6 +3,7 @@
 import { notFound } from "next/navigation";
 import { appsSpacePage } from "@/lib/appsSpace";
 import { devAppHistory, getDevApp, listDevApps, roadmapFor, whiteboardImport, workFor, reportsFor, releasesFor, launchFor, costsFor, domainsFor, revenueFor, numbersFor } from "@/lib/devApps";
+import { rulesFor } from "@/lib/devRules";
 import { AppPage } from "@/components/apps/DevAppsViews";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const [items, costs, domains, revenue] = await Promise.all([launchFor(app.id), costsFor(app.id), domainsFor(app.id, app.domains), tab === "launch" || tab === "numbers" || !tab || tab === "overview" ? revenueFor(app) : Promise.resolve({ source: "none" as const })]);
   // stage 7: the Numbers tab's own figures, only when it's open (it asks the app's live feed)
   const numbers = tab === "numbers" ? await numbersFor(app) : null;
+  // stage 8: Rules and brand, only when it's open
+  const rules = tab === "rules" ? await rulesFor(app.id) : null;
   const origin = (process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group").replace(/\/$/, "");
-  return <div className="p-4 sm:p-6"><AppPage key={app.key} initial={app} apps={apps} history={history} canManage={user.canManage} base={base} tab={tab ?? "overview"} roadmap={roadmap} whiteboardReady={wb?.items.length ?? 0} work={work} workOpen={Number(item) || null} reports={reports} releases={releases} reportOpenId={Number(report) || null} origin={origin} launch={{ items, costs, domains, revenue }} numbers={numbers} /></div>;
+  return <div className="p-4 sm:p-6"><AppPage key={app.key} initial={app} apps={apps} history={history} canManage={user.canManage} base={base} tab={tab ?? "overview"} roadmap={roadmap} whiteboardReady={wb?.items.length ?? 0} work={work} workOpen={Number(item) || null} reports={reports} releases={releases} reportOpenId={Number(report) || null} origin={origin} launch={{ items, costs, domains, revenue }} numbers={numbers} rules={rules} /></div>;
 }

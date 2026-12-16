@@ -1,5 +1,13 @@
 [
  {
+  "key": "apps-dev-rules-and-brand",
+  "shippedAt": "2026-12-19T03:40:00.000Z",
+  "area": "hub",
+  "link": "/apps",
+  "title": "PSG Apps: legal documents, decisions, prices and brand kit",
+  "summary": "Each app's Rules and brand tab keeps its legal documents (privacy, terms, cookies, accessibility, data processing, DPIA, App Store listing) with every version and the date it took effect, a link to the live page and the file if you add one. It also has a decisions log, the app's prices and fees (earlier prices kept), and its brand kit: the Marketing brand its logos and colour come from, taglines, and whether it carries \"A Production Solutions Group product\". All apps shows which launching or live apps are still missing privacy, terms or a DPIA."
+ },
+ {
   "key": "apps-dev-numbers-and-recharge",
   "shippedAt": "2026-12-19T03:30:00.000Z",
   "area": "hub",

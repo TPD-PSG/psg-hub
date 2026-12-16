@@ -146,6 +146,27 @@ export default async () => {
   ok(ws.toDate === 2 && ws.ahead === 1 && ws.pencilled === 1 && ws.first === "2026-11-30" && ws.months[1].planned === 2 && ws.months[1].pencilled === 1, "weeks spent: planned so far and to come, pencilled apart, by month");
   ok(C.rechargeNet(3, 1500) === 4500 && C.rechargeNet(3, null) === null, "what a month's build weeks come to");
 
+  // ── Stage 8: rules and brand ──
+  const RB = await import("../lib/devRulesCore.ts");
+  ok(RB.neededKinds("launching", false).join() === "privacy,terms" && RB.neededKinds("live", true).join() === "privacy,terms,dpia" && RB.neededKinds("planning", true).join() === "dpia" && RB.neededKinds("planning", false).length === 0, "privacy and terms needed once launching or live; a DPIA when it holds children's data");
+  const dv = (id, kind, version, effectiveOn, status = "live") => ({ id, kind, version, effectiveOn, status, title: null, url: "https://x.app/p", fileName: null, hasFile: false, note: null, addedBy: null, createdAt: "" });
+  const docs = [dv(1, "privacy", "1.0", "2026-01-01"), dv(2, "privacy", "1.1", "2026-06-01"), dv(3, "privacy", "2.0", "2027-01-01"), dv(4, "privacy", "1.2", "2026-07-01", "draft"), dv(5, "terms", "1.0", "2026-12-20")];
+  const cur = RB.currentDocs(docs, "2026-12-15");
+  ok(cur.get("privacy")?.version === "1.1" && !cur.has("terms"), "the current version is the latest live one already in effect (not a draft, not one waiting)");
+  ok(RB.docGaps(docs, "launching", true, "2026-12-15").join() === "Terms of service not written yet,DPIA (children's data) not written yet" && RB.docGaps(docs, "launching", false, "2026-12-20").length === 0, "what's missing, in words; terms count from the day they take effect");
+  const pd = b => RB.parseDoc({ kind: "privacy", version: "1.0", effectiveOn: "2026-12-15", ...b }, true);
+  ok(pd({}).patch?.status === "live" && pd({ url: "ticketnest.uk/privacy" }).patch.url === "https://ticketnest.uk/privacy" && pd({ kind: "nope" }).error && pd({ version: " " }).error && pd({ effectiveOn: "2026-02-30" }).error && pd({ url: "javascript:alert(1)" }).error && pd({ status: "gone" }).error, "a legal document version is checked (kind, version, real date, web link, live or draft)");
+  ok(RB.parseDoc({ note: "x" }, false).patch.kind === undefined && RB.parseDoc({ kind: "terms" }, false).patch.kind === "terms", "a change only touches what's sent");
+  ok(RB.docFileProblem("a.pdf", "application/pdf", 1000) === null && RB.docFileProblem("a.svg", "image/svg+xml", 10) && RB.docFileProblem("a.pdf", "application/pdf", 11 * 1024 * 1024) && RB.docFileProblem("a.pdf", "application/pdf", 0), "files: PDF, Word, text or picture, up to 10 MB (no SVG)");
+  ok(RB.parseDecision({ title: "No PSG line on Ticketnest", decidedOn: "2026-12-10" }, true).patch?.title && RB.parseDecision({ title: "" , decidedOn: "2026-12-10" }, true).error && RB.parseDecision({ title: "x" }, true).error, "a decision needs what and when");
+  ok(RB.parsePrice({ name: "Booking fee", price: "75p + 2.5%", fromDate: "2027-01-01" }, true).patch?.fromDate === "2027-01-01" && RB.parsePrice({ name: "Fee", price: "1", fromDate: "2027-02-01", untilDate: "2027-01-01" }, true).error && RB.parsePrice({ name: "Fee" }, true).error, "a price needs what for and the price; Until can't be before From");
+  const pr = (id, fromDate, untilDate) => ({ id, name: "Fee", price: String(id), fromDate, untilDate, note: null });
+  const sp = RB.splitPrices([pr(1, "2026-01-01", "2026-06-30"), pr(2, "2026-07-01", null), pr(3, "2027-01-01", null), pr(4, null, null)], "2026-12-15");
+  ok(sp.now.map(p => p.id).join() === "2,4" && sp.later.map(p => p.id).join() === "3" && sp.ended.map(p => p.id).join() === "1", "prices on now, starting later and ended");
+  const kt = RB.parseKit({ brandId: "3", psgLine: false, taglines: " One \n\n Two ", childrensData: true });
+  ok(kt.patch?.brandId === 3 && kt.patch.psgLine === false && kt.patch.taglines === '["One","Two"]' && kt.patch.childrensData === true && RB.parseKit({ brandId: "x" }).error && RB.parseKit({ brandId: "" }).patch.brandId === null, "the brand kit: brand, taglines one a line, the PSG line, children's data");
+  ok(RB.readTaglines('["a"]').join() === "a" && RB.readTaglines("bad").length === 0, "taglines read back safely");
+
   // ── Through the API (needs the dev server) ──
   const api = await run("apps-dev", async ({ db, users, login, anon, check, results: r }) => {
     const member = users.find(u => u.role === "member");
@@ -374,6 +395,47 @@ export default async () => {
       await db.devAppLog.deleteMany({ where: { appId: { in: [foyer.id, house?.id ?? 0] }, action: { in: ["launch", "cost", "domain", "edit"] }, userId: { in: users.map(u => u.id) } } });
       if (!hadSeed) { await db.devLaunchItem.deleteMany({ where: { appId: foyer.id } }); await db.setting.deleteMany({ where: { key: seededKey } }); }
       else await db.devLaunchItem.update({ where: { id: lc.items[0].id }, data: { done: lc.items[0].done, doneAt: lc.items[0].doneAt ? new Date(lc.items[0].doneAt) : null, doneBy: lc.items[0].doneBy } });
+
+      // Stage 8: rules and brand (legal versions, decisions, prices, brand kit)
+      const hadKit = await db.devApp.findUnique({ where: { id: foyer.id }, select: { brandId: true, psgLine: true, taglines: true, childrensData: true } });
+      const zb = await db.marketingBrand.create({ data: { name: "ZZ Foyer brand", color: "#123456" } });
+      try {
+        await check("member", "GET rules with the Apps tick", m("/api/apps/dev/the-foyer/rules"), 200);
+        await check("member", "add a legal version without Can act", m("/api/apps/dev/the-foyer/rules", { method: "POST", body: JSON.stringify({ type: "doc", kind: "privacy", version: "ZZ1", effectiveOn: "2026-01-01", url: "https://zz.example.test/p" }) }), 403);
+        await check("admin", "add a legal version with no link or file", admin("/api/apps/dev/the-foyer/rules", { method: "POST", body: JSON.stringify({ type: "doc", kind: "privacy", version: "ZZ1", effectiveOn: "2026-01-01" }) }), 400);
+        await check("admin", "add a legal version", admin("/api/apps/dev/the-foyer/rules", { method: "POST", body: JSON.stringify({ type: "doc", kind: "privacy", version: "ZZ1", effectiveOn: "2026-01-01", url: "https://zz.example.test/p" }) }), 201);
+        const d2 = await (await admin("/api/apps/dev/the-foyer/rules", { method: "POST", body: JSON.stringify({ type: "doc", kind: "privacy", version: "ZZ2", effectiveOn: "2026-02-01", url: "https://zz.example.test/p2", status: "draft" }) })).json();
+        let rv = await (await m("/api/apps/dev/the-foyer/rules")).json();
+        const pv = rv.docs?.filter(d => d.kind === "privacy" && d.version.startsWith("ZZ")) ?? [];
+        r.push(`${pv.length === 2 && pv.find(d => d.version === "ZZ2")?.status === "draft" ? "PASS" : "FAIL"}  both privacy versions are kept, the new one as a draft`);
+        await check("admin", "make the draft live", admin(`/api/apps/dev/the-foyer/rules/${d2.doc?.id}?type=doc`, { method: "PATCH", body: JSON.stringify({ status: "live" }) }), 200);
+        await check("admin", "change it with no type", admin(`/api/apps/dev/the-foyer/rules/${d2.doc?.id}`, { method: "PATCH", body: JSON.stringify({ status: "live" }) }), 400);
+        await check("member", "download a version with no file", m(`/api/apps/dev/the-foyer/rules/${d2.doc?.id}/file`), 404);
+        const zl = await db.devAppLog.findFirst({ where: { appId: foyer.id, action: "rules" }, orderBy: { id: "desc" } });
+        r.push(`${zl?.detail.includes("Privacy notice ZZ2") && zl.detail.includes("made live") ? "PASS" : "FAIL"}  the change is in the app's history`);
+        await check("admin", "add a decision", admin("/api/apps/dev/the-foyer/rules", { method: "POST", body: JSON.stringify({ type: "decision", title: "ZZ no PSG line", decidedOn: "2026-12-10", why: "Own brand" }) }), 201);
+        await check("admin", "add a price that ends before it starts", admin("/api/apps/dev/the-foyer/rules", { method: "POST", body: JSON.stringify({ type: "price", name: "ZZ fee", price: "£1", fromDate: "2027-02-01", untilDate: "2027-01-01" }) }), 400);
+        const zp = await (await admin("/api/apps/dev/the-foyer/rules", { method: "POST", body: JSON.stringify({ type: "price", name: "ZZ fee", price: "75p a ticket" }) })).json();
+        await check("admin", "end the price", admin(`/api/apps/dev/the-foyer/rules/${zp.price?.id}?type=price`, { method: "PATCH", body: JSON.stringify({ untilDate: "2001-01-01" }) }), 200);
+        await check("member", "link a brand without Can act", m("/api/apps/dev/the-foyer/brand", { method: "PATCH", body: JSON.stringify({ brandId: zb.id }) }), 403);
+        await check("admin", "link a brand that isn't there", admin("/api/apps/dev/the-foyer/brand", { method: "PATCH", body: JSON.stringify({ brandId: 99999999 }) }), 400);
+        const kv = await (await admin("/api/apps/dev/the-foyer/brand", { method: "PATCH", body: JSON.stringify({ brandId: zb.id, psgLine: false, taglines: "ZZ one\nZZ two", childrensData: true }) })).json();
+        r.push(`${kv.kit?.brand?.name === "ZZ Foyer brand" && kv.kit.brand.color === "#123456" && kv.kit.psgLine === false && kv.kit.taglines.join() === "ZZ one,ZZ two" && kv.kit.childrensData ? "PASS" : "FAIL"}  the brand kit links the Marketing brand, its colour, taglines and the PSG line`);
+        await check("admin", "make a Marketing brand when it has one", admin("/api/apps/dev/the-foyer/brand", { method: "POST" }), 400);
+        rv = await (await m("/api/apps/dev/the-foyer/rules")).json();
+        r.push(`${rv.decisions?.some(d => d.title === "ZZ no PSG line" && d.who) && rv.prices?.some(p => p.name === "ZZ fee" && p.untilDate === "2001-01-01") ? "PASS" : "FAIL"}  decisions and prices (with their end) read back`);
+        await check("member", "a logo that isn't the app's brand's", m("/api/apps/dev/the-foyer/brand/logo/1"), 404);
+        const zDoc = rv.docs.find(d => d.version === "ZZ1");
+        await check("admin", "remove a version", admin(`/api/apps/dev/the-foyer/rules/${zDoc?.id}?type=doc`, { method: "DELETE" }), 200);
+        await check("admin", "remove it again", admin(`/api/apps/dev/the-foyer/rules/${zDoc?.id}?type=doc`, { method: "DELETE" }), 404);
+      } finally {
+        await db.devLegalDoc.deleteMany({ where: { appId: foyer.id, version: { startsWith: "ZZ" } } });
+        await db.devDecision.deleteMany({ where: { appId: foyer.id, title: { startsWith: "ZZ" } } });
+        await db.devPrice.deleteMany({ where: { appId: foyer.id, name: { startsWith: "ZZ" } } });
+        await db.devApp.update({ where: { id: foyer.id }, data: hadKit });
+        await db.marketingBrand.deleteMany({ where: { id: zb.id } });
+        await db.devAppLog.deleteMany({ where: { appId: foyer.id, action: "rules", userId: { in: users.map(u => u.id) } } });
+      }
 
       // Stage 7: numbers, weeks spent and build weeks charged to the owning company (PSG ↔ Ticketnest Ltd)
       const TKM = "2001-03";

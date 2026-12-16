@@ -2689,6 +2689,7 @@ model MarketingBrand {
   sharers        MarketingBrand[]         @relation("BrandAccounts")
   pressReleases  MarketingPressRelease[]
   awards         MarketingAward[]
+  devApps        DevApp[] // Apps development stage 8: apps whose brand kit this is
 }
 
 // The Marketing record (stage 1d): who approved, sent back, changed or cancelled what, and (from
@@ -9514,6 +9515,76 @@ model DevApp {
   costLinks      DevAppCost[]
   domainRows     DevDomain[]
   numbers        DevAppNumber[]
+  // Apps development stage 8 (15 Dec 2026): Rules and brand. Its Marketing brand (logos and colour come from there),
+  // whether it carries "A Production Solutions Group product", its taglines (JSON list), and whether it holds
+  // children's data (then a DPIA is needed)
+  brandId        Int?
+  brand          MarketingBrand? @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  psgLine        Boolean   @default(true)
+  taglines       String    @default("[]")
+  childrensData  Boolean   @default(false)
+  legalDocs      DevLegalDoc[]
+  decisions      DevDecision[]
+  prices         DevPrice[]
+}
+
+// Apps development stage 8 (15 Dec 2026): one version of an app's legal document (privacy, terms, cookies,
+// accessibility, data processing, DPIA, App Store listing). The text lives on the app's own site; the Hub keeps
+// the version, the date it took effect, the link and (optionally) the file. Older versions stay as history.
+model DevLegalDoc {
+  id          Int      @id @default(autoincrement())
+  appId       Int
+  app         DevApp   @relation(fields: [appId], references: [id], onDelete: Cascade)
+  kind        String // privacy | terms | cookies | accessibility | dataprocessing | dpia | appstore | other
+  title       String? // e.g. "Holding page"
+  version     String
+  effectiveOn String // YYYY-MM-DD
+  status      String   @default("live") // live | draft
+  url         String?
+  note        String?
+  fileName    String?
+  fileMime    String?
+  fileSize    Int?
+  fileKey     String? // in R2
+  fileData    String? // base64 when R2 isn't set up
+  addedBy     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([appId, kind])
+}
+
+// Apps development stage 8 (15 Dec 2026): an app's decisions log
+model DevDecision {
+  id        Int      @id @default(autoincrement())
+  appId     Int
+  app       DevApp   @relation(fields: [appId], references: [id], onDelete: Cascade)
+  decidedOn String // YYYY-MM-DD
+  title     String
+  why       String?
+  who       String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([appId])
+}
+
+// Apps development stage 8 (15 Dec 2026): an app's prices and fees, as words (e.g. "75p a ticket + 2.5%"); an
+// ended price stays as history
+model DevPrice {
+  id        Int      @id @default(autoincrement())
+  appId     Int
+  app       DevApp   @relation(fields: [appId], references: [id], onDelete: Cascade)
+  name      String
+  price     String
+  fromDate  String?
+  untilDate String?
+  note      String?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([appId])
 }
 
 // Apps development stage 7 (15 Dec 2026): an app's numbers for a month, typed in (apps with a live feed show theirs

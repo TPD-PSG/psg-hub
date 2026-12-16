@@ -134,3 +134,24 @@ Same door as the rest of the space: admins and PSG staff with the Apps tick may 
 2 Roadmaps · 3 Work board and briefs · 4 Dev schedule and Hub notices · 5 Bugs, feedback, support, releases ·
 6 Launch and money · 7 Numbers and dev recharge · 8 Rules and brand · 9 Health and renewals · 10 Ideas inbox and
 links · 11 Ask Claude panel (needs an Anthropic API key and spend cap) · 12 PSG Hub connector (needs custom connectors).
+
+## Stage 8 (15 Dec 2026): rules and brand
+
+- Toby's answers (15 Dec): each legal document version is a record (version, date it took effect, link to the live
+  page, optional file); the words stay on each app's own site. Claude fills in what it finds on the launching apps'
+  sites; anything missing shows as "Not written yet". The brand kit uses the app's Marketing brand (logos and colour
+  come from there); taglines, the PSG line and the app icon stay on the app.
+- New tables `DevLegalDoc`, `DevDecision`, `DevPrice`; `DevApp.brandId` (→ `MarketingBrand`), `psgLine`, `taglines`
+  (JSON list), `childrensData`. Pure rules in `lib/devRulesCore.ts`, server in `lib/devRules.ts`, tab in
+  `components/apps/DevRules.tsx`. Routes: `/api/apps/dev/<key>/rules` (GET; POST `type` doc|decision|price, a doc as
+  JSON or a form with its file), `/rules/<id>?type=…` (PATCH, DELETE), `/rules/<id>/file`, `/brand` (PATCH the kit;
+  POST makes a Marketing brand), `/brand/logo/<assetId>` (only a logo of the app's own brand, never SVG).
+- The current version of a kind is the latest live one already in effect; later ones show as Waiting, drafts as
+  Draft, the rest as history. Privacy and terms are needed once an app is launching or live, a DPIA when it holds
+  children's data. All apps lists what's missing.
+- Found on the sites on 15 Dec and put in by the migration: Ticketnest privacy (holding page, "Last updated December
+  2026"); Stagestruck privacy (15 Dec), terms and data processing (13 Dec), all placeholders. Not found: Ticketnest
+  terms, and Stagecycle privacy and terms (its /privacy and /terms ask you to sign in). The live apps too: PSG Hub
+  privacy (10 Dec) and terms (the latest Admin › Terms version, if there is one); Stage Door privacy (15 Dec) and
+  customer terms (14 Dec), dated from their last change in its code as the pages show no date. Brands linked: x-over, Night
+  Run, Stagecycle, PSG Hub → PSG. Ticketnest doesn't carry the PSG line; Stagestruck holds children's data.

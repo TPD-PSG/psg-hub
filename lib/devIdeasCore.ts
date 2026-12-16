@@ -26,7 +26,7 @@ export function ideaScore(i: { fit: number | null; effort: number | null; revenu
 export type IdeaView = {
   id: number; appKey: string | null; appName: string | null; title: string; detail: string | null; fromName: string | null; mine?: boolean;
   fit: number | null; effort: number | null; revenue: number | null; score: number | null;
-  decision: IdeaDecision; decisionNote: string | null; decidedBy: string | null; decidedAt: string | null;
+  decision: IdeaDecision; decisionNote: string | null; decidedBy: string | null; decidedAt: string | null; aiNote?: string | null;
   roadmapItemId: number | null; newAppKey: string | null; newAppName: string | null; createdAt: string;
 };
 

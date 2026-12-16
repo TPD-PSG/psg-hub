@@ -1,5 +1,13 @@
 [
  {
+  "key": "apps-dev-ask-claude",
+  "shippedAt": "2026-12-19T04:10:00.000Z",
+  "area": "hub",
+  "link": "/apps",
+  "title": "PSG Apps: Ask Claude to plan",
+  "summary": "Each app's page now has an Ask Claude button. Claude reads that app's roadmap, work, bugs and feedback and suggests changes: for example, it can split a roadmap item into work items, one per build stage, each with an estimate and a brief. You choose Add all, pick some, or Discard; nothing changes until you add it, and every added item shows in the app's history as via Claude, with who approved it. There's also Ask Claude on the Dev schedule (plan the next month) and on each idea (a first score and competitors). Only people who can act in the apps can use it, and it stops at £25 a month."
+ },
+ {
   "key": "apps-dev-ideas-and-links",
   "shippedAt": "2026-12-19T04:00:00.000Z",
   "area": "hub",

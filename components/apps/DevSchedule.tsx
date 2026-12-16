@@ -10,6 +10,7 @@ import {
   type BlockKind, type BlockView, type ClosedWeekView, type DevAppView, type NoticeView, type WorkItemView,
 } from "@/lib/devAppsCore";
 import { AppIcon } from "@/components/apps/DevAppsViews";
+import { AskClaude } from "@/components/apps/DevClaude";
 import { SidePanel, btnGhost, btnGhostStyle, btnSolid, btnSolidStyle, card, inputCls, inputStyle, muted, bad } from "@/components/apps/AppsUi";
 import { londonToday } from "@/lib/today";
 
@@ -76,6 +77,11 @@ export function DevSchedule({ apps, initial, notices: firstNotices, canManage, b
           <button type="button" onClick={() => go(-4)} className={btnGhost} style={btnGhostStyle} aria-label="Four weeks earlier"><ChevronLeft size={14} aria-hidden /></button>
           <button type="button" onClick={() => void load(thisWeek)} className={btnGhost} style={btnGhostStyle}>This week</button>
           <button type="button" onClick={() => go(4)} className={btnGhost} style={btnGhostStyle} aria-label="Four weeks later"><ChevronRight size={14} aria-hidden /></button>
+          {canManage && <AskClaude scope="schedule" title="Ask Claude to plan the schedule" fromWeek={sched.weeks[0]} names={Object.fromEntries(apps.map(a => [a.key, a.name]))} onAdded={() => void load()} ghost
+            presets={[
+              { label: "Plan the next month", question: "Plan the next four weeks of development: which app gets each week, using the ready work and each app's Now items. Pencil in anything uncertain." },
+              { label: "Plan the next eight weeks", question: "Plan the next eight weeks of development across the apps, keeping launches on target. Pencil in anything uncertain." },
+            ]} />}
           <label className="text-sm flex items-center gap-1.5 ml-2" style={muted}><input type="checkbox" checked={onlyBusy} onChange={e => setOnlyBusy(e.target.checked)} /> Only apps with time booked</label>
         </div>
       </header>

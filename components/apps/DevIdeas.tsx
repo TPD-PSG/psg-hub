@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Lightbulb, Plus, Trash2 } from "lucide-react";
 import { DEV_GROUPS, type DevAppView, type DevGroup } from "@/lib/devAppsCore";
 import { IDEA_DECISIONS, SCORE_WORDS, decisionLabel, ideaScore, sidesFor, type AppLinkView, type IdeaDecision, type IdeaView } from "@/lib/devIdeasCore";
+import { AskClaude } from "@/components/apps/DevClaude";
 import { Panel, SidePanel, bad, btnGhost, btnGhostStyle, btnSolid, btnSolidStyle, card, good, inputCls, inputStyle, muted } from "@/components/apps/AppsUi";
 
 async function call(url: string, method: string, body?: unknown) {
@@ -151,7 +152,8 @@ export function IdeasPage({ initial, apps, canManage, base, openId }: { initial:
       {current && <IdeaPanel key={current.id} idea={current} apps={apps} base={base} canManage={canManage} busy={busy} error={error} onClose={() => { setOpen(null); setError(null); }}
         onScore={b => void run(`/api/apps/dev/ideas/${current.id}`, "PATCH", b)}
         onDecide={b => void run(`/api/apps/dev/ideas/${current.id}`, "PATCH", b)}
-        onDelete={() => void run(`/api/apps/dev/ideas/${current.id}`, "DELETE", undefined, true)} />}
+        onDelete={() => void run(`/api/apps/dev/ideas/${current.id}`, "DELETE", undefined, true)}
+        onRefresh={() => void fetch("/api/apps/dev/ideas").then(r => r.json()).then(j => { if (Array.isArray(j.ideas)) setIdeas(j.ideas); }).catch(() => {})} />}
     </div>
   );
 }
@@ -180,7 +182,7 @@ function IdeaFields({ f, setF, apps }: { f: { title: string; detail: string; app
   </>;
 }
 
-function IdeaPanel({ idea, apps, base, canManage, busy, error, onClose, onScore, onDecide, onDelete }: { idea: IdeaView; apps: { key: string; name: string }[]; base: string; canManage: boolean; busy: boolean; error: string | null; onClose: () => void; onScore: (b: Record<string, unknown>) => void; onDecide: (b: Record<string, unknown>) => void; onDelete: () => void }) {
+function IdeaPanel({ idea, apps, base, canManage, busy, error, onClose, onScore, onDecide, onDelete, onRefresh }: { idea: IdeaView; apps: { key: string; name: string }[]; base: string; canManage: boolean; busy: boolean; error: string | null; onClose: () => void; onRefresh: () => void; onScore: (b: Record<string, unknown>) => void; onDecide: (b: Record<string, unknown>) => void; onDelete: () => void }) {
   const [note, setNote] = useState(idea.decisionNote ?? "");
   const [group, setGroup] = useState<DevGroup | "">("");
   const [edit, setEdit] = useState(false);
@@ -233,7 +235,9 @@ function IdeaPanel({ idea, apps, base, canManage, busy, error, onClose, onScore,
           </>}
           {!canManage && idea.decisionNote && <p className="text-sm m-0" style={{ color: "#DCE2F5" }}>{idea.decisionNote}</p>}
         </section>
-        <p className="text-xs m-0" style={muted}>Ask Claude for a first score and competitors comes with the Ask Claude panel.</p>
+        {idea.aiNote && <section aria-label="Claude's first look"><h3 className="text-sm font-bold text-white m-0 mb-1">Claude&apos;s first look</h3><p className="text-xs m-0 whitespace-pre-wrap" style={{ color: "#DCE2F5" }}>{idea.aiNote}</p></section>}
+        {canManage && <AskClaude scope="idea" ideaId={idea.id} ghost title={`Ask Claude: ${idea.title}`} buttonLabel="Ask Claude for a first score and competitors" onAdded={onRefresh}
+          presets={[{ label: "First score and competitors", question: "Give this idea a first score on fit, effort and revenue, and name the main competitors." }]} />}
         {error && <p role="alert" className="text-sm m-0" style={bad}>{error}</p>}
         {canManage && <button type="button" disabled={busy} onClick={() => { if (confirm(`Remove "${idea.title}"?`)) onDelete(); }} className={btnGhost} style={{ ...btnGhostStyle, color: "#FFB4A8" }}><Trash2 size={13} aria-hidden /> Remove</button>}
       </div>

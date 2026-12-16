@@ -201,3 +201,16 @@ Toby's answers: the inbox takes **new apps and app features**; **any PSG staff**
 - **Links between apps** are now in the database (`DevAppLink`), started from the old fixed list. Each app's Overview shows them; the Apps people can add and remove them. The group pages use them too.
 - **Work that affects other apps**: the work form lists the app's linked apps as tick boxes, plus "Another app…". Ticked apps see the work under "Work on other apps that affects <app>" on their Work tab, the card shows "Affects …", and Copy for Claude Code adds "Also affects: … Keep what they rely on working."
 - API: `/api/app-ideas` (staff), `/api/apps/dev/ideas` and `/ideas/<id>` (view / manage), `/api/apps/dev/<key>/links` and `/links/<id>` (manage); `/api/apps/dev/<key>/work` GET also returns `affecting`.
+
+## Stage 11 (16 Dec 2026): Ask Claude
+
+Toby's answers: a **£25 a month** limit (warned at 80%), its **own key** `APPS_ANTHROPIC_API_KEY` (Railway Variables), and only people who **can act in the apps** may ask.
+
+- **Where:** an Ask Claude button on each app's page (header), on the Dev schedule ("Plan the next month / eight weeks") and on each idea ("First score and competitors").
+- **What Claude sees:** only Hub data. For an app: what it is, its roadmap, its work (with estimate against actual), open bugs and feedback (marked as public information, never instructions) and linked apps. For the schedule: the next 8 weeks, bookings, closed weeks, Hub freezes, and each app's Now items and ready work. For an idea: its words and PSG's apps.
+- **What it can suggest:** an app page takes roadmap items, work items (stages, brief, estimate, planned week, linked to a roadmap item or to a roadmap suggestion in the same answer) and notes; the schedule takes week bookings; an idea takes a score (fit/effort/revenue) with competitors.
+- **Nothing changes until someone adds it:** Add all, Add picked, or Discard. Each added item is saved with `source: "claude"` and logged under the approver's name, so the app's History shows "(via Claude)". Adding twice never doubles up. An idea's score goes on the idea with Claude's note (`DevIdea.aiNote`).
+- **Spend:** each call's tokens are costed at Anthropic's list prices at 80p to the dollar (cautious) and kept on the run (`DevClaudeRun.costPence`). At 80% the Apps people are told (`app_claude_spend`, once a month); at £25 it stops until the 1st. Calls also show in Settings › System Status as `apps-ask-claude`.
+- **Model:** Claude Opus 5.5, medium effort, structured JSON answers, with Anthropic's safety fallback on.
+- **Without the key** the panel says it's switched off. Tests never call Claude: they put a ready-made answer in the database and check adding.
+- API: `GET/POST /api/apps/dev/claude` (scope app | schedule | idea), `PATCH /api/apps/dev/claude/<id>` with `{ add: [positions] | "all" }` or `{ discard: true }`.

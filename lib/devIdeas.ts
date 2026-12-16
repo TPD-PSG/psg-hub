@@ -52,7 +52,7 @@ const toIdea = (r: IdeaRow, viewer?: number): IdeaView => ({
   ...(viewer !== undefined ? { mine: r.fromUserId === viewer } : {}),
   fit: r.fit, effort: r.effort, revenue: r.revenue, score: ideaScore(r),
   decision: (["new", "go", "parked", "no"].includes(r.decision) ? r.decision : "new") as IdeaDecision, decisionNote: r.decisionNote, decidedBy: r.decidedBy,
-  decidedAt: r.decidedAt?.toISOString() ?? null, roadmapItemId: r.roadmapItemId, newAppKey: r.newApp?.key ?? null, newAppName: r.newApp?.name ?? null, createdAt: r.createdAt.toISOString(),
+  decidedAt: r.decidedAt?.toISOString() ?? null, aiNote: viewer === undefined ? r.aiNote : null, roadmapItemId: r.roadmapItemId, newAppKey: r.newApp?.key ?? null, newAppName: r.newApp?.name ?? null, createdAt: r.createdAt.toISOString(),
 });
 
 export async function listIdeas(): Promise<IdeaView[]> {

@@ -30,6 +30,9 @@ type BaseOptions = {
   effort?: Effort;
   // Which feature this is for, for the usage record (Hub Settings → System Status)
   feature?: string;
+  // Apps stage 11: a client with its own key (Ask Claude uses APPS_ANTHROPIC_API_KEY), and the call's tokens
+  client?: Anthropic;
+  onUsage?: (model: string, usage: Anthropic.Beta.BetaUsage) => void;
 };
 
 /** Record a call's tokens by feature (audit round 2). Never throws: a usage row mustn't break the job. */
@@ -47,7 +50,7 @@ function recordUsage(feature: string, model: string, usage: Anthropic.Beta.BetaU
 // Sends the request as a stream (no HTTP timeouts on long replies) and checks why it stopped.
 async function run(opts: BaseOptions & { format?: Anthropic.Beta.BetaJSONOutputFormat }) {
   const usesFallback = opts.model !== "claude-haiku-5-5"; // Haiku has no server-side fallback
-  const stream = claude.beta.messages.stream({
+  const stream = (opts.client ?? claude).beta.messages.stream({
     model: opts.model,
     max_tokens: opts.maxTokens ?? 16000,
     ...(opts.system ? { system: opts.system } : {}),
@@ -61,6 +64,7 @@ async function run(opts: BaseOptions & { format?: Anthropic.Beta.BetaJSONOutputF
   });
   const message = await stream.finalMessage();
   recordUsage(opts.feature ?? "other", message.model ?? opts.model, message.usage, message.stop_reason !== "refusal" && message.stop_reason !== "max_tokens");
+  if (message.usage) opts.onUsage?.(message.model ?? opts.model, message.usage);
 
   if (message.stop_reason === "refusal") {
     throw new ClaudeOutputError("Claude declined to process this document.", "refusal");

@@ -9548,6 +9548,7 @@ model DevApp {
   linksIn         DevAppLink[] @relation("DevLinkTo")
   ideas           DevIdea[]    @relation("DevIdeaApp")
   fromIdeas       DevIdea[]    @relation("DevIdeaNewApp")
+  claudeRuns      DevClaudeRun[]
 }
 
 // Apps development stage 10 (16 Dec 2026): which app feeds which (e.g. Ticketnest → The Foyer), editable; shown
@@ -9585,10 +9586,38 @@ model DevIdea {
   roadmapItemId Int? // what Go made (no foreign key: removing it later leaves the idea)
   newAppId      Int?
   newApp        DevApp?   @relation("DevIdeaNewApp", fields: [newAppId], references: [id], onDelete: SetNull)
+  aiNote        String? // stage 11: Claude's first look (competitors, why the scores), once added
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
   @@index([decision, createdAt])
+}
+
+// Apps development stage 11 (16 Dec 2026): one question to Ask Claude and what it suggested. Nothing changes in
+// the Hub until someone adds suggestions; each added one records that it came from Claude and who approved it.
+model DevClaudeRun {
+  id          Int       @id @default(autoincrement())
+  scope       String // app | schedule | idea
+  appId       Int?
+  app         DevApp?   @relation(fields: [appId], references: [id], onDelete: Cascade)
+  ideaId      Int?
+  question    String
+  answer      String? // Claude's short reply
+  suggestions String    @default("[]") // JSON list; each gets addedId once added
+  status      String    @default("open") // open | done | discarded | failed
+  error       String?
+  model       String?
+  inputTokens  Int      @default(0)
+  outputTokens Int      @default(0)
+  costPence   Int       @default(0) // estimated, in pence
+  userId      Int?
+  userName    String?
+  decidedBy   String?
+  decidedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([appId, createdAt])
+  @@index([createdAt])
 }
 
 // Apps development stage 9 (16 Dec 2026): one app's checks on one day (London), for uptime and the status page

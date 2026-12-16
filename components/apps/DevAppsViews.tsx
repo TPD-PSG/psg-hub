@@ -16,6 +16,7 @@ import { NumbersTab } from "@/components/apps/DevNumbers";
 import { RulesTab } from "@/components/apps/DevRules";
 import { HealthTab } from "@/components/apps/DevHealth";
 import { LinksPanel } from "@/components/apps/DevIdeas";
+import { AskClaude } from "@/components/apps/DevClaude";
 import { sidesFor, type AppLinkView } from "@/lib/devIdeasCore";
 import type { HealthTabView } from "@/lib/devHealthCore";
 import type { RulesView } from "@/lib/devRulesCore";
@@ -283,6 +284,12 @@ export function AppPage({ initial, apps, history: firstHistory, canManage, base,
           </div>
         </div>
         <div className="flex items-center gap-2"><StageChip stage={app.stage} />
+          {canManage && <AskClaude scope="app" appKey={app.key} title={`Ask Claude about ${app.name}`} roadmap={roadmap.map(r => ({ id: r.id, title: r.title, column: r.column }))} onAdded={() => window.location.reload()}
+            presets={[
+              { label: "Split a roadmap item into work items", question: "Split the roadmap item {item} into work items: one per build stage, in order, each with an estimate and a short build brief.", pickRoadmap: true },
+              { label: "Suggest roadmap items from bugs and feedback", question: "Look at the open bugs and feedback and suggest roadmap items for anything that needs more than a quick fix." },
+              { label: "What should we build next?", question: "What should we build next for this app, and why? Suggest roadmap items for the Now and Next columns." },
+            ]} />}
           {canManage && <button type="button" onClick={() => void change({ pinned: !app.pinned })} disabled={busy} className={btnGhost} style={btnGhostStyle} aria-pressed={app.pinned}>
             {app.pinned ? <><PinOff size={14} aria-hidden /> Unpin</> : <><Pin size={14} aria-hidden /> Pin to menu</>}
           </button>}

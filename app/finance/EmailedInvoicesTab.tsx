@@ -44,6 +44,21 @@ const toFields = (i: Inv): Fields => ({
 });
 const BOX_SHORT: Record<MailboxKey, string> = { finance: "Overheads", project: "Projects", workshop: "Workshop" };
 
+type SortKey = "in-old" | "in-new" | "issue-new" | "issue-old" | "due-soon" | "from" | "gross-high" | "gross-low";
+// a blank date or amount goes to the bottom whichever way round
+const cmpStr = (a: string | null | undefined, b: string | null | undefined, dir: 1 | -1) => (!a && !b ? 0 : !a ? 1 : !b ? -1 : a < b ? -dir : a > b ? dir : 0);
+const cmpNum = (a: number | null, b: number | null, dir: 1 | -1) => (a == null && b == null ? 0 : a == null ? 1 : b == null ? -1 : (a - b) * dir);
+const SORTS: Record<SortKey, { label: (done: boolean) => string; by: (x: Inv, y: Inv, at: (i: Inv) => string) => number }> = {
+  "in-old": { label: d => (d ? "Done: oldest first" : "Came in: oldest first"), by: (x, y, at) => cmpStr(at(x), at(y), 1) },
+  "in-new": { label: d => (d ? "Done: newest first" : "Came in: newest first"), by: (x, y, at) => cmpStr(at(x), at(y), -1) },
+  "issue-new": { label: () => "Invoice date: newest first", by: (x, y) => cmpStr(x.issueDate, y.issueDate, -1) },
+  "issue-old": { label: () => "Invoice date: oldest first", by: (x, y) => cmpStr(x.issueDate, y.issueDate, 1) },
+  "due-soon": { label: () => "Due date: soonest first", by: (x, y) => cmpStr(x.dueDate, y.dueDate, 1) },
+  from: { label: () => "Who it's from: A to Z", by: (x, y) => (x.supplier ?? x.fromName ?? x.fromAddress ?? "~").localeCompare(y.supplier ?? y.fromName ?? y.fromAddress ?? "~", "en-GB", { sensitivity: "base" }) },
+  "gross-high": { label: () => "Amount: highest first", by: (x, y) => cmpNum(x.gross, y.gross, -1) },
+  "gross-low": { label: () => "Amount: lowest first", by: (x, y) => cmpNum(x.gross, y.gross, 1) },
+};
+
 export default function EmailedInvoicesTab({ onFiled }: { onFiled?: () => void }) {
   const [view, setView] = useState<"waiting" | "done">("waiting");
   const [list, setList] = useState<Inv[] | null>(null);
@@ -74,7 +89,16 @@ export default function EmailedInvoicesTab({ onFiled }: { onFiled?: () => void }
   }, [view, qNow]);
   useEffect(() => { void load(); }, [load]); // eslint-disable-line react-hooks/set-state-in-effect -- loads the list for the view chosen
 
-  const shown = useMemo(() => (list ?? []).filter(i => only === "all" || i.mailbox === only), [list, only]);
+  // Which order (16 Dec 2026, Toby): oldest or newest first by when it came in (or was done), by the
+  // invoice's own date or due date, by who it's from, or by amount
+  const [sortPick, setSort] = useState<SortKey | null>(null);
+  const sort: SortKey = sortPick ?? (view === "done" ? "in-new" : "in-old"); // as before until one's picked
+  const shown = useMemo(() => {
+    const rows = (list ?? []).filter(i => only === "all" || i.mailbox === only);
+    const at = (i: Inv) => (view === "waiting" ? i.receivedAt : i.doneAt ?? i.receivedAt);
+    const by = SORTS[sort].by;
+    return [...rows].sort((x, y) => by(x, y, at) || y.id - x.id);
+  }, [list, only, sort, view]);
   const anyOn = boxes.some(b => b.on);
   const done = () => { setOpenId(null); void load(); onFiled?.(); };
   // Set several aside at once (6 Dec 2026): statements, junk, duplicates. Only what's showing counts.
@@ -156,6 +180,10 @@ export default function EmailedInvoicesTab({ onFiled }: { onFiled?: () => void }
             </button>
           ))}
         </div>
+        <label className="flex items-center gap-1 text-xs" style={muted}>Order
+          <select value={sort} onChange={e => setSort(e.target.value as SortKey)} className="rounded px-2 py-1 text-xs text-white border" style={{ backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" }}>
+            {(Object.keys(SORTS) as SortKey[]).map(k => <option key={k} value={k}>{SORTS[k].label(view === "done")}</option>)}
+          </select></label>
         <label className="ml-auto w-full sm:w-72"><span className="sr-only">Search emailed invoices</span>
           <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search who from, invoice no., PO, amount…" className="w-full rounded px-2.5 py-1.5 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500" style={{ backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" }} />
         </label>

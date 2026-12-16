@@ -8,5 +8,5 @@ export const metadata = { title: "Staffing coster · PSG Hub" };
 export default async function CosterPage({ params }: { params: Promise<{ id: string; costerId: string }> }) {
   const { id, costerId } = await params;
   if (!/^\d+$/.test(id) || !/^\d+$/.test(costerId)) notFound();
-  return <div className="max-w-[1600px] mx-auto px-4 py-6"><CosterEditor productionId={Number(id)} costerId={Number(costerId)} /></div>;
+  return <div className="w-full px-4 sm:px-6 py-6"><CosterEditor productionId={Number(id)} costerId={Number(costerId)} /></div>;
 }

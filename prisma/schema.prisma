@@ -2197,6 +2197,8 @@ model ProjectionVersion {
   firstWeek    DateTime // Monday of the first week
   weeks        Int
   weekNotes    String            @default("[]") // [{ label, week, text }]: which show lands when
+  // 16 Dec 2026 (Toby: "can i add notes to the P&L too"): { rows: { [Sage code or row]: text }, months: { [0–11]: text } }
+  plNotes      String?
   createdById  Int?
   createdBy    User?             @relation("ProjectionVersionBy", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt    DateTime          @default(now())

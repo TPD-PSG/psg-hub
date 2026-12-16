@@ -63,6 +63,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
     groupCompanies: companies.filter(c => c.id !== v.projection.entityId).map(c => ({ id: c.id, name: c.label })),
     weeks: grid.dates,
     notes: parseArr(v.weekNotes, []),
+    plNotes: plNotesOf(v.plNotes),
     lines: v.lines.map(l => {
       const g = byLine.get(l.id)!;
       const r = ruleOf(l);
@@ -94,6 +95,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   });
 }
 
+const plNotesOf = (raw: string | null) => { try { const o = JSON.parse(raw ?? "{}") as { rows?: Record<string, string>; months?: Record<string, string> }; return { rows: o.rows ?? {}, months: o.months ?? {} }; } catch { return { rows: {}, months: {} }; } };
 const WEEK_NOTE = "Note"; // the label of a note typed in the Hub (imported ones keep their workbook row's name)
 
 export async function PATCH(req: NextRequest, ctx: Ctx) {
@@ -127,7 +129,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   }
   // a signed-off version: only its name, the warning levels and main can change; the year's shared figures
   // are locked while any version of it is signed off
-  const VERSION_KEYS = ["weekNote", "openingBalance", "openingVat", "vatWorked", "depYears", "depOpening", "aia", "yearEndTyped", "debtorDays", "creditorDays"];
+  const VERSION_KEYS = ["plNote", "weekNote", "openingBalance", "openingVat", "vatWorked", "depYears", "depOpening", "aia", "yearEndTyped", "debtorDays", "creditorDays"];
   const YEAR_KEYS = ["followOn", "startsFrom", "vatStagger", "associated", "startBalances", "staffRates", "eaClaim", "ctAuto", "lossesBrought"];
   if (VERSION_KEYS.some(k => b[k] !== undefined)) { const locked = await lockCheck(v.id); if (locked) return locked; }
   if (YEAR_KEYS.some(k => b[k] !== undefined)) { const locked = await lockCheck(v.id, true); if (locked) return locked; }
@@ -144,6 +146,20 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     if (text) notes.push({ label: WEEK_NOTE, week, text });
     notes.sort((x, y) => x.week - y.week);
     await prisma.projectionVersion.update({ where: { id: v.id }, data: { weekNotes: JSON.stringify(notes) } });
+    return NextResponse.json({ ok: true });
+  }
+  // a note on the P&L (16 Dec 2026): { plNote: { row: "4000" } | { month: 0–11 }, text }; empty text removes it
+  if (b.plNote !== undefined) {
+    const n = b.plNote as { row?: unknown; month?: unknown; text?: unknown } | null;
+    const row = typeof n?.row === "string" && n.row.trim() ? n.row.trim().slice(0, 60) : null;
+    const month = n?.month !== undefined && n?.month !== null ? Number(n.month) : null;
+    if (!row && !(month != null && Number.isInteger(month) && month >= 0 && month <= 11)) return NextResponse.json({ error: "Say which row or month the note is for" }, { status: 400 });
+    const now = await prisma.projectionVersion.findUnique({ where: { id: v.id }, select: { plNotes: true } });
+    const notes = plNotesOf(now?.plNotes ?? null);
+    const text = String(n?.text ?? "").trim().slice(0, 1000);
+    const bag = row ? notes.rows : notes.months, key = row ?? String(month);
+    if (text) bag[key] = text; else delete bag[key];
+    await prisma.projectionVersion.update({ where: { id: v.id }, data: { plNotes: JSON.stringify(notes) } });
     return NextResponse.json({ ok: true });
   }
   // the year's main version (13 Dec 2026)

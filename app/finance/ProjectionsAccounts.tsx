@@ -8,6 +8,7 @@ import { fmtMoney } from "@/lib/format";
 import { ASSETS, GROUP_LABELS, LIABILITIES, MONTH_NAMES, TYPED_GROUPS, type Group } from "@/lib/projectionsPL";
 import { FollowOn, type Follow } from "./ProjectionsFollow";
 import { useGridHover } from "./useGridHover";
+import { promptDialog } from "@/components/Dialogs";
 
 type PLRow = { code: string; months: number[]; total: number; lines: number[] };
 type PLSection = { key: "sales" | "cos" | "overheads"; rows: PLRow[]; months: number[]; total: number };
@@ -28,7 +29,8 @@ export type PLSettings = {
   ctAuto?: boolean; lossesBrought?: number;
 };
 type V = {
-  id: number; canEdit: boolean; parts: { id: number; name: string }[]; lines: { id: number; name: string }[];
+  id: number; canEdit: boolean; parts: { id: number; name: string }[]; lines: { id: number; name: string; note?: string | null }[];
+  plNotes?: { rows: Record<string, string>; months: Record<string, string> };
   pl: { all: PL; parts: Record<string, PL> }; bs: BS; plSettings: PLSettings; nominalNames: Record<string, string>;
   settings: { openingBalance: number; openingVat: number; startsFrom?: string | null };
   follow?: Follow;
@@ -97,14 +99,30 @@ export function PLView({ v, onChanged }: { v: V; onChanged?: () => Promise<void>
   const nameBg = { backgroundColor: "var(--psg-card-bg)" };
   // a projection that starts part-way through the year (16 Dec 2026) only shows its months from the start
   const fromMonth = v.settings.startsFrom ? (Number(v.settings.startsFrom.slice(5, 7)) + 8) % 12 : 0;
-  const row = (label: React.ReactNode, months: (number | null)[], total: number | null, o: { strong?: boolean; sign?: boolean; key?: string; title?: string } = {}) => (
+  // notes on the P&L (16 Dec 2026): one per row (Sage code) and one per month
+  const notes = v.plNotes ?? { rows: {}, months: {} };
+  const short = (t: string, n: number) => (t.length > n ? `${t.slice(0, n)}…` : t);
+  const editNote = async (what: { row: string } | { month: number }, label: string, now: string | undefined) => {
+    const text = await promptDialog(`Note for ${label}${now ? ` (now: "${now}")` : ""}. Leave it empty to remove the note.`, { confirmLabel: "Save", optional: true, placeholder: "e.g. PM fees: Jack and the Beanstalk and Curious Incident" });
+    if (text === null) return;
+    const e = await patch(v.id, { plNote: { ...what, text } });
+    setErr(e ?? ""); if (!e) await onChanged?.();
+  };
+  const noteChip = (noteKey: string, label: string) => {
+    const t = notes.rows[noteKey];
+    if (!t && !v.canEdit) return null;
+    const chip = t ? <span className="ml-2 rounded px-1 font-normal" style={{ backgroundColor: "rgba(251,191,36,0.15)", color: "#fbbf24" }}>{short(t, 40)}</span> : <span className="ml-2 font-normal opacity-40">+ note</span>;
+    return v.canEdit ? <button type="button" onClick={() => void editNote({ row: noteKey }, label, t)} className="hover:underline" title={t ?? "Add a note"} aria-label={t ? `Note for ${label}: ${t}` : `Add a note for ${label}`}>{chip}</button> : <span title={t}>{chip}</span>;
+  };
+  const row = (label: React.ReactNode, months: (number | null)[], total: number | null, o: { strong?: boolean; sign?: boolean; key?: string; title?: string; note?: { key: string; label: string } } = {}) => (
     <tr key={o.key} className="border-t" style={border}>
-      <th scope="row" className={`sticky left-0 px-3 py-1 text-left whitespace-nowrap ${o.strong ? "font-semibold text-white" : "font-normal"}`} style={nameBg} title={o.title}>{label}</th>
+      <th scope="row" className={`sticky left-0 px-3 py-1 text-left whitespace-nowrap ${o.strong ? "font-semibold text-white" : "font-normal"}`} style={nameBg} title={o.title}>{label}{o.note && noteChip(o.note.key, o.note.label)}</th>
       {months.map((n, i) => i < fromMonth ? null : <td key={i} className={`px-2 py-1 text-right tabular-nums ${o.strong ? "font-semibold" : ""}`} style={{ color: o.sign && n != null && n < 0 ? red : o.strong ? "#fff" : undefined }}>{cell(n)}</td>)}
       <td className={`px-3 py-1 text-right tabular-nums ${o.strong ? "font-semibold" : ""}`} style={{ color: o.sign && total != null && total < 0 ? red : "#fff" }}>{total == null ? "" : cell(total) || "–"}</td>
     </tr>
   );
-  const lineNames = (r: PLRow) => r.lines.map(id => v.lines.find(l => l.id === id)?.name).filter(Boolean).join(", ");
+  // hover a row: the cash lines in it, with their notes
+  const lineNames = (r: PLRow) => r.lines.map(id => v.lines.find(l => l.id === id)).filter(Boolean).map(l => (l!.note ? `${l!.name}: ${l!.note}` : l!.name)).join("\n");
   const gridRef = useGridHover();
   return (
     <div className="space-y-3">
@@ -163,11 +181,28 @@ export function PLView({ v, onChanged }: { v: V; onChanged?: () => Promise<void>
             <th scope="col" className="sticky left-0 px-3 py-1.5 text-left font-medium min-w-[16rem]" style={nameBg}>Sage code</th>
             {MONTH_NAMES.map((m, i) => i < fromMonth ? null : <th key={m} scope="col" className="px-2 py-1.5 text-right font-medium">{m}</th>)}
             <th scope="col" className="px-3 py-1.5 text-right font-medium">Year</th>
-          </tr></thead>
+          </tr>
+          {(v.canEdit || Object.keys(notes.months).length > 0) && (
+            <tr style={muted}>
+              <td className="sticky left-0 px-3 pb-1 text-[11px]" style={nameBg}>Month notes{v.canEdit ? " (click to add or change)" : ""}</td>
+              {MONTH_NAMES.map((m, i) => {
+                if (i < fromMonth) return null;
+                const t = notes.months[String(i)];
+                const body = t ? <span style={{ color: "#fbbf24" }}>{short(t, 30)}</span> : <span className="opacity-40">+ note</span>;
+                return (
+                  <td key={m} className="px-1 pb-1 align-top text-[10px] leading-tight text-right" title={t}>
+                    {v.canEdit ? <button type="button" onClick={() => void editNote({ month: i }, m, t)} className="block w-full text-right whitespace-normal break-words hover:underline" aria-label={t ? `Note for ${m}: ${t}` : `Add a note for ${m}`}>{body}</button> : t ? <span className="block whitespace-normal break-words">{body}</span> : null}
+                  </td>
+                );
+              })}
+              <td />
+            </tr>
+          )}
+          </thead>
           <tbody>
             {pl.sections.map(s => [
               <tr key={`${s.key}-h`}><th scope="rowgroup" colSpan={14 - fromMonth} className="px-3 pt-3 pb-1 text-left text-[11px] font-semibold uppercase tracking-wide" style={muted}>{LABEL[s.key]}</th></tr>,
-              ...s.rows.map(r => row(<><span style={muted}>{r.code}</span> <span className="text-white">{v.nominalNames[r.code] ?? ""}</span></>, r.months, r.total, { key: r.code, title: lineNames(r) })),
+              ...s.rows.map(r => row(<><span style={muted}>{r.code}</span> <span className="text-white">{v.nominalNames[r.code] ?? ""}</span></>, r.months, r.total, { key: r.code, title: lineNames(r), note: { key: r.code, label: `${r.code} ${v.nominalNames[r.code] ?? ""}`.trim() } })),
               ...pl.extras.filter(e => e.section === s.key).map(e => row(<><span style={muted}>{e.code}</span> <span className="text-white italic">{e.label}</span></>, e.months, e.total, { key: `x-${e.label}` })),
               !s.rows.length && !pl.extras.some(e => e.section === s.key) ? <tr key={`${s.key}-none`}><td colSpan={14 - fromMonth} className="px-3 py-1" style={muted}>None</td></tr> : null,
               row(`Total ${LABEL[s.key].toLowerCase()}`, s.months, s.total, { strong: true, key: `${s.key}-t` }),

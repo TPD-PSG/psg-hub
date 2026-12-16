@@ -68,11 +68,16 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   const p = wb.addWorksheet("P&L");
   p.addRow([title]).font = { bold: true, size: 13 };
   p.addRow(["Counted when paid, without VAT."]);
-  bold(p.addRow(["Sage code", "", ...MONTH_NAMES.slice(fm), "Year"]));
+  const plHead = p.addRow(["Sage code", "", ...MONTH_NAMES.slice(fm), "Year"]);
+  bold(plHead);
+  // P&L notes (16 Dec 2026): on the month's heading and on the row's name
+  let pn: { rows?: Record<string, string>; months?: Record<string, string> } = {};
+  try { pn = JSON.parse(v.plNotes ?? "{}"); } catch { pn = {}; }
+  for (const [mi, t] of Object.entries(pn.months ?? {})) if (Number(mi) >= fm) plHead.getCell(3 + Number(mi) - fm).note = t;
   const labels = { sales: "SALES", cos: "COST OF SALES", overheads: "OVERHEADS" } as const;
   for (const s of pl.all.sections) {
     bold(p.addRow(["", labels[s.key]]));
-    for (const r of s.rows) p.addRow([r.code, names.get(r.code) ?? (r.code === LOAN_INTEREST_CODE ? LOAN_INTEREST_NAME : r.code), ...m(r.months), r.total]);
+    for (const r of s.rows) { const row = p.addRow([r.code, names.get(r.code) ?? (r.code === LOAN_INTEREST_CODE ? LOAN_INTEREST_NAME : r.code), ...m(r.months), r.total]); if (pn.rows?.[r.code]) row.getCell(2).note = pn.rows[r.code]; }
     for (const e of pl.all.extras.filter(x => x.section === s.key)) p.addRow([e.code, e.label, ...m(e.months), e.total]);
     bold(p.addRow(["", `Total ${labels[s.key].toLowerCase()}`, ...m(s.months), s.total]));
     if (s.key === "cos") bold(p.addRow(["", "Gross profit", ...m(pl.all.gross), pl.all.grossTotal]));

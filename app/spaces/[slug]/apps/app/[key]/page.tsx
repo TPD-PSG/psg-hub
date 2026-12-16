@@ -5,6 +5,7 @@ import { appsSpacePage } from "@/lib/appsSpace";
 import { devAppHistory, getDevApp, listDevApps, roadmapFor, whiteboardImport, workFor, reportsFor, releasesFor, launchFor, costsFor, domainsFor, revenueFor, numbersFor } from "@/lib/devApps";
 import { rulesFor } from "@/lib/devRules";
 import { healthTab } from "@/lib/devHealth";
+import { allLinks, workAffecting } from "@/lib/devIdeas";
 import { AppPage } from "@/components/apps/DevAppsViews";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +28,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // stage 8: Rules and brand, only when it's open
   const rules = tab === "rules" ? await rulesFor(app.id) : null;
   const health = tab === "health" ? await healthTab(app.id) : null;
+  // stage 10: links between apps (Overview and when planning work) and work elsewhere that affects this app
+  const [appLinks, affecting] = await Promise.all([allLinks(), tab === "work" ? workAffecting(app.key) : Promise.resolve([])]);
   const origin = (process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group").replace(/\/$/, "");
-  return <div className="p-4 sm:p-6"><AppPage key={app.key} initial={app} apps={apps} history={history} canManage={user.canManage} base={base} tab={tab ?? "overview"} roadmap={roadmap} whiteboardReady={wb?.items.length ?? 0} work={work} workOpen={Number(item) || null} reports={reports} releases={releases} reportOpenId={Number(report) || null} origin={origin} launch={{ items, costs, domains, revenue }} numbers={numbers} rules={rules} health={health} /></div>;
+  return <div className="p-4 sm:p-6"><AppPage key={app.key} initial={app} apps={apps} history={history} canManage={user.canManage} base={base} tab={tab ?? "overview"} roadmap={roadmap} whiteboardReady={wb?.items.length ?? 0} work={work} workOpen={Number(item) || null} reports={reports} releases={releases} reportOpenId={Number(report) || null} origin={origin} launch={{ items, costs, domains, revenue }} numbers={numbers} rules={rules} health={health} appLinks={appLinks} affecting={affecting} /></div>;
 }

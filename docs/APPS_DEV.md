@@ -187,3 +187,17 @@ links · 11 Ask Claude panel (needs an Anthropic API key and spend cap) · 12 PS
   `…/health/items?type=incident|deploy` (POST), `…/health/items/<id>?type=…` (PATCH, DELETE), `/api/apps/dev/upkeep`
   (GET; POST a renewal { appKey?, kind, name, dueOn, everyMonths, note }), `/api/apps/dev/upkeep/renewals/<id>`
   (PATCH, `{ done: true }`; DELETE), `/api/apps/dev/upkeep/domains` (POST { name, renewsOn }).
+
+## Stage 10 (16 Dec 2026): ideas inbox and links between apps
+
+Toby's answers: the inbox takes **new apps and app features**; **any PSG staff** can send an idea.
+
+- **Suggest an app idea** (`/app-ideas`, linked from the Hub Roadmap page): admins and members send an idea (new app or a feature of an app). They see their own ideas, the decision and the reason, not the scores. At most 20 an hour each.
+- **PSG Apps › Ideas** (`/spaces/<slug>/apps/ideas`, Development menu): tabs To score / Go / Parked / Not pursuing / All. Score 1–5 on fit, effort and revenue; score = fit + revenue + (6 − effort), out of 15. Decide Go, Park or Not pursuing with a reason.
+  - Go on a feature adds a roadmap item to that app's **Later** column, labelled "From an idea" (only once).
+  - Go on a new app needs a group and adds the app to All apps at the **Ideas** stage.
+  - The Apps people (Can act in the apps) are told about each new idea (`app_idea`; Hub on, email/Teams by choice).
+  - "Ask Claude for a first score and competitors" comes with stage 11.
+- **Links between apps** are now in the database (`DevAppLink`), started from the old fixed list. Each app's Overview shows them; the Apps people can add and remove them. The group pages use them too.
+- **Work that affects other apps**: the work form lists the app's linked apps as tick boxes, plus "Another app…". Ticked apps see the work under "Work on other apps that affects <app>" on their Work tab, the card shows "Affects …", and Copy for Claude Code adds "Also affects: … Keep what they rely on working."
+- API: `/api/app-ideas` (staff), `/api/apps/dev/ideas` and `/ideas/<id>` (view / manage), `/api/apps/dev/<key>/links` and `/links/<id>` (manage); `/api/apps/dev/<key>/work` GET also returns `affecting`.

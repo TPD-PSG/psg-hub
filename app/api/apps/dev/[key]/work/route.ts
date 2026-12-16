@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { requireApps } from "@/lib/appsFeed";
 import { addWork, getDevApp, workFor } from "@/lib/devApps";
 import { parseWorkItem } from "@/lib/devAppsCore";
+import { workAffecting } from "@/lib/devIdeas";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ key: string }> };
@@ -12,7 +13,8 @@ export async function GET(_req: Request, ctx: Ctx) {
   if ("error" in who) return who.error;
   const app = await getDevApp((await ctx.params).key);
   if (!app) return NextResponse.json({ error: "No such app" }, { status: 404 });
-  return NextResponse.json({ items: await workFor(app.id), canManage: who.canManage }, { headers: { "cache-control": "no-store" } });
+  // stage 10: work on other apps ticked as affecting this one
+  return NextResponse.json({ items: await workFor(app.id), affecting: await workAffecting(app.key), canManage: who.canManage }, { headers: { "cache-control": "no-store" } });
 }
 
 export async function POST(req: Request, ctx: Ctx) {

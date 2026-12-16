@@ -156,7 +156,7 @@ export async function moveWhiteboardIn(key: string, by: DevActor): Promise<{ add
 }
 
 // ── Stage 3: work and build briefs ─────────────────────────────────────────────────────────────────────────
-const WORK_INCLUDE = { roadmapItem: { select: { title: true } } } as const;
+const WORK_INCLUDE = { roadmapItem: { select: { title: true } }, app: { select: { key: true } } } as const;
 
 export async function workFor(appId: number): Promise<WorkItemView[]> {
   const rows = await prisma.devWorkItem.findMany({ where: { appId }, include: WORK_INCLUDE, orderBy: [{ sortOrder: "asc" }, { id: "asc" }] });
@@ -188,7 +188,16 @@ function timing(before: { status: string; startedAt: Date | null; doneAt: Date |
   return out;
 }
 
+/** Stage 10: only real apps, and never the work's own app, go in "affects". */
+async function cleanAffects(appId: number, patch: WorkPatch) {
+  if (patch.affects === undefined) return;
+  const keys: string[] = JSON.parse(patch.affects);
+  const real = keys.length ? await prisma.devApp.findMany({ where: { key: { in: keys }, id: { not: appId } }, select: { key: true } }) : [];
+  patch.affects = JSON.stringify(keys.filter(k => real.some(r => r.key === k)));
+}
+
 export async function addWork(appId: number, patch: WorkPatch, by: DevActor): Promise<WorkItemView | { error: string }> {
+  await cleanAffects(appId, patch);
   const bad = await checkRoadmapLink(appId, patch);
   if (bad) return { error: bad };
   const status = patch.status ?? "to_plan";
@@ -203,6 +212,7 @@ export async function addWork(appId: number, patch: WorkPatch, by: DevActor): Pr
 export async function updateWork(appId: number, id: number, patch: WorkPatch, by: DevActor): Promise<WorkItemView | { error: string } | null> {
   const before = await prisma.devWorkItem.findFirst({ where: { id, appId } });
   if (!before) return null;
+  await cleanAffects(appId, patch);
   const bad = await checkRoadmapLink(appId, patch);
   if (bad) return { error: bad };
   const moved = patch.status && patch.status !== before.status;
@@ -214,6 +224,7 @@ export async function updateWork(appId: number, id: number, patch: WorkPatch, by
   const bits: string[] = [];
   if (moved) bits.push(`moved "${row.title}" from ${workLabel(before.status)} to ${workLabel(row.status)}`);
   if (patch.brief !== undefined && patch.brief !== before.brief) bits.push(`${before.brief ? "changed" : "saved"} the brief for "${row.title}"`);
+  if (patch.affects !== undefined && patch.affects !== before.affects) bits.push(`"${row.title}" affects ${JSON.parse(patch.affects).join(", ") || "no other apps"}`);
   if (!bits.length) bits.push(`changed "${row.title}"`);
   await log(appId, by, "work", `Work: ${bits.join("; ")}`);
   return toWorkView(row);

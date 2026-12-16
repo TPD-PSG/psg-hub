@@ -15,6 +15,8 @@ import { LaunchTab } from "@/components/apps/DevLaunch";
 import { NumbersTab } from "@/components/apps/DevNumbers";
 import { RulesTab } from "@/components/apps/DevRules";
 import { HealthTab } from "@/components/apps/DevHealth";
+import { LinksPanel } from "@/components/apps/DevIdeas";
+import { sidesFor, type AppLinkView } from "@/lib/devIdeasCore";
 import type { HealthTabView } from "@/lib/devHealthCore";
 import type { RulesView } from "@/lib/devRulesCore";
 import { Panel, SidePanel, Tile, btnGhost, btnGhostStyle, btnSolid, btnSolidStyle, card, inputCls, inputStyle, muted, bad } from "@/components/apps/AppsUi";
@@ -167,13 +169,13 @@ export function AllAppsBoard({ initial, canManage, base, money, legalGaps = [] }
 }
 
 // ── A group ───────────────────────────────────────────────────────────────────────────────────────────────
-export function GroupView({ group, apps, base, now = [] }: { group: DevGroup; apps: DevAppView[]; base: string; now?: RoadmapItemView[] }) {
+export function GroupView({ group, apps, base, now = [], appLinks }: { group: DevGroup; apps: DevAppView[]; base: string; now?: RoadmapItemView[]; appLinks?: AppLinkView[] }) {
   const g = DEV_GROUPS.find(x => x.key === group)!;
   const inGroup = apps.filter(a => a.group === group);
   const byKey = useMemo(() => new Map(apps.map(a => [a.key, a])), [apps]);
   const keys = new Set(inGroup.map(a => a.key));
   // Links touching this group's apps, each once
-  const links = inGroup.flatMap(a => linksFor(a.key).filter(l => l.dir === "out" || !keys.has(l.other)).map(l => ({ a, ...l })));
+  const links = inGroup.flatMap(a => (appLinks ? sidesFor(a.key, appLinks) : linksFor(a.key)).filter(l => l.dir === "out" || !keys.has(l.other)).map(l => ({ a, ...l })));
   return (
     <div className="space-y-5">
       <header>
@@ -241,8 +243,8 @@ const Ext = ({ href, children }: { href: string; children: React.ReactNode }) =>
   <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 no-underline" style={{ color: "#C9D2F0" }}>{children}<ExternalLink size={12} aria-hidden /></a>
 );
 
-export function AppPage({ initial, apps, history: firstHistory, canManage, base, tab, roadmap, whiteboardReady, work = [], workOpen = null, reports = [], releases = [], reportOpenId = null, origin = "", launch, numbers = null, rules = null, health = null }: { initial: DevAppView; apps: DevAppView[]; history: HistoryLine[]; canManage: boolean; base: string; tab: string; roadmap: RoadmapItemView[]; whiteboardReady: number; work?: WorkItemView[]; workOpen?: number | null; reports?: ReportView[]; releases?: ReleaseView[]; reportOpenId?: number | null; origin?: string;
-  launch?: { items: LaunchItemView[]; costs: { lines: CostLineView[]; monthly: number; missing: number }; domains: DomainView[]; revenue: AppRevenueView }; numbers?: NumbersView | null; rules?: RulesView | null; health?: HealthTabView | null }) {
+export function AppPage({ initial, apps, history: firstHistory, canManage, base, tab, roadmap, whiteboardReady, work = [], workOpen = null, reports = [], releases = [], reportOpenId = null, origin = "", launch, numbers = null, rules = null, health = null, appLinks, affecting = [] }: { initial: DevAppView; apps: DevAppView[]; history: HistoryLine[]; canManage: boolean; base: string; tab: string; roadmap: RoadmapItemView[]; whiteboardReady: number; work?: WorkItemView[]; workOpen?: number | null; reports?: ReportView[]; releases?: ReleaseView[]; reportOpenId?: number | null; origin?: string;
+  launch?: { items: LaunchItemView[]; costs: { lines: CostLineView[]; monthly: number; missing: number }; domains: DomainView[]; revenue: AppRevenueView }; numbers?: NumbersView | null; rules?: RulesView | null; health?: HealthTabView | null; appLinks?: AppLinkView[]; affecting?: (WorkItemView & { appKey: string; appName: string })[] }) {
   const [app, setApp] = useState(initial);
   const [history, setHistory] = useState(firstHistory);
   const [editing, setEditing] = useState(false);
@@ -308,7 +310,7 @@ export function AppPage({ initial, apps, history: firstHistory, canManage, base,
       ) : current.key === "releases" ? (
         <ReleasesTab app={app} initialReports={reports} initialReleases={releases} canManage={canManage} openId={reportOpenId} origin={origin} />
       ) : current.key === "work" ? (
-        <WorkTab app={app} initial={work} roadmap={roadmap} canManage={canManage} openId={workOpen} />
+        <WorkTab app={app} initial={work} roadmap={roadmap} canManage={canManage} openId={workOpen} apps={apps} links={appLinks ?? []} affecting={affecting} base={base} />
       ) : current.key !== "overview" ? (
         <Panel title={current.label}><p className="text-sm m-0" style={muted}>Coming in stage {"stage" in current ? current.stage : ""} of the Apps build plan.</p></Panel>
       ) : (
@@ -371,6 +373,7 @@ export function AppPage({ initial, apps, history: firstHistory, canManage, base,
                 <div className="mt-3"><button type="button" disabled={busy} onClick={() => void change({ stage: next })} className={btnSolid} style={btnSolidStyle}>Move to {stageLabel(next)} <ArrowRight size={14} aria-hidden /></button></div>
               )}
             </Panel>
+            {appLinks ? <LinksPanel app={app} apps={apps} initial={appLinks} canManage={canManage} base={base} /> : (
             <Panel title="Links" note={linksFor(app.key).length ? undefined : "No links to other apps yet."}>
               <ul className="m-0 p-0 list-none">
                 {linksFor(app.key).map((l, i) => {
@@ -381,7 +384,7 @@ export function AppPage({ initial, apps, history: firstHistory, canManage, base,
                   </li>;
                 })}
               </ul>
-            </Panel>
+            </Panel>)}
             <Panel title="History">
               {history.length === 0 ? <p className="text-sm m-0" style={muted}>No changes yet.</p> : (
                 <ul className="m-0 p-0 list-none">

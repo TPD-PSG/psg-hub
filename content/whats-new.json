@@ -1,5 +1,13 @@
 [
  {
+  "key": "apps-dev-ideas-and-links",
+  "shippedAt": "2026-12-19T04:00:00.000Z",
+  "area": "hub",
+  "link": "/app-ideas",
+  "title": "Send an idea for a PSG app, and see which apps a piece of work affects",
+  "summary": "Anyone at PSG can now send an idea for a new app, or for something one of PSG's apps should do, from Suggest an app idea (there's a link on the Roadmap page). You'll see what was decided and why. The apps team scores each idea on fit, effort and revenue in PSG Apps › Ideas, then says go, park or not pursuing: a go on a feature puts it on that app's roadmap, and a go on a new app adds it to All apps. The links between apps are now on each app's Overview and can be changed. When you plan work you tick the apps it affects, those apps see it on their Work tab, and the Copy for Claude Code says so."
+ },
+ {
   "key": "apps-dev-health-and-renewals",
   "shippedAt": "2026-12-19T03:50:00.000Z",
   "area": "hub",

@@ -5,6 +5,7 @@ import { appsSpacePage } from "@/lib/appsSpace";
 import { listDevApps, nowItems } from "@/lib/devApps";
 import { GROUP_KEYS, groupLabel, type DevGroup } from "@/lib/devAppsCore";
 import { GroupView } from "@/components/apps/DevAppsViews";
+import { allLinks } from "@/lib/devIdeas";
 
 export const dynamic = "force-dynamic";
 
@@ -17,5 +18,5 @@ export default async function Page({ params }: { params: Promise<{ slug: string;
   const { slug, group } = await params;
   const { base } = await appsSpacePage(slug);
   if (!GROUP_KEYS.includes(group as DevGroup)) notFound();
-  return <div className="p-4 sm:p-6"><GroupView group={group as DevGroup} apps={await listDevApps()} now={await nowItems()} base={base} /></div>;
+  return <div className="p-4 sm:p-6"><GroupView group={group as DevGroup} apps={await listDevApps()} now={await nowItems()} base={base} appLinks={await allLinks()} /></div>;
 }

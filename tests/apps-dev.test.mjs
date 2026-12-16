@@ -46,7 +46,7 @@ export default async () => {
 
   // ── The menu ──
   const nav = N.appsDevNav("/spaces/apps", [{ key: "ticketnest", name: "Ticketnest" }]);
-  ok(nav.dev.map(i => i.label).join() === "All apps,Dev schedule,Bugs and feedback,Health and renewals,Shows and audiences,Events and on site,Kit and touring,PSG products" && nav.dev[1].href === "/spaces/apps/apps/schedule" && nav.dev[2].href === "/spaces/apps/apps/reports" && nav.dev[3].href === "/spaces/apps/apps/upkeep" && nav.dev[4].href === "/spaces/apps/apps/group/shows", "DEVELOPMENT: All apps, Dev schedule, Bugs and feedback, Health and renewals and the four groups");
+  ok(nav.dev.map(i => i.label).join() === "All apps,Dev schedule,Bugs and feedback,Health and renewals,Ideas,Shows and audiences,Events and on site,Kit and touring,PSG products" && nav.dev[1].href === "/spaces/apps/apps/schedule" && nav.dev[2].href === "/spaces/apps/apps/reports" && nav.dev[3].href === "/spaces/apps/apps/upkeep" && nav.dev[4].href === "/spaces/apps/apps/ideas" && nav.dev[5].href === "/spaces/apps/apps/group/shows", "DEVELOPMENT: All apps, Dev schedule, Bugs and feedback, Health and renewals, Ideas and the four groups");
   ok(nav.pinned.length === 1 && nav.pinned[0].href === "/spaces/apps/apps/app/ticketnest", "PINNED apps link to their pages");
 
   // ── Stage 2: roadmaps ──
@@ -197,6 +197,23 @@ export default async () => {
   ok(cv.live?.version === "1.1" && cv.test?.version === "1.2-beta", "the version on live and on test is the latest of each");
   ok(HB.alertText({ name: "Ticketnest" }, "down", { error: "No answer", url: "https://ticketnest.uk" }).title === "Ticketnest is down" && HB.alertText({ name: "Ticketnest" }, "up", { downFor: 6 * 60e3, url: "https://ticketnest.uk" }).body.includes("after 6 minutes"), "alert words: down, and back up after how long");
   ok(N.appsDevNav("/spaces/psg-apps").dev.some(i => i.label === "Health and renewals" && i.href.endsWith("/apps/upkeep")), "Development menu has Health and renewals");
+
+  // ── Stage 10: ideas inbox and links between apps (plain rules) ──
+  const IB = await import("../lib/devIdeasCore.ts");
+  ok(IB.ideaScore({ fit: 5, effort: 1, revenue: 5 }) === 15 && IB.ideaScore({ fit: 1, effort: 5, revenue: 1 }) === 3 && IB.ideaScore({ fit: 3, effort: null, revenue: 3 }) === null, "idea score: fit + revenue + (6 − effort), out of 15; none until all three are scored");
+  const iv = (o) => ({ id: 1, appKey: null, appName: null, title: "x", detail: null, fromName: null, fit: null, effort: null, revenue: null, score: null, decision: "new", decisionNote: null, decidedBy: null, decidedAt: null, roadmapItemId: null, newAppKey: null, newAppName: null, createdAt: "2026-12-16T10:00:00Z", ...o });
+  const sorted = IB.sortIdeas([iv({ id: 1, decision: "go", score: 12 }), iv({ id: 2, decision: "new", createdAt: "2026-12-15T10:00:00Z" }), iv({ id: 3, decision: "go", score: 14 }), iv({ id: 4, decision: "new" }), iv({ id: 5, decision: "no", score: 15 })]);
+  ok(sorted.map(i => i.id).join() === "4,2,3,1,5", "ideas to score first (newest first), then by decision and score");
+  ok(IB.parseIdea({ title: "ZZ", fit: "4", effort: 2 }, true).patch?.fit === 4 && IB.parseIdea({ title: "ZZ", fit: 6 }, true).error && IB.parseIdea({ title: "" }, true).error && IB.parseIdea({ title: "ZZ", appKey: "BAD KEY" }, true).patch.appKey === null, "an idea needs a name; scores 1–5; odd app keys mean a new app");
+  ok(IB.keyFromName("Box Office Pro!") === "box-office-pro" && IB.keyFromName("Bed & Boards") === "bed-and-boards" && IB.keyFromName("???") === "new-app", "a new app's key from its name");
+  const lk = [{ id: 1, from: "ticketnest", to: "the-foyer", note: "orders" }, { id: 2, from: "the-laminate", to: "ticketnest", note: "guest lists" }, { id: 3, from: "a", to: "b", note: null }];
+  ok(IB.sidesFor("ticketnest", lk).map(l => `${l.dir}:${l.other}`).join() === "out:the-foyer,in:the-laminate", "the links touching an app, from its side");
+  const al = IB.affectsList("ticketnest", lk, ["the-laminate", "stage-door"]);
+  ok(al.map(a => `${a.key}:${a.ticked}:${a.dir}`).join() === "the-foyer:false:out,the-laminate:true:in,stage-door:true:null", "planning Ticketnest work lists its linked apps (ticked or not), then any other ticked app");
+  ok(IB.readAffects('["the-foyer","the-foyer","BAD",3,"ticketnest"]', "ticketnest").join() === "the-foyer" && IB.readAffects("nope").length === 0, "affects: real keys once, never the work's own app");
+  ok(C.parseWorkItem({ affects: ["the-foyer", "x y"] }).patch?.affects === '["the-foyer"]' && C.parseWorkItem({ affects: "the-foyer" }).error, "a work item's affected apps, checked");
+  const brief = C.briefForClaude({ name: "Ticketnest", repo: null, testUrl: null, liveUrl: null }, { title: "Seat maps", brief: "Do it", stageNo: null, stageOf: null, roadmapTitle: null, plannedWeek: null }, [{ name: "The Foyer", note: "ticket buyers order from their booking" }]);
+  ok(brief.includes("Also affects: The Foyer (ticket buyers order from their booking). Keep what they rely on working."), "Copy for Claude Code says which apps the work affects");
 
   // ── Through the API (needs the dev server) ──
   const api = await run("apps-dev", async ({ db, users, login, anon, check, results: r }) => {
@@ -584,6 +601,68 @@ export default async () => {
         await db.hubNotice.deleteMany({ where: { title: "ZZ freeze" } });
         await db.notification.deleteMany({ where: { kind: "app_down", title: { startsWith: "The Foyer" } } });
         await db.devAppLog.deleteMany({ where: { OR: [{ appId: foyer.id, action: "health" }, { appId: null, action: "health", detail: { contains: "ZZ" } }] } });
+      }
+
+      // Stage 10: ideas from any staff, scored and decided by the Apps people; links between apps; work that
+      // affects other apps shows on theirs
+      const tkn10 = await db.devApp.findUnique({ where: { key: "ticketnest" } });
+      const plain = users.find(u => u.role === "member" && u.id !== member.id) ?? member;
+      try {
+        await check("anon", "the app idea form (sent to sign in)", anon("/api/app-ideas"), 307);
+        await check("client", "send an app idea", (await login("test-client@example.test"))("/api/app-ideas", { method: "POST", body: JSON.stringify({ title: "ZZ client idea" }) }), 403);
+        const pm = await login(plain.email);
+        await check("member", "send an idea with no name", pm("/api/app-ideas", { method: "POST", body: JSON.stringify({ title: "" }) }), 400);
+        const sentIdea = await (await pm("/api/app-ideas", { method: "POST", body: JSON.stringify({ title: "ZZ seat map for the bar", detail: "ZZ detail", appKey: "the-foyer", fit: 5, effort: 1, revenue: 5 }) })).json();
+        r.push(`${sentIdea.idea?.appName === "The Foyer" && sentIdea.idea.fit === null && sentIdea.ideas?.[0]?.title === "ZZ seat map for the bar" ? "PASS" : "FAIL"}  any staff member sends an idea for an app (scores from the form are ignored) and sees it`);
+        const newApp = await (await pm("/api/app-ideas", { method: "POST", body: JSON.stringify({ title: "ZZ Coach Finder" }) })).json();
+        const toldIdea = await db.notification.findFirst({ where: { userId: adminUser.id, kind: "app_idea", title: { contains: "ZZ seat map" } } });
+        r.push(`${toldIdea?.link?.includes("/apps/ideas?idea=") ? "PASS" : "FAIL"}  the Apps people are told about a new idea`);
+        await check("client", "see the ideas inbox", (await login("test-client@example.test"))("/api/apps/dev/ideas"), 403);
+        await check("member", "see the ideas inbox with the Apps tick", m("/api/apps/dev/ideas"), 200);
+        await check("member", "score an idea without Can act", m(`/api/apps/dev/ideas/${sentIdea.idea.id}`, { method: "PATCH", body: JSON.stringify({ fit: 4 }) }), 403);
+        await check("admin", "a score of 6", admin(`/api/apps/dev/ideas/${sentIdea.idea.id}`, { method: "PATCH", body: JSON.stringify({ fit: 6 }) }), 400);
+        const scored = await (await admin(`/api/apps/dev/ideas/${sentIdea.idea.id}`, { method: "PATCH", body: JSON.stringify({ fit: 4, effort: 2, revenue: 3 }) })).json();
+        r.push(`${scored.idea?.score === 11 ? "PASS" : "FAIL"}  admin      scores it 4 fit, 2 effort, 3 revenue = 11/15`);
+        const went = await (await admin(`/api/apps/dev/ideas/${sentIdea.idea.id}`, { method: "PATCH", body: JSON.stringify({ decision: "go", note: "ZZ next season" }) })).json();
+        const madeItem = went.idea?.roadmapItemId ? await db.devRoadmapItem.findUnique({ where: { id: went.idea.roadmapItemId } }) : null;
+        r.push(`${went.idea?.decision === "go" && madeItem?.appId === foyer.id && madeItem.column === "later" && madeItem.title === "ZZ seat map for the bar" ? "PASS" : "FAIL"}  Go on a feature puts it on The Foyer's roadmap, Later`);
+        await admin(`/api/apps/dev/ideas/${sentIdea.idea.id}`, { method: "PATCH", body: JSON.stringify({ decision: "go" }) });
+        r.push(`${(await db.devRoadmapItem.count({ where: { appId: foyer.id, title: "ZZ seat map for the bar" } })) === 1 ? "PASS" : "FAIL"}  …and only once`);
+        await check("admin", "Go on a new app without a group", admin(`/api/apps/dev/ideas/${newApp.idea.id}`, { method: "PATCH", body: JSON.stringify({ decision: "go" }) }), 400);
+        const wentApp = await (await admin(`/api/apps/dev/ideas/${newApp.idea.id}`, { method: "PATCH", body: JSON.stringify({ decision: "go", group: "kit" }) })).json();
+        const createdApp = await db.devApp.findUnique({ where: { key: "zz-coach-finder" } });
+        r.push(`${wentApp.idea?.newAppKey === "zz-coach-finder" && createdApp?.stage === "ideas" && createdApp.group === "kit" ? "PASS" : "FAIL"}  Go on a new app adds it to All apps under Ideas, in its group`);
+        const mineNow = await (await pm("/api/app-ideas")).json();
+        r.push(`${mineNow.ideas?.find(i => i.title === "ZZ seat map for the bar")?.decisionNote === "ZZ next season" && mineNow.ideas.every(i => i.score === null) ? "PASS" : "FAIL"}  the person who sent it sees the decision and why (not the scores)`);
+        const parked = await (await admin("/api/apps/dev/ideas", { method: "POST", body: JSON.stringify({ title: "ZZ parked one", fit: 2, effort: 5, revenue: 1 }) })).json();
+        const pk = await (await admin(`/api/apps/dev/ideas/${parked.idea.id}`, { method: "PATCH", body: JSON.stringify({ decision: "parked" }) })).json();
+        r.push(`${parked.idea?.score === 4 && pk.idea?.decision === "parked" && pk.idea.decidedBy ? "PASS" : "FAIL"}  the Apps people add a scored idea and park it`);
+
+        // Links between apps
+        await check("member", "add a link without Can act", m("/api/apps/dev/the-foyer/links", { method: "POST", body: JSON.stringify({ other: "house-seats" }) }), 403);
+        await check("admin", "link an app to itself", admin("/api/apps/dev/the-foyer/links", { method: "POST", body: JSON.stringify({ other: "the-foyer" }) }), 400);
+        await check("admin", "a link that's already there", admin("/api/apps/dev/ticketnest/links", { method: "POST", body: JSON.stringify({ other: "the-foyer", dir: "out" }) }), 400);
+        const nl = await (await admin("/api/apps/dev/the-foyer/links", { method: "POST", body: JSON.stringify({ other: "house-seats", dir: "in", note: "ZZ seat holds" }) })).json();
+        r.push(`${nl.link?.from === "house-seats" && nl.link.to === "the-foyer" && nl.links?.some(l => l.id === nl.link.id) ? "PASS" : "FAIL"}  admin      adds "House Seats feeds The Foyer"`);
+        await check("admin", "remove it from an app it doesn't touch", admin(`/api/apps/dev/ticketnest/links/${nl.link.id}`, { method: "DELETE" }), 404);
+        await check("admin", "remove the link", admin(`/api/apps/dev/the-foyer/links/${nl.link.id}`, { method: "DELETE" }), 200);
+
+        // Planning Ticketnest work shows the apps it affects
+        const tw = await (await admin("/api/apps/dev/ticketnest/work", { method: "POST", body: JSON.stringify({ title: "ZZ seat maps", affects: ["the-foyer", "zz-nope", "ticketnest"] }) })).json();
+        r.push(`${tw.item?.affects?.join() === "the-foyer" ? "PASS" : "FAIL"}  Ticketnest work ticked as affecting The Foyer (unknown apps and itself dropped)`);
+        const fw = await (await m("/api/apps/dev/the-foyer/work")).json();
+        r.push(`${fw.affecting?.some(w => w.title === "ZZ seat maps" && w.appKey === "ticketnest") ? "PASS" : "FAIL"}  The Foyer's work board shows the Ticketnest work that affects it`);
+        await admin(`/api/apps/dev/ticketnest/work/${tw.item.id}`, { method: "PATCH", body: JSON.stringify({ affects: [] }) });
+        r.push(`${!(await (await m("/api/apps/dev/the-foyer/work")).json()).affecting?.some(w => w.title === "ZZ seat maps") ? "PASS" : "FAIL"}  untick it and it goes`);
+      } finally {
+        await db.devWorkItem.deleteMany({ where: { appId: tkn10.id, title: { startsWith: "ZZ" } } });
+        await db.devAppLink.deleteMany({ where: { note: { startsWith: "ZZ" } } });
+        await db.devRoadmapItem.deleteMany({ where: { appId: foyer.id, title: { startsWith: "ZZ" } } });
+        await db.devIdea.deleteMany({ where: { title: { startsWith: "ZZ" } } });
+        const zapp = await db.devApp.findUnique({ where: { key: "zz-coach-finder" } });
+        if (zapp) { await db.devAppLog.deleteMany({ where: { appId: zapp.id } }); await db.devApp.delete({ where: { id: zapp.id } }); }
+        await db.notification.deleteMany({ where: { kind: "app_idea", title: { contains: "ZZ" } } });
+        await db.devAppLog.deleteMany({ where: { OR: [{ action: { in: ["ideas", "links"] }, detail: { contains: "ZZ" } }, { appId: { in: [foyer.id, tkn10.id] }, detail: { contains: "ZZ" }, userId: { in: users.map(u => u.id) } }, { action: "links", detail: { contains: "House Seats" }, userId: { in: users.map(u => u.id) } }] } });
       }
     } finally {
       await db.devAppCost.deleteMany({ where: { softwareId: { in: (await db.software.findMany({ where: { name: { startsWith: "ZZ" } }, select: { id: true } })).map(x => x.id) } } }).catch(() => {});

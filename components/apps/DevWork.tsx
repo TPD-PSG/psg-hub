@@ -7,6 +7,8 @@ import { useState } from "react";
 import { ClipboardCopy, Check, Plus, Trash2 } from "lucide-react";
 import { fmtDate } from "@/lib/format";
 import { WORK_STATUSES, briefForClaude, weekText, workLabel, type DevAppView, type RoadmapItemView, type WorkItemView, type WorkStatus } from "@/lib/devAppsCore";
+import { affectsList, type AppLinkView } from "@/lib/devIdeasCore";
+import Link from "next/link";
 import { SidePanel, btnGhost, btnGhostStyle, btnSolid, btnSolidStyle, card, inputCls, inputStyle, muted, bad, good } from "@/components/apps/AppsUi";
 
 async function call(url: string, method: string, body?: unknown) {
@@ -18,10 +20,10 @@ async function call(url: string, method: string, body?: unknown) {
 
 const NEXT: Partial<Record<WorkStatus, WorkStatus>> = { to_plan: "ready", ready: "building", building: "testing", testing: "done" };
 
-export function CopyBrief({ app, item, solid = true }: { app: DevAppView; item: WorkItemView; solid?: boolean }) {
+export function CopyBrief({ app, item, solid = true, affects = [] }: { app: DevAppView; item: WorkItemView; solid?: boolean; affects?: { name: string; note: string | null }[] }) {
   const [done, setDone] = useState<"ok" | "fail" | null>(null);
   async function copy() {
-    try { await navigator.clipboard.writeText(briefForClaude(app, item)); setDone("ok"); }
+    try { await navigator.clipboard.writeText(briefForClaude(app, item, affects)); setDone("ok"); }
     catch { setDone("fail"); }
     setTimeout(() => setDone(null), 2500);
   }
@@ -32,7 +34,9 @@ export function CopyBrief({ app, item, solid = true }: { app: DevAppView; item: 
   );
 }
 
-export function WorkTab({ app, initial, roadmap, canManage, openId }: { app: DevAppView; initial: WorkItemView[]; roadmap: RoadmapItemView[]; canManage: boolean; openId?: number | null }) {
+type Affecting = WorkItemView & { appKey: string; appName: string };
+export function WorkTab({ app, initial, roadmap, canManage, openId, apps = [], links = [], affecting = [], base: pageBase = "" }: { app: DevAppView; initial: WorkItemView[]; roadmap: RoadmapItemView[]; canManage: boolean; openId?: number | null; apps?: DevAppView[]; links?: AppLinkView[]; affecting?: Affecting[]; base?: string }) {
+  const names = new Map(apps.map(a => [a.key, a.name]));
   const [items, setItems] = useState(initial);
   const [open, setOpen] = useState<number | "new" | null>(openId && initial.some(i => i.id === openId) ? openId : null);
   const [drag, setDrag] = useState<number | null>(null);
@@ -98,6 +102,7 @@ export function WorkTab({ app, initial, roadmap, canManage, openId }: { app: Dev
                       <span className="mt-1.5 flex flex-wrap gap-1.5">
                         {wk && it.status !== "done" && <span className="px-2 py-0.5 text-[11px] font-bold rounded" style={wk === "This week" ? { background: "#C9D2F0", color: "#000C3B" } : { background: "#1A2466", color: "#C9D2F0" }}>{wk}</span>}
                         {it.brief && <span className="px-2 py-0.5 text-[11px] font-bold rounded" style={{ background: "#1A2466", color: "#C9D2F0" }}>Brief</span>}
+                        {it.affects.length > 0 && <span title={it.affects.map(k => names.get(k) ?? k).join(", ")} className="px-2 py-0.5 text-[11px] font-bold rounded" style={{ background: "#3A2A0E", color: "#F5C97A" }}>Affects {it.affects.length === 1 ? names.get(it.affects[0]) ?? it.affects[0] : `${it.affects.length} apps`}</span>}
                         {it.estimateWeeks != null && <span className="px-2 py-0.5 text-[11px] rounded" style={{ background: "#1A2466", color: "#AEB7E0" }}>{it.actualWeeks != null && it.status === "done" ? `${it.actualWeeks} wk (est. ${it.estimateWeeks})` : `${it.estimateWeeks} wk`}</span>}
                       </span>
                     </button>
@@ -124,11 +129,22 @@ export function WorkTab({ app, initial, roadmap, canManage, openId }: { app: Dev
           </p>
         </section>
       </div>
+      {affecting.length > 0 && (
+        <section className="rounded-xl border px-4 py-3" style={card} aria-label="Work on other apps that affects this one">
+          <h2 className="text-base font-bold text-white m-0 mb-1">Work on other apps that affects {app.name}</h2>
+          <ul className="m-0 p-0 list-none text-sm">
+            {affecting.map(w => <li key={w.id} className="py-1.5 border-t flex flex-wrap justify-between gap-2" style={{ borderColor: "var(--psg-card-border)" }}>
+              <Link href={`${pageBase}/apps/app/${w.appKey}?tab=work&item=${w.id}`} className="text-white no-underline font-semibold">{w.appName}: {w.title}</Link>
+              <span style={muted}>{workLabel(w.status)}{w.plannedWeek ? ` · ${weekText(w.plannedWeek)}` : ""}</span>
+            </li>)}
+          </ul>
+        </section>
+      )}
       {open !== null && (
         <SidePanel title={open === "new" ? "Add work" : current?.title ?? "Work"} onClose={() => setOpen(null)}>
           {open === "new"
-            ? <WorkForm roadmap={roadmap} busy={busy} canManage onSave={body => void act(async () => { const j = await call(base, "POST", body); setOpen(j.item.id); })} />
-            : current && <WorkForm key={current.id} item={current} app={app} roadmap={roadmap} busy={busy} canManage={canManage}
+            ? <WorkForm roadmap={roadmap} busy={busy} canManage affectsFor={{ appKey: app.key, links, names }} onSave={body => void act(async () => { const j = await call(base, "POST", body); setOpen(j.item.id); })} />
+            : current && <WorkForm key={current.id} item={current} app={app} roadmap={roadmap} busy={busy} canManage={canManage} affectsFor={{ appKey: app.key, links, names }}
               onSave={body => void act(() => call(`${base}/${current.id}`, "PATCH", body))}
               onDelete={() => void act(() => call(`${base}/${current.id}`, "DELETE")).then(ok => ok && setOpen(null))} />}
           {error && <p role="alert" className="text-sm m-0" style={bad}>{error}</p>}
@@ -139,7 +155,9 @@ export function WorkTab({ app, initial, roadmap, canManage, openId }: { app: Dev
 }
 
 type FormState = { title: string; status: WorkStatus; roadmapItemId: string; stageNo: string; stageOf: string; plannedWeek: string; estimateWeeks: string; actualWeeks: string; note: string; brief: string };
-function WorkForm({ item, app, roadmap, busy, canManage, onSave, onDelete }: { item?: WorkItemView; app?: DevAppView; roadmap: RoadmapItemView[]; busy: boolean; canManage: boolean; onSave: (b: Record<string, unknown>) => void; onDelete?: () => void }) {
+function WorkForm({ item, app, roadmap, busy, canManage, onSave, onDelete, affectsFor }: { item?: WorkItemView; app?: DevAppView; roadmap: RoadmapItemView[]; busy: boolean; canManage: boolean; onSave: (b: Record<string, unknown>) => void; onDelete?: () => void; affectsFor?: { appKey: string; links: AppLinkView[]; names: Map<string, string> } }) {
+  const [affects, setAffects] = useState<string[]>(item?.affects ?? []);
+  const [addOther, setAddOther] = useState("");
   const s = (v: unknown) => (v == null ? "" : String(v));
   const [f, setF] = useState<FormState>({ title: s(item?.title), status: item?.status ?? "to_plan", roadmapItemId: s(item?.roadmapItemId), stageNo: s(item?.stageNo), stageOf: s(item?.stageOf),
     plannedWeek: s(item?.plannedWeek), estimateWeeks: s(item?.estimateWeeks), actualWeeks: s(item?.actualWeeks), note: s(item?.note), brief: s(item?.brief) });
@@ -150,10 +168,10 @@ function WorkForm({ item, app, roadmap, busy, canManage, onSave, onDelete }: { i
   const field = (label: string, el: React.ReactNode, hint?: string) => <label className="block text-sm"><span className="text-white font-semibold">{label}</span>{hint && <span className="text-xs ml-2" style={muted}>{hint}</span>}<div className="mt-1">{el}</div></label>;
   const roadOpts = [...roadmap].sort((a, b) => (a.column === "done" ? 1 : 0) - (b.column === "done" ? 1 : 0) || a.sortOrder - b.sortOrder);
   return (
-    <form onSubmit={e => { e.preventDefault(); onSave({ ...f, roadmapItemId: f.roadmapItemId || null }); setSaved(true); }} className="space-y-3">
+    <form onSubmit={e => { e.preventDefault(); onSave({ ...f, roadmapItemId: f.roadmapItemId || null, ...(affectsFor ? { affects } : {}) }); setSaved(true); }} className="space-y-3">
       {item && app && (
         <div className="flex flex-wrap gap-2">
-          <CopyBrief app={app} item={item} />
+          <CopyBrief app={app} item={item} affects={affectsFor ? affectsList(affectsFor.appKey, affectsFor.links, item.affects).filter(a => a.ticked).map(a => ({ name: affectsFor.names.get(a.key) ?? a.key, note: a.note })) : []} />
           {canManage && next && <button type="button" disabled={busy} onClick={() => onSave({ status: next })} className={btnGhost} style={btnGhostStyle}>Mark {workLabel(next).toLowerCase()}</button>}
         </div>
       )}
@@ -172,6 +190,32 @@ function WorkForm({ item, app, roadmap, busy, canManage, onSave, onDelete }: { i
         {field("Estimate", <input inputMode="decimal" readOnly={ro} value={f.estimateWeeks} onChange={set("estimateWeeks")} className={inputCls} style={inputStyle} placeholder="weeks" />)}
         {field("Actual", <input inputMode="decimal" readOnly={ro} value={f.actualWeeks} onChange={set("actualWeeks")} className={inputCls} style={inputStyle} placeholder="weeks" />)}
       </div>
+      {affectsFor && (() => {
+        const list = affectsList(affectsFor.appKey, affectsFor.links, affects);
+        const others = [...affectsFor.names.entries()].filter(([k]) => k !== affectsFor.appKey && !list.some(l => l.key === k));
+        return (
+          <fieldset className="rounded-lg border p-3 m-0" style={{ borderColor: "var(--psg-card-border)" }}>
+            <legend className="text-sm text-white font-semibold px-1">Apps this work affects</legend>
+            {list.length === 0 && <p className="text-xs m-0" style={muted}>No linked apps. Add any app it touches below.</p>}
+            {list.map(l => (
+              <label key={l.key} className="flex items-start gap-2 text-sm py-1">
+                <input type="checkbox" disabled={ro} checked={affects.includes(l.key)} onChange={e => { setSaved(false); setAffects(x => e.target.checked ? [...x, l.key] : x.filter(k => k !== l.key)); }} className="mt-1" />
+                <span><span className="text-white font-semibold">{affectsFor.names.get(l.key) ?? l.key}</span>{l.dir && <span style={muted}> · {l.dir === "out" ? "this app feeds it" : "it feeds this app"}{l.note ? `: ${l.note}` : ""}</span>}</span>
+              </label>
+            ))}
+            {!ro && others.length > 0 && (
+              <div className="flex gap-2 mt-2">
+                <select value={addOther} onChange={e => setAddOther(e.target.value)} className={inputCls} style={inputStyle} aria-label="Another app it affects">
+                  <option value="">Another app…</option>
+                  {others.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+                </select>
+                <button type="button" disabled={!addOther} onClick={() => { setSaved(false); setAffects(x => [...x, addOther]); setAddOther(""); }} className={btnGhost} style={btnGhostStyle}>Add</button>
+              </div>
+            )}
+            <p className="text-xs m-0 mt-1" style={muted}>Ticked apps see this work on their Work tab, and it goes in the copy for Claude Code.</p>
+          </fieldset>
+        );
+      })()}
       {field("Card note", <input readOnly={ro} value={f.note} onChange={set("note")} className={inputCls} style={inputStyle} placeholder="e.g. On the test site" />)}
       {field("Build brief", <textarea readOnly={ro} rows={14} value={f.brief} onChange={set("brief")} className={`${inputCls} font-mono text-xs leading-relaxed`} style={inputStyle}
         placeholder={"Paste the brief written with Claude in chat: goal, what to build, what not to touch, done when."} />, `${f.brief.length.toLocaleString("en-GB")} characters`)}

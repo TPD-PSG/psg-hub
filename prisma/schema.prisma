@@ -9544,6 +9544,51 @@ model DevApp {
   incidents       DevIncident[]
   deploys         DevDeploy[]
   renewals        DevRenewal[]
+  linksOut        DevAppLink[] @relation("DevLinkFrom")
+  linksIn         DevAppLink[] @relation("DevLinkTo")
+  ideas           DevIdea[]    @relation("DevIdeaApp")
+  fromIdeas       DevIdea[]    @relation("DevIdeaNewApp")
+}
+
+// Apps development stage 10 (16 Dec 2026): which app feeds which (e.g. Ticketnest → The Foyer), editable; shown
+// when planning work. Started from the build plan's list (lib/devAppsCore.ts DEV_LINKS).
+model DevAppLink {
+  id        Int      @id @default(autoincrement())
+  fromAppId Int
+  from      DevApp   @relation("DevLinkFrom", fields: [fromAppId], references: [id], onDelete: Cascade)
+  toAppId   Int
+  to        DevApp   @relation("DevLinkTo", fields: [toAppId], references: [id], onDelete: Cascade)
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@unique([fromAppId, toAppId])
+}
+
+// Apps development stage 10 (16 Dec 2026): an idea for a new app (appId empty) or a feature of an app. Any PSG
+// staff can send one; the Apps people score it (fit, effort, revenue, 1–5 each) and decide: go, park or not
+// pursuing. Go on a feature makes a roadmap item (Later); go on a new app adds it to All apps under Ideas.
+model DevIdea {
+  id            Int       @id @default(autoincrement())
+  appId         Int?
+  app           DevApp?   @relation("DevIdeaApp", fields: [appId], references: [id], onDelete: SetNull)
+  title         String
+  detail        String?
+  fromUserId    Int?
+  fromName      String?
+  fit           Int?
+  effort        Int?
+  revenue       Int?
+  decision      String    @default("new") // new | go | parked | no
+  decisionNote  String?
+  decidedBy     String?
+  decidedAt     DateTime?
+  roadmapItemId Int? // what Go made (no foreign key: removing it later leaves the idea)
+  newAppId      Int?
+  newApp        DevApp?   @relation("DevIdeaNewApp", fields: [newAppId], references: [id], onDelete: SetNull)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([decision, createdAt])
 }
 
 // Apps development stage 9 (16 Dec 2026): one app's checks on one day (London), for uptime and the status page
@@ -9783,6 +9828,7 @@ model DevWorkItem {
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
   blocks        DevScheduleBlock[]
+  affects       String          @default("[]") // stage 10: JSON list of the other apps' keys this work affects
 
   @@index([appId, status, sortOrder])
   @@index([plannedWeek])

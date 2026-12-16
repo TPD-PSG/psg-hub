@@ -2,6 +2,7 @@
 // with (from the PSG app family summary and the build plan), the links between apps, and checking an edit.
 // No database, no React: browser-safe and importable by the tests (relative imports only). docs/APPS_DEV.md
 import { londonToday } from "./today.ts";
+import { readAffects } from "./devIdeasCore.ts";
 
 export const DEV_GROUPS = [
   { key: "shows", label: "Shows and audiences", blurb: "Selling tickets and looking after audiences and supporters" },
@@ -325,12 +326,13 @@ export type WorkItemView = {
   id: number; appId: number; roadmapItemId: number | null; roadmapTitle: string | null; title: string; status: WorkStatus; brief: string | null;
   stageNo: number | null; stageOf: number | null; plannedWeek: string | null; estimateWeeks: number | null; actualWeeks: number | null;
   startedAt: string | null; doneAt: string | null; note: string | null; sortOrder: number; source: string; updatedAt: string;
+  affects: string[]; // stage 10: the other apps (keys) this work affects
 };
-type WorkRow = { id: number; appId: number; roadmapItemId: number | null; title: string; status: string; brief: string | null; stageNo: number | null; stageOf: number | null; plannedWeek: Date | null; estimateWeeks: number | null; actualWeeks: number | null; startedAt: Date | null; doneAt: Date | null; note: string | null; sortOrder: number; source: string; updatedAt: Date; roadmapItem?: { title: string } | null };
+type WorkRow = { id: number; appId: number; roadmapItemId: number | null; title: string; status: string; brief: string | null; stageNo: number | null; stageOf: number | null; plannedWeek: Date | null; estimateWeeks: number | null; actualWeeks: number | null; startedAt: Date | null; doneAt: Date | null; note: string | null; sortOrder: number; source: string; updatedAt: Date; roadmapItem?: { title: string } | null; affects?: string | null; app?: { key: string } | null };
 export function toWorkView(r: WorkRow): WorkItemView {
-  const { roadmapItem, ...rest } = r;
+  const { roadmapItem, affects, app, ...rest } = r;
   const iso = (d: Date | null) => d?.toISOString() ?? null;
-  return { ...rest, roadmapTitle: roadmapItem?.title ?? null, status: (WORK_KEYS.includes(r.status as WorkStatus) ? r.status : "to_plan") as WorkStatus,
+  return { ...rest, affects: readAffects(affects, app?.key), roadmapTitle: roadmapItem?.title ?? null, status: (WORK_KEYS.includes(r.status as WorkStatus) ? r.status : "to_plan") as WorkStatus,
     plannedWeek: iso(r.plannedWeek)?.slice(0, 10) ?? null, startedAt: iso(r.startedAt), doneAt: iso(r.doneAt), updatedAt: r.updatedAt.toISOString() };
 }
 
@@ -357,7 +359,7 @@ export function weeksTaken(started: Date | string, done: Date | string): number 
   return Math.max(0.5, Math.round((days / 7) * 2) / 2);
 }
 
-export type WorkPatch = Partial<{ title: string; status: WorkStatus; brief: string | null; roadmapItemId: number | null; stageNo: number | null; stageOf: number | null; plannedWeek: Date | null; estimateWeeks: number | null; actualWeeks: number | null; note: string | null }>;
+export type WorkPatch = Partial<{ title: string; status: WorkStatus; brief: string | null; roadmapItemId: number | null; stageNo: number | null; stageOf: number | null; plannedWeek: Date | null; estimateWeeks: number | null; actualWeeks: number | null; note: string | null; affects: string }>;
 const num = (v: unknown, max: number, whole = false): number | null | "bad" => {
   if (v === null || v === "" || v === undefined) return null;
   const n = Number(v);
@@ -382,6 +384,11 @@ export function parseWorkItem(body: unknown, create = false): { patch: WorkPatch
     patch.brief = raw || null;
   }
   if ("note" in b) patch.note = clean(b.note, 160);
+  // Stage 10: the other apps this work affects (keys; the server drops unknown ones and the work's own app)
+  if ("affects" in b) {
+    if (!Array.isArray(b.affects)) return { error: "Say which apps it affects" };
+    patch.affects = JSON.stringify(readAffects(JSON.stringify(b.affects)));
+  }
   if ("roadmapItemId" in b) {
     const v = b.roadmapItemId;
     if (v === null || v === "" || v === undefined) patch.roadmapItemId = null;
@@ -404,7 +411,7 @@ export function parseWorkItem(body: unknown, create = false): { patch: WorkPatch
 }
 
 /** What "Copy for Claude Code" puts on the clipboard: where to work, what it is, then the brief. */
-export function briefForClaude(app: Pick<DevAppView, "name" | "repo" | "testUrl" | "liveUrl">, w: Pick<WorkItemView, "title" | "brief" | "stageNo" | "stageOf" | "roadmapTitle" | "plannedWeek">): string {
+export function briefForClaude(app: Pick<DevAppView, "name" | "repo" | "testUrl" | "liveUrl">, w: Pick<WorkItemView, "title" | "brief" | "stageNo" | "stageOf" | "roadmapTitle" | "plannedWeek">, affects: { name: string; note: string | null }[] = []): string {
   const lines = [
     `# ${app.name}: ${w.title}${w.stageNo ? ` (stage ${w.stageNo}${w.stageOf ? ` of ${w.stageOf}` : ""})` : ""}`,
     "",
@@ -414,6 +421,7 @@ export function briefForClaude(app: Pick<DevAppView, "name" | "repo" | "testUrl"
     app.liveUrl ? `Live site: ${app.liveUrl}` : null,
     w.roadmapTitle ? `Roadmap item: ${w.roadmapTitle}` : null,
     w.plannedWeek ? `Planned: ${weekText(w.plannedWeek)}` : null,
+    affects.length ? `Also affects: ${affects.map(a => (a.note ? `${a.name} (${a.note})` : a.name)).join("; ")}. Keep what they rely on working.` : null,
     "",
     w.brief?.trim() || "(No brief written yet: write it with Claude in chat, then paste it into this work item.)",
   ];

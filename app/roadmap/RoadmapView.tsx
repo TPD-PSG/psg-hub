@@ -110,6 +110,8 @@ export default function RoadmapView({ initial }: { initial: RoadmapItem[] | null
         <div>
           <h1 className="text-2xl font-bold text-white">Roadmap</h1>
           <p className="text-sm mt-0.5" style={{ color: "var(--psg-muted)" }}>Ideas, plans, and things to build</p>
+          {/* Apps development stage 10 (16 Dec 2026): ideas for PSG's other apps go to the apps team's inbox */}
+          <a href="/app-ideas" className="text-sm font-semibold no-underline" style={{ color: "#C9D2F0" }}>Got an idea for a new app, or one of PSG&apos;s other apps? Suggest an app idea →</a>
         </div>
         <button
           onClick={() => { setEditItem(null); setForm(BLANK); setShowForm(true); }}

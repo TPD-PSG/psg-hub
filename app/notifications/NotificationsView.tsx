@@ -22,7 +22,7 @@ export default function NotificationsView({ tab: startTab, initialPage, initialS
   const [tab, setTab] = useState(startTab);
   const go = (t: "all" | "settings") => { setTab(t); const u = new URL(window.location.href); if (t === "settings") u.searchParams.set("tab", "settings"); else u.searchParams.delete("tab"); window.history.replaceState(null, "", u); };
   return (
-    <div className="max-w-3xl mx-auto px-4 py-8">
+    <div className="w-full px-4 py-8">
       <h1 className="text-xl font-bold text-white mb-4">My notifications</h1>
       <div role="tablist" className="flex gap-1 mb-5 border-b" style={{ borderColor: card.borderColor }}>
         {(["all", "settings"] as const).map(t => (

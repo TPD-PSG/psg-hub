@@ -300,7 +300,7 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
 
   const st = STATUS_STYLE[q.status];
   return (
-    <div className="space-y-5 max-w-6xl">
+    <div className="space-y-5 w-full">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div className="min-w-0">
           <Link href={listHref} className="text-xs" style={{ color: "var(--psg-muted)" }}>← Quotes</Link>
@@ -365,7 +365,7 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
       </div>
 
       {/* Lines */}
-      <div className="rounded-lg border overflow-x-auto" style={card}>
+      <div className="rounded-lg border" style={card}>
         {/* New item: name it, then the Add a line bar below is set to it for its first line */}
         <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b text-sm" style={{ borderColor: "var(--psg-card-border)" }}>
           {newItem == null ? (
@@ -411,6 +411,7 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
             </span>
           )}
         </div>
+        <div className="overflow-x-auto">
         <table className="w-full text-sm" style={{ minWidth: 1200 }}>
           <thead>
             <tr className="text-xs" style={{ color: "var(--psg-muted)" }}>
@@ -508,6 +509,7 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
             );
           })}
         </table>
+        </div>
         <datalist id="q-sections">{[...new Set([...rows.map(r => r.section).filter(Boolean), ...QUOTE_SECTIONS])].map(s => <option key={s} value={s} />)}</datalist>
         {rows.length === 0 && <p className="px-3 py-4 text-sm" style={{ color: "var(--psg-muted)" }}>No lines yet. Add the first one below.</p>}
 

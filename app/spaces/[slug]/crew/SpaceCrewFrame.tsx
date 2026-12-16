@@ -18,8 +18,9 @@ export async function crewSpaceBase(slug: string) {
 export default function SpaceCrewFrame({ base, children }: { base: string; children: React.ReactNode }) {
   return (
     <CrewBaseProvider base={base}>
-      <div className="px-3 sm:px-6 py-4 sm:py-6">
-        <div className="rounded-lg p-3 sm:p-6 min-w-0" style={{ backgroundColor: "var(--psg-dark-bg)", color: "var(--psg-text, #fff)" }}>{children}</div>
+      {/* thin margins: the page inside brings its own padding (16 Dec 2026, Toby: crew bookings fill the window) */}
+      <div className="px-2 sm:px-3 py-3">
+        <div className="rounded-lg p-1 sm:p-2 min-w-0" style={{ backgroundColor: "var(--psg-dark-bg)", color: "var(--psg-text, #fff)" }}>{children}</div>
       </div>
     </CrewBaseProvider>
   );

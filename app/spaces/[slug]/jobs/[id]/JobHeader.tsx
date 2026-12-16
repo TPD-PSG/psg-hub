@@ -1,6 +1,9 @@
 // Page header for a space build: breadcrumbs, title, actions, and the stage band (each stage links
 // to its own page, where it's started and marked complete; several can be under way at once).
 import Link from "next/link";
+import { useState } from "react";
+import SearchSelect from "@/components/SearchSelect";
+import { addClient } from "@/components/QuickAdd";
 import type { SpaceTheme } from "@/lib/spaces";
 import type { JobDetail } from "@/app/jobs/[id]/JobView";
 import { BUILD_STAGES, stageIndex, type BuildStage } from "@/lib/buildStages";
@@ -26,6 +29,24 @@ export default function JobHeader({ space, base, job, setJob, blockers, initialC
     if (!res.ok) return alertDialog(d.error ?? "That didn't save");
     if (d.job) setJob(d.job);
   }
+  // Change the build's client, and its collection / delivery date, from the header (16 Dec 2026, Toby)
+  const [clients, setClients] = useState<{ id: number; name: string }[] | null>(null);
+  const [pickClient, setPickClient] = useState(false);
+  async function patch(body: Record<string, unknown>) {
+    const res = await fetch(`/api/jobs/${job.id}/build`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) { await alertDialog(d.error ?? "That didn't save"); return false; }
+    if (d.job) setJob(d.job);
+    return true;
+  }
+  async function openClients() {
+    setPickClient(true);
+    if (!clients) {
+      const list = await fetch("/api/clients").then(r => (r.ok ? r.json() : [])).catch(() => []);
+      setClients(Array.isArray(list) ? list.map((c: { id: number; name: string }) => ({ id: c.id, name: c.name })) : []);
+    }
+  }
+  const outLabel = job.deliveryMethod === "delivery" ? "Delivery" : "Collection";
   const notBuilding = !stages.some(s => s.status !== "todo" && stageIndex(s.stage) >= stageIndex("build"));
 
   return (
@@ -38,7 +59,22 @@ export default function JobHeader({ space, base, job, setJob, blockers, initialC
           <h1 className="break-words" style={{ margin: 0, fontSize: 30, lineHeight: "36px", fontWeight: 800 }}>{job.title}</h1>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm" style={muted}>
             {job.forProduction && <span>Production: <Link href={`/productions/${job.forProduction.id}`} style={link}>{job.forProduction.name}</Link></span>}
-            {job.client && <span>Client: {job.client.name}</span>}
+            {pickClient ? (
+              <span className="flex items-center gap-1.5">Client
+                <SearchSelect ariaLabel="Client" className="text-sm px-1.5 py-0.5" style={{ border: "1px solid var(--tws-line)", background: "var(--tws-field, #fff)", color: "var(--tws-ink)", minWidth: 200 }}
+                  listStyle={{ background: "var(--tws-field, #fff)", color: "var(--tws-ink)", border: "1px solid var(--tws-line)" }}
+                  value={String(job.client?.id ?? "")} placeholder={clients ? "Type a client's name" : "Loading…"} noneLabel="No client"
+                  options={(clients ?? []).map(c => ({ value: String(c.id), label: c.name }))}
+                  onChange={async v => { if (await patch({ clientId: v || null })) setPickClient(false); }}
+                  addLabel="new client" onAdd={async t => { const c = await addClient(t); if (!c) return; setClients(l => [...(l ?? []), { id: c.id, name: c.name }]); if (await patch({ clientId: c.id })) setPickClient(false); }} />
+                <button type="button" onClick={() => setPickClient(false)} style={link}>Cancel</button>
+              </span>
+            ) : (
+              <span>Client: {job.client?.name ?? "none"} <button type="button" onClick={openClients} style={link}>change</button></span>
+            )}
+            <label className="flex items-center gap-1.5">{outLabel}
+              <input type="date" aria-label={`${outLabel} date`} value={job.endDate ? job.endDate.slice(0, 10) : ""} onChange={e => patch({ dueOut: e.target.value })}
+                className="text-sm px-1.5 py-0.5" style={{ border: "1px solid var(--tws-line)", background: "var(--tws-field, #fff)", color: "var(--tws-ink)" }} /></label>
             {initialContacts.filter(c => c.role === "designer").map(c => <span key={c.id}>Designer: {c.name}</span>)}
             <span>{jobTypeLabel(job.jobType)}</span>
             <label className="flex items-center gap-1.5">Project manager

@@ -7,7 +7,7 @@ export default () => run("builds", async ({ db, users, login, results }) => {
   const [free, client, member, admin] = users;
   const a = await login(admin.email), m = await login(member.email), f = await login(free.email), c = await login(client.email);
   const json = r => r.json();
-  const made = { jobs: [], entity: null, prod: null };
+  const made = { jobs: [], entity: null, prod: null, clients: [], quotes: [] };
   try {
     let r = await a("/api/jobs", { method: "POST", body: JSON.stringify({ title: "Builds test flat", jobType: "workshop" }) });
     const job = await json(r); made.jobs.push(job.id);
@@ -75,6 +75,20 @@ export default () => run("builds", async ({ db, users, login, results }) => {
     ok((await c("/api/spaces/builds-test/planner")).status === 403, "someone from another company can't open the planner");
     const pp = await (await m("/spaces/builds-test/planner", { headers: { accept: "text/html" } })).text();
     ok(pp.includes("Workshop planner") && pp.includes("Truck frames"), "planner page renders");
+    // the build's client changes from its header, and follows its quote's client (16 Dec 2026)
+    const [cl1, cl2] = [await db.client.create({ data: { name: "ZZ Builds client one", type: "producer" } }), await db.client.create({ data: { name: "ZZ Builds client two", type: "producer" } })];
+    made.clients.push(cl1.id, cl2.id);
+    ok((await patch({ clientId: 999999 })).status === 400, "unknown client refused");
+    ok((await patch({ clientId: cl1.id }, c)).status === 403, "a client login can't change a build's client");
+    r = await patch({ clientId: cl1.id });
+    ok(r.status === 200 && (await json(r)).job.client?.id === cl1.id, "a member changes the build's client");
+    ok((await db.job.findUnique({ where: { id: job.id } })).endDate?.toISOString().startsWith("2026-12-04"), "the due-out date was saved");
+    const q = await db.quote.create({ data: { number: `ZZ-BLD-${Date.now()}`, title: "ZZ builds quote", jobId: job.id, clientId: cl1.id } }); made.quotes.push(q.id);
+    r = await a(`/api/quotes/${q.id}`, { method: "PUT", body: JSON.stringify({ clientId: cl2.id }) });
+    ok(r.status === 200 && (await db.job.findUnique({ where: { id: job.id } })).clientId === cl2.id, "a new client on the build's quote moves the build too");
+    await patch({ clientId: cl1.id });
+    await a(`/api/quotes/${q.id}`, { method: "PUT", body: JSON.stringify({ clientId: null }) });
+    ok((await db.job.findUnique({ where: { id: job.id } })).clientId === cl1.id, "a build given a different client by hand keeps it");
     const jp = await (await m(`/spaces/builds-test/jobs/${job.id}`, { headers: { accept: "text/html" } })).text();
     ok(jp.includes("Parts of this build") && jp.includes("Truck frames") && jp.includes("Builds test flat"), "the build's page inside the space renders");
     const other = await m(`/spaces/builds-test/jobs/${pm.id}`, { headers: { accept: "text/html" }, redirect: "manual" });
@@ -85,6 +99,8 @@ export default () => run("builds", async ({ db, users, login, results }) => {
   } finally {
     for (const id of made.jobs) await db.job.delete({ where: { id } }).catch(() => {});
     if (made.prod) await db.production.delete({ where: { id: made.prod.id } }).catch(() => {});
+    for (const id of made.quotes) await db.quote.delete({ where: { id } }).catch(() => {});
+    for (const id of made.clients) await db.client.delete({ where: { id } }).catch(() => {});
     if (made.entity) await db.entity.delete({ where: { id: made.entity.id } }).catch(() => {});
   }
 });

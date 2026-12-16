@@ -30,7 +30,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   const who = await requireStaff();
   if ("error" in who) return who.error;
   const id = parseInt((await params).id);
-  const existing = await prisma.quote.findUnique({ where: { id }, select: { status: true, vatRate: true, lines: { orderBy: { sortOrder: "asc" }, select: { section: true, description: true, quantity: true, unit: true, unitCost: true, unitPrice: true, kind: true, hideLine: true, hidePrice: true, leaveOut: true } } } });
+  const existing = await prisma.quote.findUnique({ where: { id }, select: { status: true, vatRate: true, clientId: true, jobId: true, lines: { orderBy: { sortOrder: "asc" }, select: { section: true, description: true, quantity: true, unit: true, unitCost: true, unitPrice: true, kind: true, hideLine: true, hidePrice: true, leaveOut: true } } } });
   if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const body = await req.json().catch(() => ({}));
   const fields = quoteFields(body);
@@ -61,6 +61,12 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     if (!q?.jobId && q?.opportunity?.job) fields.jobId = q.opportunity.job.id;
   }
   await prisma.quote.update({ where: { id }, data: { ...fields, ...lineOps } });
+  // A new client on a build's quote moves the build to them too, when the build still had the quote's old
+  // client (or none); a build someone gave a different client by hand keeps it (16 Dec 2026, Toby)
+  if (fields.clientId !== undefined && fields.clientId !== existing.clientId) {
+    const jobId = (fields.jobId as number | null | undefined) ?? existing.jobId;
+    if (jobId) await prisma.job.updateMany({ where: { id: jobId, OR: [{ clientId: null }, { clientId: existing.clientId ?? -1 }] }, data: { clientId: (fields.clientId as number | null) ?? null } });
+  }
   // One accepted quote per job: accepting this one sets any other accepted quote on the job aside
   if (fields.status === "accepted" && existing.status !== "accepted") {
     const jq = await prisma.quote.findUnique({ where: { id }, select: { jobId: true } });

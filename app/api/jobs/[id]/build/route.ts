@@ -1,4 +1,4 @@
-// A build's workshop details: its project manager, stage (the old one-at-a-time move; see /stages for several at once), due-out date, collection or delivery, notes, and the show
+// A build's workshop details: its client, its project manager, stage (the old one-at-a-time move; see /stages for several at once), due-out date, collection or delivery, notes, and the show
 // it's for. Any PSG staff can change these (no money involved).
 import { denyOutOfScope } from "@/lib/companyScope";
 import { NextResponse } from "next/server";
@@ -36,6 +36,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const uid = body.pmUserId === "" || body.pmUserId == null ? null : Number(body.pmUserId);
     if (uid !== null && !(await prisma.user.count({ where: { id: uid, role: { in: ["admin", "member"] }, deactivatedAt: null } }))) return NextResponse.json({ error: "The project manager is one of PSG's staff" }, { status: 400 });
     data.pmUserId = uid;
+  }
+  // the build's client (16 Dec 2026, Toby: "we should be able to edit")
+  if (has("clientId")) {
+    const cid = body.clientId === "" || body.clientId == null ? null : Number(body.clientId);
+    if (cid !== null && !(Number.isInteger(cid) && (await prisma.client.count({ where: { id: cid } })))) return NextResponse.json({ error: "Unknown client" }, { status: 400 });
+    data.clientId = cid;
   }
   if (has("forProductionId")) {
     const pid = body.forProductionId === "" || body.forProductionId == null ? null : Number(body.forProductionId);

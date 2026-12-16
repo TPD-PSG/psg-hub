@@ -80,6 +80,14 @@
   "summary": "PSG Apps now has a Dev schedule: apps down the side and weeks across, showing who gets the development time each week. A solid block is planned and a dashed block is pencilled in. Click a square to book a week, drag a block to move it, or close a whole week (a holiday, say). All apps shows this week's dev focus and the next PSG Hub freeze. From the same page you can set up a PSG Hub notice, such as \"emergency fixes only, 4–17 Jan\", with what still counts as an emergency. It shows as a band on Hub Home and the help pages for everyone from its start date, and posts to the Teams channels on its first day."
  },
  {
+  "key": "asset-ptouch-labels",
+  "shippedAt": "2026-12-19T03:33:00.000Z",
+  "area": "hub",
+  "link": "/bd/quotes",
+  "title": "Asset labels on a Brother P-touch",
+  "summary": "Asset labels can now print on a Brother P-touch P700, on 24mm or 18mm TZe tape: tick the assets, choose Labels, then P-touch 24mm tape or P-touch 18mm tape. Each label has the QR code, the company logo, the asset number and its name, and is cut to the length of its name. TWS's logo on all asset labels is now the one with no background, in greys so it prints clearly."
+ },
+ {
   "key": "nominal-scroll-phone",
   "shippedAt": "2026-12-19T03:29:00.000Z",
   "area": "hub",

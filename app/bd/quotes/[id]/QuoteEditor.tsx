@@ -130,6 +130,17 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
   const leftOut = rows.filter(r => r.description.trim() && r.leaveOut).reduce((a, r) => a + num(r.quantity) * num(r.unitPrice), 0);
   const t = quoteTotals(liveLines, Number(head.vatRate) || 0);
   const priced = (cost: number) => Math.round(cost * (1 + (Number(markup) || 0) / 100) * 100) / 100;
+  // the markup on lines already in (16 Dec 2026, Toby: "when i change the markup rate … can that also apply
+  // to things already inserted"): every line with a cost is re-priced at cost + markup; lines with no cost
+  // stay as they are. Nothing is kept until Save.
+  const costed = rows.filter(r => r.description.trim() && num(r.unitCost) > 0);
+  const offMarkup = costed.filter(r => Math.abs(num(r.unitPrice) - priced(num(r.unitCost))) > 0.005).length;
+  const applyMarkup = async () => {
+    const m = Number(markup) || 0;
+    if (!(await confirmDialog(`Re-price ${offMarkup} line${offMarkup === 1 ? "" : "s"} at cost + ${m}%? Lines with no cost stay as they are. Nothing is kept until you press Save.`, { confirmLabel: "Re-price" }))) return;
+    setRows(rs => rs.map(r => (r.description.trim() && num(r.unitCost) > 0 ? { ...r, unitPrice: String(priced(num(r.unitCost))) } : r)));
+    setDirty(true);
+  };
 
   // Quote items: each section is an item (a subtotal wrapper) with its lines nested under it.
   // Rows are kept grouped by item, so an item's lines are always together.
@@ -541,7 +552,9 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <span className="text-xs font-semibold text-white">{insertAt == null ? (entry.section.trim() && !items.some(g => sameSection(g.name, entry.section)) ? `Add the first line of the new item "${entry.section.trim()}"` : entry.section.trim() ? `Add a line to ${entry.section.trim()}` : "Add a line") : `Add a line below line ${insertAt + 1}`}{insertAt != null && <button type="button" onClick={() => setInsertAt(null)} className="ml-2 font-normal text-blue-400">add at the end instead</button>}</span>
             <label className="text-xs flex items-center gap-1.5" style={{ color: "var(--psg-muted)" }}>Markup on cost
-              <input aria-label="Markup percent" type="number" step="any" className={inp} style={{ ...inpStyle, width: 64 }} value={markup} onChange={e => setMarkup(e.target.value)} />%</label>
+              <input aria-label="Markup percent" type="number" step="any" className={inp} style={{ ...inpStyle, width: 64 }} value={markup} onChange={e => setMarkup(e.target.value)} />%
+              {offMarkup > 0 && <button type="button" onClick={() => void applyMarkup()} className="ml-1 px-2 py-1 rounded border text-xs text-white hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)" }}
+                title="Re-price every line that has a cost at cost + this markup">Apply to {offMarkup} line{offMarkup === 1 ? "" : "s"} already in</button>}</label>
           </div>
           <div className="grid gap-2 grid-cols-2 md:grid-cols-[9rem_7rem_minmax(0,1fr)_5rem_6rem_7rem_7rem_auto] items-start">
             <input aria-label="New line item" list="q-sections" placeholder="Item, e.g. Coffin refit" className={inp} style={inpStyle} value={entry.section} onChange={e => setEntry({ ...entry, section: e.target.value })} />

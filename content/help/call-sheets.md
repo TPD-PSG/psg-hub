@@ -7,7 +7,7 @@ paths: /productions/*?section=callsheets
 ---
 ## What a production schedule is
 
-A production schedule sets out each day hour by hour: what's happening, how many crew are needed in each role, and any notes. It replaces the old call sheets. Open the production and choose **Production schedules**.
+A production schedule sets out each day hour by hour: what's happening, how many crew are needed in each role, and any notes. Production schedules replaced the old call sheets, so there is no separate call sheet any more. Open the production and choose **Production schedules** (under **Plan** in the new look).
 
 A show can have several schedules, for example one for each venue on a tour. They line up in date order, by each schedule's first day. Each schedule has its own:
 

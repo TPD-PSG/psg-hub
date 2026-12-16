@@ -27,12 +27,13 @@ This guide follows one crew job all the way through, from the first quote to Fin
 *Crewing or the PM · Rentals & Crew space › Hires*
 
 1. Press **+ New quote** and choose **Crew job**.
-2. Give it a name and the client. Under **Venue / site**, pick the venue from **Venues** (it fills in the address) or type it. It's printed on the quote, and it goes to the crew booking later.
-3. Build it day by day, like Flex. Each day has its date, start and finish, what the crew are **doing** (Load in, Performance, Load out and so on), and the crew under it: how many people and the role. Picking the role fills in the rates from the rate card.
-4. Choose **Day rate** or **Hourly rate**. By the day, **× days** is worked out from the hours (up to 5 hours is 0.5, up to 10 is 1, up to 15 is 1.5), and you can type over it.
-5. **+ Add day** copies the last day, so you only change what's different. **+ Add travel** charges mileage.
-6. Watch the **staffing box** on each crew line: **green** means enough people in the crew directory are free that day, **red with "-1"** means we're a person short. Hover over it to see who's free.
-7. **Download quote PDF**, send it to the client, then press **Mark quote as sent**.
+2. Give it a name. Under **Client company**, start typing the client's name and pick them. A new client? Choose **+ Add "…" as a new client**, fill in a few details and click **Add client**.
+3. Under **Venue / site**, type the venue or the town and pick it from **Venues** (it fills in the address), or type the address in the box underneath. A venue that isn't in Venues yet can be added with **+ Add "…" as a new venue**. It's printed on the quote, and it goes to the crew booking later.
+4. Build it day by day, like Flex. Each day has its date, start and finish, what the crew are **doing** (Load in, Performance, Load out and so on), and the crew under it: how many people and the role. Picking the role fills in the rates from the rate card.
+5. Choose **Day rate** or **Hourly rate**. By the day, **× days** is worked out from the hours (up to 5 hours is 0.5, up to 10 is 1, up to 15 is 1.5), and you can type over it.
+6. **+ Add day** copies the last day, so you only change what's different. **+ Add travel** charges mileage.
+7. Watch the **staffing box** on each crew line: **green** means enough people in the crew directory are free that day, **red with "-1"** means we're a person short. Hover over it to see who's free.
+8. **Download quote PDF**, send it to the client, then press **Mark quote as sent**.
 
 A crew quote is valid for 3 days unless you change **Quote valid until**.
 
@@ -77,13 +78,15 @@ If the client cancels, cancelling the job cancels its booking too.
 
 ## Fees before the job
 
-Some clients pay the crew fees before the job; others are **on account** and are invoiced after it. Finance set this on the client's page in Business Development, under **Crew job fees**: **Pay before the job** or **On account: invoiced after the job**. New clients start as **Pay before the job**, and so does anyone who isn't one of our clients yet.
+Some clients pay the crew fees before the job; others are **on account** and are invoiced after it. Finance set this on the client's page in **Clients**, under **Crew job fees**: **Pay before the job** or **On account: invoiced after the job**. New clients start as **Pay before the job**, and so does anyone who isn't one of our clients yet.
 
 On a crew quote, **When the fees are invoiced** follows the client, or choose **Before the job, this time** or **After the job, this time** for just this job.
 
 - **On Confirm job**, a pay-first job's fees (everything on the quote) go to Finance to invoice, due the day before the job. If that didn't happen, press **Flag fees to invoice (before the job)** on the job.
 - Finance press **Make the draft sales invoice** on the fees too: one line, the job number, the job name and the amount. They check it, give it a number and send it; once it's paid in full in the Hub, the fees show as paid. (Invoiced in Sage instead: **Mark invoiced**, then **Mark paid** when the money is in.)
 - Until it's paid, the job, the Hires list and its crew booking say **Fees not paid yet**. It's a warning only: you can still send crew as confirmed.
+
+**Fees now, expenses later, for any job.** For a client on account, you can still split the bill: press **Flag fees only (expenses later)** on the crew job. The fees go to Finance on their own, and any crew expenses already on the job are left out. When the expenses are all in, **Flag expenses and extras to invoice** makes the second invoice (step 10).
 
 ## 6. POs and confirming crew
 

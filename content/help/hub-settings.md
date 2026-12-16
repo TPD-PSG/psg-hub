@@ -1,6 +1,6 @@
 ---
 title: Hub settings
-summary: Companies and their spaces, revenue targets, the news banner, quick links and system status
+summary: Companies and their spaces, approval limits, notifications, Teams, Zoom and WhatsApp, phone apps, the news banner and system status
 section: Admin
 order: 3
 paths: /admin/settings
@@ -77,6 +77,20 @@ The starting defaults are what the Hub did before: everything in the Hub, an ema
 
 For each channel, **Choose notifications** changes what it gets, **Pause** stops it for now, and **Remove** takes it away. Only the end of the link is shown once it's saved. Everyone in the channel sees what's posted, so choose with care (an incident's description, for example).
 
+## Approval limits
+
+**Approval limits** sets who can approve supplier invoices and payment runs, and how much. The table lists admins and everyone with Finance.
+
+- **Can pay alone**: they can approve anything, including what they typed in or made themselves.
+- **Approval limit (£)**: everyone else approves up to their own limit, and never their own work. Over it, their OK waits for someone whose limit covers it. No limit set means they can't approve. Finance logins that are view only can't approve.
+- **Budget owners** (PMs and show teams) with no limit of their own can say "we got this" on their own invoices up to the amount you type.
+
+Click **Save**. The other admins are told, and the change is listed under **Changes**. Until the list is first saved, every admin can pay alone. Changes also show in the audit log; see [Users and permissions](/help/users-and-permissions).
+
+## Teams and Zoom links
+
+When a meeting poll's time is picked for a Teams or Zoom meeting, the Hub can make the meeting and put its link in everyone's invite. Each box shows **On** or **Off**. When it's on, **Check it works** tests the connection without making anything. Until it's set up, organisers paste the link in. See [Meeting polls](/help/meeting-polls).
+
 ## WhatsApp
 
 Notifications go by WhatsApp to people who add their mobile number and switch WhatsApp on in **My notifications → Settings**, for the notifications they tick there.
@@ -84,6 +98,22 @@ Notifications go by WhatsApp to people who add their mobile number and switch Wh
 - The box at the top says whether WhatsApp is **Set up** on the server, how many messages have gone this month against the limit, and how many people have switched it on. **Latest failures** shows any messages WhatsApp refused.
 - **Monthly limit** stops sending for the rest of the month once reached (500 to start). 0 stops WhatsApp messages altogether. Click **Save limit**.
 - Once it's set up, **Send me a test** sends a message to your own WhatsApp (add your number in My notifications → Settings first).
+
+## Phone app review login
+
+Apple and Google sign in to PSG Hub and TWS Hub to check them before they go in the stores. The box shows the two sample logins and whether the fixed code is set. These logins only see sample data: a sample crew job (PSG Hub) and a sample workshop with one build (TWS Hub).
+
+- **Make the sample logins** sets them up. Put each email and the code in the store's review notes.
+- **Remake the sample data** just before sending a new version for review, so its dates are current. This signs any reviewer out.
+- **Take them away** removes them.
+
+## Phone app switch-over
+
+Once PSG Hub and TWS Hub are in the stores, use **Phone app switch-over** to move people onto them.
+
+- **Store links**: add each app's App Store and Google Play links, then click **Save links**.
+- **Who has the app**: how many people have each app. **Hasn't got it** and **Everyone** switch the list. Click **Send** on a row to send that person "Get the app", or send it to everyone who hasn't got it. It goes by email, WhatsApp (for people who chose it) and a Hub notification. Anyone asked in the last day is skipped.
+- **Web crew app**: set **Warn from** and **Switch off from**, then click **Save dates**. From the warning date the web crew app shows "Use the app" with the store buttons and keeps working. From the switch-off date it shows only the buttons. Crew booking links aren't affected.
 
 ## Seasonal Effects
 

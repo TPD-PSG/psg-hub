@@ -7,7 +7,9 @@ paths: /spaces/*/materials
 ---
 ## What this page is for
 
-**Materials & kit** holds the workshop's stock and purchase orders (POs). Any PSG staff member can use it, and sees stock and PO costs. Freelancers do not see it.
+**Materials & kit** holds the workshop's stock and purchase orders (POs). Any PSG staff member can use it, and sees stock and PO costs.
+
+Freelancers do not see it unless an admin ticks **Can use Materials & kit** for them in **Admin › Users**. They can then add and change stock, book it in and out, scan out to a build, count in stock takes and print labels. They do not see purchase orders.
 
 ## Stock items
 
@@ -17,7 +19,7 @@ Click **+ Stock item** to add something the workshop keeps. Fill in:
 - **Section**: pick one such as Timber, Sheet materials or Paint & finishes, or type a new one
 - **Unit**, **In stock now**, **Reorder at**, **£ each (ex VAT)**, **Usual supplier** and **Where it's kept**
 
-Click **Add to stock**. The section buttons above the list show one section at a time.
+Click **Add to stock**. The section buttons above the list show one section at a time, with how many items are low in each. **+ Add to** by a section heading adds an item straight into that section. **Edit** changes an item, and **Remove** takes it off the list (its history is kept).
 
 ### Bringing stock in from Flex
 
@@ -47,7 +49,30 @@ Each item has three buttons:
 
 ## Codes and QR labels
 
-Every stock item has a code, shown as **#01140** next to its name. Items from Flex keep their Flex number; anything added in the Hub gets the next number. Click **QR labels** (at the top, or by a section) to print labels, 8 to an A4 sheet, and stick them on the shelf or bin.
+Every stock item has a code, shown as **#01140** next to its name. Items from Flex keep their Flex number; anything added in the Hub gets the next number. Each label has the QR code, the item's name and code, its section and the company logo. Stick them on the shelf or bin.
+
+Click **QR labels** at the top to print labels for everything, or **QR labels** by a section heading for just that section.
+
+## Print labels for some items
+
+On **Materials & kit**:
+
+1. Tick the box next to each item you want, or click **Tick all** by a section heading to tick the whole section.
+2. The top button changes to **Print 3 ticked labels** (or however many). Click it.
+3. **Clear ticks** starts again.
+
+You can also pick on the labels page itself. Open **Pick which labels to print**, find items by name or code, tick them (or **Tick all shown**), then click **Show just the 3 ticked** (it shows how many you ticked). **Show all labels again** goes back to the full list.
+
+## Choose the label sheet
+
+The labels page has two sheet buttons:
+
+- **Plain A4 (8 to a sheet)**
+- **Avery L6011 (27 to a sheet)**: heavy-duty silver labels, for a laser printer. Print at 100% with no margins.
+
+Already used some labels on an Avery sheet? Put how many in **Labels already used on the sheet** and click **Start after them**. The Hub leaves those spaces blank so the sheet can go through again.
+
+Click **Print labels** when the page looks right.
 
 ## Scanning out to a build
 
@@ -58,11 +83,13 @@ Every stock item has a code, shown as **#01140** next to its name. Items from Fl
 
 ## Stock take
 
-1. Click **Stock take**, pick **Everything** or one section, and press **Start counting**. Only one stock take runs at a time.
-2. Scan each item's label (or find it by name) and put what's there. The Hub shows what it expects next to it, and anyone on the team can count.
-3. A workshop manager or admin presses **Check the differences**, unticks any they don't want to accept, and presses **Finish**. Only the ticked levels change, each by the difference found, so anything booked out since it was counted still counts. Items nobody counted stay as they are.
+1. Click **Stock take**. Under **What to count**, press **Everything** or one section's button, then press **Start counting**. Only one stock take runs at a time; if one is going, click **Carry on counting**.
+2. Scan each item's label (or find it by name) and put what's there. The Hub shows what it expects next to it, and anyone on the team can count. Press Enter after a number to go back to scanning.
+3. After a scan the page jumps down to the item. Press **↑ Scan next** (bottom right) to get back to the scan box.
+4. Use **To count**, **Counted**, **Differences** and **All**, and the section buttons, to see what's left.
+5. A workshop manager or admin presses **Check the differences** under **Check and finish**, unticks any they don't want to accept, and presses **Finish and change** (the number of levels). Only the ticked levels change, each by the difference found, so anything booked out since it was counted still counts. Items nobody counted stay as they are.
 
-Each change shows in the item's **Recent changes** as "Stock take 1", "Stock take 2" and so on. A manager can also **Cancel** a stock take, which changes nothing.
+Each change shows in the item's **Recent changes** as "Stock take 1", "Stock take 2" and so on. A manager can also press **Cancel the stock take**, which changes nothing. Past stock takes are listed on the **Stock take** page.
 
 ## Raising a purchase order
 
@@ -72,7 +99,7 @@ Each change shows in the item's **Recent changes** as "Stock take 1", "Stock tak
 4. Add lines. Link a line to a **Stock item** if it is going into stock.
 5. Add any notes, then click **Submit** or **Save draft**.
 
-A PO at or under the approval limit (£250 ex VAT unless an admin changes it) is approved straight away. Over the limit, the button says **Submit for approval**, and the PO waits for an admin or someone with Finance access. They click **Approve**, or **Send back** with a reason.
+A PO at or under the approval limit (£250 ex VAT unless an admin changes it with **change** next to **Approval over**) is approved straight away. Over the limit, the button says **Submit for approval**, and the PO waits for an admin or someone with Finance access. They click **Approve**, or **Send back** with a reason.
 
 ## Ordering and delivery
 
@@ -80,7 +107,7 @@ A PO at or under the approval limit (£250 ex VAT unless an admin changes it) is
 - **Mark ordered** once it is placed.
 - **Mark delivered** when it arrives. Lines linked to stock items are added to stock.
 - Admins and Finance can tick **Entered in Sage** on delivered POs.
-- **Cancel PO** stops one that is not needed.
+- **Cancel PO** stops one that is not needed. **Delete draft** removes a draft.
 
 Filter the list with **Open**, **Awaiting approval**, **Delivered** or **All**.
 

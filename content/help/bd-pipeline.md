@@ -12,10 +12,12 @@ The pipeline is for admins and staff with the **BD** module. You only see deals 
 ## Adding a deal
 
 1. Go to **Business Development** and choose **+ Opportunity**.
-2. Give it a **Title**. Everything else is optional: **Type**, **Stage**, **Value (£)**, **Close date**, **Client**, **Entity** (which company it is for), **Owner**, **Lead source** and **Competitor**.
+2. Give it a **Title**. Everything else is optional: **Type**, **Stage**, **Value (£)**, **Close date**, **Client** (type a client's name to find them), **Entity** (which company it is for), **Owner**, **Lead source** and **Competitor**.
 3. Choose **Add Opportunity**.
 
 If you leave **Owner** as **Me**, the deal is yours.
+
+Leads from the website and the enquiries inbox can also become deals: in [Marketing](/help/marketing), **Add to BD** makes a deal at **Lead** stage that says where it came from.
 
 ## Stages and weighted value
 
@@ -44,6 +46,7 @@ Set a **Tender deadline** on a deal you are bidding for. The card shows it, turn
 
 - **→ Production** creates a production from the deal, with its PM fee and payment stages.
 - **→ Job** opens a job for work that is not production management. See [Jobs and costing](/help/jobs-and-costing).
+- **Suggest a post** makes a draft post about the win in Marketing, in the right brand. Click **Draft post made: open** to see it. Nothing goes out until the brand's approver approves it. The marketing bot also picks up won deals for its weekly batch.
 
 ## Views and filters
 
@@ -51,7 +54,7 @@ Set a **Tender deadline** on a deal you are bidding for. The card shows it, turn
 - **List** shows every deal and lets you filter by stage.
 - **Results** shows win rate, average won deal and days to close for deals decided in a chosen period, by company, owner and lead source.
 
-Filter by entity or owner at the top. Clients are listed below the pipeline. See [Clients](/help/clients).
+Filter by entity or owner at the top. Clients have their own page: **Clients** in the menu. See [Clients](/help/clients).
 
 ## Targets
 

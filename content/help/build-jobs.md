@@ -27,11 +27,28 @@ While any latest revision is not approved, the Build stage and every stage after
 
 Click **+ Materials** under a part to list its estimated materials. Parts added at the Quote stage are marked **Pencilled**. **+ Add from a template** and **Save as template** reuse typical work.
 
-In **Materials & purchase orders**, click **Order from the estimates** to raise one purchase order, or book lines out of stock. See [Materials and stock](/help/materials-and-stock).
+In **Materials & purchase orders**:
+
+- **Order from the estimates**: tick the estimated materials (**Pick all** ticks them all), pick the supplier, and press **Submit PO** or **Save as draft**. Lines marked as in stock aren't ticked at first. Tick them and press **Book out from stock** to take them off the shelf instead.
+- **Add from stock**: pick a stock item and a quantity and press **Book out**, for something that wasn't estimated.
+- **Scan out**: opens the scan page with this build already picked, so you can scan each item's QR label.
+- **+ Raise PO**: a purchase order for this build.
+
+See [Materials and stock](/help/materials-and-stock).
 
 ## Design and contacts
 
 **Design & contacts** holds contacts, reference drawings and model box photos. **Drawings & files** holds VectorWorks links and the build's quotes.
+
+## Visits to the workshop
+
+When the designer or client is coming in, add it under **Visits to the workshop** in **Design & contacts**:
+
+1. Click **+ Add a visit**.
+2. Pick the **Day**, and under **Who's coming** pick one of the build's contacts, or **Someone else…** and type their **Name** and **Company**.
+3. Add a **Note (optional)**, such as "Morning, to look at the paint samples", and click **Add visit**.
+
+On the day they show under **Visiting today** on the reception tablet, and the build's PM is told when they arrive. **Remove** takes a visit off.
 
 ## Days, photos and snags
 

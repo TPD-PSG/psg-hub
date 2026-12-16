@@ -13,6 +13,7 @@ paths: /storage, /storage/bookings, /storage/bookings/*, /storage/items, /storag
 
 - PSG staff with **Storage** ticked in their access can use it. An admin ticks it in Admin → Users.
 - Only admins can arrange the map, add or change spaces, and change the rates.
+- Admins, and staff with **Can delete storage items** ticked in Admin → Users, can delete items.
 - Clients see their own storage at **Your storage** when they sign in. They never see anyone else's.
 - TWS asks for space from the Storage page in its own space. TWS sees which spaces are free, never whose things are in the others.
 
@@ -29,10 +30,13 @@ Each space is coloured by what it's doing now: **Free now**, **Pencilled**, **Re
 1. Click **Arrange the map**.
 2. Drag spaces into place. Arrow keys nudge the chosen space.
 3. Drag an area to move it. Drag the white square at its corner to change its size.
-4. Use **+ Planned 20ft plot** or **+ Planned 40ft plot** for containers that aren't there yet.
-5. Click **Done arranging**.
+4. Add spaces with the **+** buttons for each kind of space, or **+ Planned 20ft plot** and **+ Planned 40ft plot** for containers that aren't there yet.
+5. Add areas with **+ Building**, **+ Yard or road area**, **+ Planned area** or **+ Fence or wall**.
+6. Click **Done arranging**.
 
 **Use the site layout** puts the areas back in the site's shape. Spaces don't move, so drag them into place afterwards.
+
+Click an area while arranging to change its **Label** or **Kind**, or **Remove this area** (its ground plan picture goes with it). Spaces on it stay where they are.
 
 Click a space while arranging to set its **Number**, **Kind**, **Label** and **Notes**. You can also:
 
@@ -58,7 +62,7 @@ Every client's use of a space is a booking, numbered ST-YY-NNN. Click **New book
 
 On the form:
 
-- **Client and space:** pick the client, or type a contact name if they're **Not on the client list**. Pick one or more spaces.
+- **Client and space:** start typing the client's name and pick them, or choose **Not on the client list** and type a contact name. Pick one or more spaces.
 - **Who pays:** **The client (invoiced)**, **TWS (recharged)** or **PSG Rentals (own use, no charge)**.
 - **Dates and charges:** **Goes in**, **Minimum term (weeks)**, **Deposit: weeks upfront**, **Notice after the term (weeks)** and **Long-term discount %**.
 - **Loading and unloading staff:** staff and hours for **Unloading in** and **Loading out (estimate)**, and the **Staff rate (£ an hour)**. There is a minimum call.
@@ -83,6 +87,14 @@ A pencil or a quote doesn't hold the space. Confirming does. Clashes with a conf
 - **Ending:** notice has been given. You can **Withdraw notice**, **Extend the minimum term** or **End now**.
 - **Ended** or **Cancelled:** finished.
 
+### Changing a booking
+
+Click **Change** on the booking to change it. On a pencil or a quote you can change everything. Once it's confirmed or live you can still change the production, the contact, what's going in and the notes, but who pays, the client, the spaces, dates and charges stay fixed: use **Extend the minimum term** for a longer stay.
+
+### A logo on the booking
+
+A booking for one of our productions uses that show's logo (change it on the production's page). For anyone else's show, use the **Logo** box on the booking to **Upload logo**. The logo goes at the top of the inventory PDFs for the booking and its containers.
+
 The booking page shows the client's quote link (**Copy** it to send it yourself), **↓ Quote PDF**, the deposit and the **Next steps**.
 
 ## Deposits
@@ -98,10 +110,12 @@ When a booking is confirmed, its deposit invoice goes to Finance as a draft.
 
 Open the booking and click **Check in items**. For each item:
 
-1. Pick the **Space**, then fill in the **Item**, **Type**, **Quantity**, **Client reference**, sizes in mm, **Weight kg**, **Value £ (client insures)**, **Condition on arrival** and whether it's **OK for a high unit**.
+1. Pick the **Space**, then fill in the **Item**, **Type** (Scenery, Props, Soft goods, Costume, Kit, Merchandise, or **Other (type your own)**, such as Rostra), **Quantity**, **Client reference**, sizes in mm, **Weight kg**, **Value £ (client insures)**, **Condition on arrival** and whether it's **OK for a high unit**.
 2. Click **Save and print label** or **Save and next**.
 3. Add **Staff unloading** and **Hours**, and who **Signed for** it (driver or client).
 4. Click **Finish and send client the inventory**.
+
+Add photos as you go: **Take a photo** uses the phone's camera, and **Choose photos** picks them from the phone or computer.
 
 The first item in makes the booking live. Every item gets a QR label (100 × 150 mm or A4). The code stays with the item for good, so it can go out to a show and come back.
 
@@ -115,18 +129,18 @@ Items that come in these ways are marked "not checked yet". Look each one over, 
 
 ## Items
 
-The **Items** tab lists everything in the yard and Unit 2. Scan or type a code, item, reference or client to find one.
+The **Items** tab lists everything in the yard and Unit 2. Scan or type a code, item, reference or client to find one. **+ Add item** asks which booking it's for, then takes you straight to checking it in.
 
 An item's page has:
 
 - **Details**
-- **Photos**, from the camera or from files
+- **Photos**: **Take a photo** or **Choose photos**
 - **In and out**, every move
 - **Print label** and **Change the item**
 
-**Delete** is only for an item checked in by mistake.
+**Delete item** removes it from the booking, the labels and the in-and-out log, and can't be undone. To delete several, tick them on the booking and press **Delete**. Only admins and staff with **Can delete storage items** see these.
 
-The booking's **Inventory (PDF)** lists what's in, with photos.
+The booking's **Inventory (PDF)** lists what's in, with photos and the booking's logo.
 
 ## Items going out and coming back
 

@@ -13,6 +13,10 @@ Quotes are for PSG staff with the **BD** module. Choose **+ New quote**, add a t
 
 Set the **Client**, **BD deal**, **Company (on the PDF)**, **Type of work**, **Valid until** and **VAT %**. **Customer PO**, **Payment terms** (such as **In advance**), **Due date**, **Shipping method** and **Ship to** fill the boxes on a company's sales quote layout. With no due date, the build's due-out date is used.
 
+To pick the client, type part of their name and click a match. If they aren't in the Hub yet, choose **+ Add "…" as a new client**, fill in the name, billing email and billing address, and save. The client is added to [Clients](/help/clients) and put on the quote straight away.
+
+If the client owes more than their credit limit, a red **Over their credit limit** warning shows under the client. Check with Finance before taking on more work.
+
 ## Items and lines
 
 An item groups lines under a subtotal. Choose **+ New item**, name it, then **Start item**. Use **＋ line** on an item, or **＋** on a line to add below it.

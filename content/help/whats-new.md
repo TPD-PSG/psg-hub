@@ -9,7 +9,7 @@ paths: /whats-new, /admin/whats-new
 
 **What's new** lists what's been added to the Hub, newest first, a week at a time. It only shows things in the parts of the Hub you can open.
 
-Open it from **Help → What's new**. A yellow dot on the **Help** button (the question mark at the top) means something is new since you last looked. Opening What's new clears the dot. Anything added since your last visit is marked **New**.
+Open it from the Help menu (**Help and ideas** in the new look), then **What's new**. A yellow dot on the **Help** button (the question mark at the top) means something is new since you last looked. Opening What's new clears the dot. Anything added since your last visit is marked **New**, and **Open it →** takes you to the page it's about.
 
 People who use only the TWS space see TWS changes only, in the TWS look.
 
@@ -30,8 +30,9 @@ The notes behind the page and the email are in **Admin › What's new**. Notes m
 
 - **Edit** a note's title, one-line summary, area, who sees it, its link and the date it was added
 - **Hide** a note, so it's left out of the page and the email (**Show** brings it back)
+- **Delete** a note you added by hand
 - add a **Screenshot**; the week's highlight shows its screenshot at the top of the email
-- **+ Add a note** by hand (you can delete these; Hub update notes can only be hidden)
+- **+ Add a note** by hand (Hub update notes can only be hidden, not deleted)
 - pick the week's highlight with **☆**. Only one note per week can be the highlight. If you don't pick one, the email uses the note that reaches the most people.
 
 Under **The Monday email**, choose a week and a person, then press **Preview the email** to see exactly what they'd get. The list shows which version each person gets and how many notes. **Email it to me** sends you a test copy marked [Test].

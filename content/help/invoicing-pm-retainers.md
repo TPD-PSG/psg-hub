@@ -3,7 +3,7 @@ title: Invoicing PM retainers
 summary: A quick guide for Finance: a show's weekly production management retainer, invoiced monthly, with Curious Incident as the example
 section: Money
 order: 3
-paths: /finance
+paths: /finance?tab=pmfees, /finance
 ---
 **[Download it as a PDF to print or send](/guides/psg-invoicing-pm-retainers.pdf)** (2 pages, A4).
 
@@ -52,3 +52,5 @@ September for Curious Incident comes to **£700 net, £140 VAT, £840 total**.
 - **Made a mistake?** Delete or void the draft and the month comes back to invoice again.
 - **Tour dates moved?** The weeks follow the tour dates, so fix the dates on the production before you make the invoice.
 - **Paid** shows on the card and on the show once the invoice is marked paid in Sales invoices.
+- **Several drafts at once?** In **Sales invoices**, tick them and press **Give numbers** to number them all without emailing, or **Send…** to email them. See [Finance](/help/finance).
+- **The production management fee itself** (stage payments on dates or milestones) is on the same card. See [Finance](/help/finance).

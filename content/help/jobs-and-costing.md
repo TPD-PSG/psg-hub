@@ -7,7 +7,7 @@ paths: /jobs
 ---
 ## What a job is
 
-A job is one piece of work we are doing, with a number such as J-2026-007. Its type is **Production management**, **Workshop build**, **Haulage (Night Run)** or **Other**. A job can be linked to a company, a client, the deal it came from and, for PM work, its production.
+A job is one piece of work we are doing. Its type is **Production management**, **Workshop build**, **Haulage (Night Run)** or **Other**, and its number starts with the type: PM- for production management (such as PM-26-4821), TWS- for workshop builds, NR- for haulage and J- for anything else. Older jobs keep the numbers they were given. A job can be linked to a company, a client, the deal it came from and, for PM work, its production.
 
 Jobs usually open themselves. Turning a won deal into a production opens its PM job, and **→ Job** on a won deal opens one for other work. See [Business Development](/help/bd-pipeline).
 
@@ -20,7 +20,7 @@ Money is only shown to admins and staff with the **BD** or **Finance** module. T
 ## Opening a job by hand
 
 1. Go to **Jobs** and choose **+ Job**.
-2. Enter a **Title**, then pick the **Type**, **Company** and **Client**.
+2. Enter a **Title**, then pick the **Type** and **Company**. For the **Client**, type part of their name and click a match.
 3. If there will be no quote, enter an **Agreed price**.
 4. Choose **Open job**.
 

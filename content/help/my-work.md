@@ -9,10 +9,16 @@ paths: /spaces/*/my-work
 
 **My work** shows the build parts you are planned on, and the stages of a part that are yours on the [Workshop calendar](/help/workshop-calendar).
 
-- Freelancers whose home company is TWS work from this page. Their menu only has **My work**, **Safety**, **Noticeboard** and **Fun Corner**.
+- Freelancers whose home company is TWS work from this page. Their menu only has **My work**, **Safety**, **Noticeboard** and **Fun Corner**, plus **Materials & kit** if an admin has given them that.
 - PSG staff can use it too, for the parts planned for them.
 
 You only see the builds you have work on. There are no prices or costs on this page.
+
+If you have a crew app, **Your offers, days and earnings are in the crew app** at the top takes you there. Offers for builds, the days you've worked and your invoices are all in the crew app, not here. See [Crew app for freelancers](/help/crew-app-freelancers).
+
+## "You can't see … builds"
+
+If you open My work signed in as someone who isn't on the workshop's team, the page says who you're signed in as. This often happens after scanning a label on a phone that's signed in as another account. Click **Sign out**, sign in as yourself, and scan again.
 
 ## Your parts by day
 
@@ -65,7 +71,7 @@ If the workshop has added you on its **Staff** page with the same email as your 
 
 ## Pieces on your builds
 
-**Pieces on your builds** lists the builds you're on. Click **Build**, **Scenic**, **Final approval**, **Packaging** or **Delivery** beside a build to work on its pieces. If you're on the build's scenic team, **Samples** is where you add samples, write their recipes and methods, upload images and send each round to the designer. If you're a head of another department, **Samples** shows what's been sent to the designer and their answers, read-only.
+**Pieces on your builds** lists the builds you're on. Click **Build**, **Scenic**, **Final approval**, **Packaging**, **Delivery** or **Recap** beside a build to work on its pieces. If you're on the build's scenic team, **Samples** is where you add samples, write their recipes and methods, upload images and send each round to the designer. If you're a head of another department, **Samples** shows what's been sent to the designer and their answers, read-only.
 
 From there you can:
 
@@ -77,3 +83,4 @@ From there you can:
 - on Final approval, send a photo of a finished piece to the designer, and send it again once anything they asked for is put right;
 - on Packaging, fill in each piece's packaging, storage and loading details, print its label, upload a photo of it packed and mark it complete, and tick pieces off the **To be loaded** list;
 - on Delivery, see the countdown to the trailers, the loading crew and call times, the drivers and the calendar, and tick pieces off as they're loaded.
+- on Recap, add to the build's **End of build recap**: what went wrong (with how to put it right next time), what worked well, and lessons for next time. See [Build jobs](/help/build-jobs).

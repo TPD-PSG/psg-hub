@@ -18,6 +18,16 @@ The **Locations** card lists the places pieces go, such as bays, racking, contai
 
 Click a location to show only its pieces. **Not placed** shows pieces that are in store but not yet in a location.
 
+## Asking PSG Storage for extra space
+
+On the TWS space, the Storage page has an **Extra storage from PSG** section at the top. It shows PSG Storage's containers as **Free**, **In use** or **Yours**. You never see other clients' details.
+
+1. Click a free space to pick it.
+2. Fill in **From**, **Until**, the **Build job** and **What for**.
+3. Click **Send request**, or **Ask for an inside bay instead** if you need space indoors.
+
+PSG Storage approves it, offers another space, or says no, and you get a notification. If they offer another space, click **Take it** or **Turn it down** under **Your requests**. **Withdraw** cancels a request still waiting. Approved space goes on the yard plan and is recharged to TWS each month. See [PSG Storage](/help/psg-storage).
+
 ## Putting pieces into store
 
 1. Click **+ Put pieces into store**.
@@ -48,7 +58,7 @@ Click **Print QR labels** on the Storage page to label the pieces shown, or on a
 
 ## Scanning a label
 
-Scanning a QR label opens the piece's page. Anyone who can open the TWS space can see it. It shows:
+Scanning one of these storage labels opens the piece's page in the Hub. You need to be signed in, and anyone who can open the TWS space can see it. It shows:
 
 - **Where it is** now, its size and notes
 - **History** of its moves
@@ -56,3 +66,7 @@ Scanning a QR label opens the piece's page. Anyone who can open the TWS space ca
 - the build's **FR certificates**, and any **Build photos**
 
 Staff see a link to move it or mark it gone out in Storage.
+
+## Scenery labels
+
+Scenery labels printed from a build's **Packaged** stage work differently. Their QR code opens a page that needs no login, so crew, venue staff, riggers and fire officers can scan them. It shows the piece, its **Assembly drawings** and **Build drawings**, **Rigging certificates** and **Fire safety certificates** (with expiry dates), and **Call** and **Email** buttons for the build's project manager. Only sections with something in them show. Signed-in staff also get **Open this piece in the Hub ›**.

@@ -1,6 +1,6 @@
 ---
 title: Venues
-summary: The venue directory: adding and importing venues, tech specs, venue contacts and documents
+summary: The venue directory: adding venues from Google Maps or a tech spec, spec tabs, contacts and when they were confirmed, shows here, Nearby, logos, get-in notes and documents
 section: Productions
 order: 15
 paths: /venues
@@ -11,14 +11,30 @@ Open **Venues** from the main menu. The directory holds every venue PSG works in
 
 Search by name, city or address, or pick a type from **All types** (theatre, arena, outdoor, club, conference, hotel or other). Venues with a tech spec on file show a **Tech spec** badge.
 
-The directory is shared. Tour stops and a production's venue are picked from it, so keep one entry per venue. See [Tour stops and advancing](/help/tour-stops-and-advancing).
+The directory is shared with x-over, Night Run and Stagecycle. Tour stops and a production's venue are picked from it, so keep one entry per venue. See [Tour stops and advancing](/help/tour-stops-and-advancing). To see every venue on a street map, open [Map](/help/map).
+
+Buttons at the top of the page:
+
+- **Fit check**: pick any show and any venue to see whether it fits.
+- **OneDrive folders** and **Sync all now**: see Documents from OneDrive below.
+- **Look-alikes**: venues, suppliers and contacts that look like the same one, with the reason. Open each to check and fix by hand, or press **Not the same** to stop the pair showing.
+- **Suggestions**: changes sent in from x-over, Night Run and Stagecycle by people outside PSG (the number shows how many are waiting). Nothing changes in the directory until you **Approve** it; **Turn down** with a note back if it's wrong.
 
 ## Adding a venue
 
 1. Click **+ Add Venue**.
-2. Enter the **Name** and pick a **Type**.
-3. Add the **Address**, **City**, **Postcode**, **Phone**, **Email**, **Website**, **Capacity** and any **Notes**.
-4. Click **Add Venue**.
+2. To fill it in for you, click **Find it on Google Maps to fill this in**, type the venue and town, and pick the right one. Its name, address, town, postcode, phone and website fill themselves in, ready to check.
+3. Enter or check the **Name** and pick a **Type**. If a venue that looks the same is already in the directory, the form says **Already in the directory** and names it, so you can open that one instead. It's a warning only.
+4. Add the **Address**, **City**, **Postcode**, **Phone**, **Email**, **Website**, **Capacity**, **Tech spec link** and any **Notes**.
+5. Click **Add Venue**.
+
+The postcode (or, outside the UK, the address) puts the venue on the [Map](/help/map) and in Nearby lists.
+
+You can also add a venue while making a quote: type its name in the venue box and choose **+ Add "…" as a new venue**. Add the rest of its details here later.
+
+### Workshops, warehouses and suppliers' yards
+
+Under **Type**, **Supplier places (Night Run only)** has **Workshop**, **Warehouse** and **Supplier**. These are places Night Run's vans go that aren't venues. They're shared with Night Run only, have fewer tabs, and can be linked to a **Supplier in Finance**.
 
 ## Importing from a tech spec
 
@@ -32,14 +48,23 @@ If a venue with the same name is already in the directory, you are asked what to
 
 ## A venue's details
 
-Click a venue to open it. The tabs are **Info**, **Stage**, **Rigging**, **LX**, **Sound**, **Facilities**, **H&S** and **Documents**.
+Click a venue to open it. The tabs are **Info**, **Get-in**, **Stage**, **Rigging**, **LX**, **Sound**, **Backstage**, **Safety & green** and **Documents**.
 
 ### Info
 
 - **Venue Details:** address, phone, email, website and capacity.
-- **Technical Specification Document:** drop a tech spec PDF here, or click to upload one. The Hub reads it and fills in the Stage, Rigging, LX, Sound, Facilities and H&S tabs. Use **Download** to get the file back, or **Re-import** to load a newer version.
-- **Contacts:** click **+ Add** to add someone at the venue, such as the technical manager, with their **Role**, **Phone**, **Email** and **Notes**. These stay with the venue for every show.
+- **Technical Specification Document:** drop a tech spec PDF here, or click to upload one. The Hub reads it and fills in the other tabs. Use **Download** to get the file back, or **Re-import** to load a newer version.
+- **Contacts:** click **+ Add** to add someone at the venue, such as the technical manager, with their **Role**, **Phone**, **Email** and **Notes**. These stay with the venue for every show. Each contact shows when it was last confirmed and by whom, and turns amber after a year. When you've checked a contact and nothing has changed, press **✓ Still right**: it counts as confirmed today. Adding or saving a contact also counts.
+- **Shows here:** the shows that have played or are booked at the venue, from shows based there and tour stops, with the company and dates. Coming and on-now shows are listed first; the latest five past shows show, with **Show all … past shows** for the rest.
 - **Drop-off details (from Night Run):** loading address, access times, vehicle limits, dock and parking. These come from the Night Run haulage app and cannot be changed here.
+
+### Get-in, Stage and the other spec tabs
+
+Each tab has sections such as get-in, stage, flying, backstage and safety. Press **Edit** on a section to type in it. Each section shows when it was last checked: press **✓ Still right** when you've checked it and nothing has changed.
+
+If sizes were read from the tech spec but weren't clear enough to fill in, they're listed under **Sizes to check**. Press **Edit** to type them in, or **Not this** to dismiss one.
+
+The **Get-in** tab also has the get-in notes (below) and **Nearby: hotels, venues and suppliers**, a small map and list of what's within so many miles. See [Map and Nearby](/help/map).
 
 ### Documents
 

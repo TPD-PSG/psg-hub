@@ -3,16 +3,17 @@ title: Matching invoices to budgets
 summary: Drop in a supplier invoice; the Hub reads it, suggests the show, budget line and spend item, warns about double payment and overspend, and files it
 section: Money
 order: 4
-paths: /finance?tab=match
+paths: /finance?tab=match, /finance?tab=emailed
 ---
 ## What it's for
 
 Matching invoices saves you finding the right line by hand. Drop in a supplier invoice and the Hub reads it, then suggests where it belongs in a show's budget. You check the suggestion and file it.
 
-There are two places to use it:
+There are three places to use it:
 
-- **Finance → Match invoices**: for any live show you can see. Use this when you don't know which show the invoice is for.
+- **Finance › Reconciliation › Match to budgets**: for any live show you can see. Use this when you don't know which show the invoice is for.
 - **Match an invoice** on a show's **Budget** tab: for that show only.
+- **Finance › Money out › Emailed in**: for an invoice that came in by email, choose **Show budget** under **File it as**, then press **Match to a show budget**. The Hub reads the emailed file straight away, with no need to drop it in. Filing it also files the emailed invoice. See [Finance](/help/finance).
 
 It's for PSG staff who can see budgets. Freelancers and clients can't use it.
 
@@ -51,6 +52,6 @@ You're warned before you file if:
 
 ## How well it's doing
 
-**Finance → Match invoices** counts how often the first suggestion had the right budget line, over the last 50 invoices. The aim is 9 in 10. If it often gets one supplier wrong, put that supplier's name on the right spend item. The next time, it will match.
+**Match to budgets** counts how often the first suggestion had the right budget line, over the last 50 invoices. The aim is 9 in 10. If it often gets one supplier wrong, put that supplier's name on the right spend item. The next time, it will match.
 
 See also [Budget](/help/budget) and [Finance](/help/finance).

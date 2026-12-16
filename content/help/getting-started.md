@@ -39,11 +39,19 @@ You only see the parts of the Hub you have access to. Anything you can't use is 
 
 ### The old look
 
-Home is a page of tiles grouped by area, such as **Me**, **Production Management**, **Finance** and **Operations**. Click a tile to open that area. Once you are in an area, a sidebar on the left lists its pages. Use **‹** to collapse it and **← Home** to go back. On a phone, tap the menu button in the top bar to open the sidebar.
+Home is a page of tiles grouped by area, such as **Me**, **Production Management**, **Business Dev**, **Finance**, **Operations** and **Admin**. Click a tile to open that area. Once you are in an area, a sidebar on the left lists its pages. Use **‹** to collapse it and **← Home** to go back. On a phone, tap the menu button in the top bar to open the sidebar.
 
 ### The new look
 
-The new look has one sidebar with everything in it: **Home**, **My tasks** and **My productions** at the top, then groups for **Work**, **Money** and **Company**. Items with sub-pages open them underneath when you are in that area. Inside a production, the sidebar shrinks to icons and the production's own menu sits beside it.
+The new look has one sidebar with everything in it:
+
+- **At the top:** **Home**, **My tasks**, **Approvals** (everything waiting for you to approve, see [Approvals](/help/approvals)) and **My productions**.
+- **Work:** **Productions** (with Venues, Fit check, Hotels, Map and Haulage), **Crew**, **Calendar and schedule** (with the Resource planner, Holidays and leave, [Working hours](/help/staff-hours), Meeting polls and My TV screens), **Jobs and quotes**, **Business Development**, **Clients** and **Tenders and bids**.
+- **Money:** **Finance**, with its sales and purchase invoices, purchase orders, expenses, money owed, cash flow and more. See [Finance](/help/finance).
+- **Company:** **Storage**, **Operations** (Cockshute Industrial Estate, the Compliance register, the Supplier register and Assets), **Health and safety**, **Recruitment**, **Marketing**, **Help and ideas**, **Fun Corner** and, for admins, **Admin**.
+- **Spaces:** your company spaces, such as The Workshop Stoke, if you have any.
+
+Items with sub-pages open them underneath when you are in that area. Inside a production, the sidebar shrinks to icons and the production's own menu sits beside it.
 
 On a phone there is a bar along the bottom with **Home**, **Search**, **Productions**, **Tasks** and **More**. **More** opens the full menu.
 

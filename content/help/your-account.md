@@ -1,6 +1,6 @@
 ---
 title: Your account
-summary: Your profile photo, changing your password, your notifications and settings, WhatsApp and Teams messages and the new look switch
+summary: Your profile photo and saved signature, where you're signed in, your password, notifications, WhatsApp and Teams messages and the new look switch
 section: Your account
 order: 1
 paths: /profile, /notifications
@@ -11,6 +11,7 @@ Click your name or photo in the top right of any page. The menu shows your name 
 
 - **My Profile**
 - **My notifications**
+- **My crew offers**: crew jobs you've been asked to do, from today on, if you're also in the crew directory. Open one to say whether you're free. Offers go to the email address on your crew record, so if it's different from your Hub login they won't show here.
 - **New look (beta)**
 - **Manage Users** (admins only)
 - **Sign out**
@@ -24,6 +25,30 @@ Your photo shows next to your name, on tasks and in team lists.
 3. Choose a JPEG, PNG, WebP or GIF image.
 
 The photo updates straight away. Until you add one, the Hub shows your initials.
+
+## Your saved signature
+
+Save your signature once, then sign with one click wherever it's you signing: risk assessments, method statements, H&S packs, CPPs, the H&S policy and machine inductions.
+
+1. Open **My Profile**.
+2. Under **My signature**, click **Draw it** and sign with your finger or mouse, or click **Upload a picture**. For a picture, sign in dark ink on plain white paper and take a close photo, or scan it.
+3. Check it looks right, then click **Save signature**.
+
+Signing boxes for your own signature then offer **Use my saved signature**. Only you can see or use it, and you still choose to sign each time. **Draw a new one** replaces it and **Remove** deletes it.
+
+## Two-step sign-in
+
+Every PSG staff login signs in with a password and a 6-figure code from an app on your phone, such as Microsoft Authenticator or Google Authenticator. The first time, the Hub walks you through it: get an app, scan the QR code, type its code, then save your recovery codes. Each recovery code signs you in once if you lose your phone. Keep them somewhere safe, such as 1Password; they won't be shown again.
+
+If you lose your phone and your recovery codes, ask an admin to reset your two-step sign-in in **Admin → Users**.
+
+## Where you're signed in
+
+**My Profile** has **Where you're signed in**. It lists your sign-ins from the last 90 days, on the website and the phone apps, with any wrong tries at your password or code.
+
+**Phones signed in** lists each phone signed in to the PSG Hub or TWS Hub app as you, and when it was last used. Click **Sign out** beside one to end it, for example if you've lost the phone.
+
+If a sign-in wasn't you, change your password and click **Sign out everywhere**. Every browser and phone signed in as you is signed out, this one included. You then sign in again with your password and two-step code.
 
 ## Changing your password
 

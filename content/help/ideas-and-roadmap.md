@@ -23,6 +23,8 @@ The same list appears in each company space, such as The Workshop Stoke. An idea
 
 Your name and the date are shown on the card.
 
+The Roadmap is for the Hub. For an idea for a new app, or for one of PSG's other apps, click **Suggest an app idea →** at the top of the Roadmap instead. It goes to the apps team. See [PSG Apps](/help/psg-apps).
+
 If something is broken and stopping your work today, raise a ticket on the [Help desk](/help/help-desk) as well, so an admin sees it quickly.
 
 ## The columns

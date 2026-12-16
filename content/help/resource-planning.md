@@ -26,16 +26,19 @@ The planner has a row for each member of PSG staff. Below them is a row for each
 
 When two things fall on the same days, they sit one above the other. **Red days are clashes.** A day is red when the person is on two different jobs, or is working on a day they're off. Two bookings on the same show don't count as a clash. Hover over a red day to see what clashes. Click a bar to open the show, hire or leave it belongs to.
 
-Weekends and bank holidays are shaded, and today is picked out in blue. Use the arrows, the date box or **This week** to move about, and choose how many weeks to show (1 to 12). You can narrow it to PSG staff or freelance crew, pick one company, search for a person or a job, or tick **Only clashes**. If you only see some companies' shows, the planner only shows their work too.
+The name column shows each person's name with their company underneath, shortened (hover for the full name). Weekends and bank holidays are shaded, and today is picked out in blue. Use the arrows, the date box or **This week** to move about, and choose how many weeks to show (1 to 12). You can narrow it to **PSG staff** or **Freelance crew**, pick one company, search for a person or a job, or tick **Only clashes**. If you only see some companies' shows, the planner only shows their work too.
 
 ## Asking for time off
 
-Open **Holidays and leave**, fill in the first and last day, and choose the kind:
+Open **Holidays and leave** and press **+ Ask for leave**. Under **What**, choose the kind:
 
-- holiday
-- time off in lieu
-- unpaid leave
-- other
+- **Holiday**
+- **Time off in lieu**
+- **Sickness**
+- **Unpaid leave**
+- **Other leave**
+
+Then fill in the **First day off** and **Last day off**, add a note for your approver if you like, and press **Ask for it**.
 
 For half days, tick **Off from midday on the first day** or **Back at midday on the last day**. For a single day, the boxes read **Afternoon only** and **Morning only**: tick one.
 
@@ -43,7 +46,7 @@ The Hub counts the working days for you. Weekends and bank holidays in England a
 
 Your request goes to your approver, who is told by notification (and email, if they've chosen email for it in **My notifications**). Until it's decided it shows as **Waiting**.
 
-The tiles at the top show your allowance for the leave year, what's approved, what's waiting and what's left. Only holiday counts against your allowance. Time off in lieu, unpaid and other leave don't. Days waiting for approval already come off what's left, so you can't ask for the same days twice.
+The tiles at the top show your **Days a year** for the leave year, what's **Approved**, what's **Waiting** and what's **Left** (or **Over by**, in red, if you've gone over). Only holiday counts against your allowance. Time off in lieu, sickness, unpaid and other leave don't. Days waiting for approval already come off what's left, so you can't ask for the same days twice.
 
 You can cancel a request that's still waiting. You can also cancel approved leave that hasn't started yet. Your approver is told either way.
 
@@ -54,9 +57,9 @@ Each person has a **named approver**, usually their manager. If nobody is named,
 - how much allowance the person has left
 - any work they're already booked on during those days
 
-Approve or decline it, with a note if you like. The person is told.
+Press **Approve** or **Decline**, with a note if you like. The person is told.
 
-An approver or admin can also use **Put in leave for someone**, for example sick leave or a holiday agreed by phone. Leave put in that way is approved straight away, and the person is told it was put in for them.
+An approver or admin can also use **+ Put in leave for someone**, for example sickness or a holiday agreed by phone. Pick **Who**, fill it in and press **Put it in (approved)**. Leave put in that way is approved straight away, and the person is told it was put in for them.
 
 ## Allowances and settings (admins)
 

@@ -20,7 +20,7 @@ Before you type, search shows the last few things you opened from it under **Rec
 
 ## What you can find
 
-- **Pages**: any page in the menu, such as "expenses" for Finance › Expenses.
+- **Pages**: any page in the menu, such as "expenses" for Finance › Expenses or "approve" for Approvals. Each page also has a few other words it answers to, so "holiday" finds Holidays and leave and "48 hours" finds Working hours. PSG Apps, which isn't in the menu, is found here too if you can use it.
 - **Productions**: by name or venue, including archived ones.
 - **Venues** and **Hotels**: by name or city.
 - **People**: crew by name, and for admins, PSG staff accounts.

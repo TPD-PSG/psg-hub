@@ -33,6 +33,8 @@ Four tabs run along the bottom of the app:
 
 **Asked if you're free?** Before picking anyone, the office may email to ask. The subject starts **Are you free?** with the role and job. The button opens a page (no sign-in) showing the job, where it is and its days. Tick the days you can do (**All** or **None** to save time), add a note if you like, and press **Send**. Nothing's booked yet: if they want you, you'll get a pencil or booking as normal. You can **Change my answer** on the same page until the days have passed. Keeping your **days you can't work** up to date in **Me** helps too: the office sees them when picking.
 
+**A last-minute job by WhatsApp?** For a job at short notice, the office may also send the question by WhatsApp, to the mobile number they have for you. It names the job and when it is, with a link to the details and three buttons: **Yes, I'm free**, **Can't do it** and **Stop WhatsApps**. Your tap goes straight back to the office. Saying you're free doesn't book you: you'll be told if you're booked. Anything you type back is passed on as a note. **Stop WhatsApps** means you only get emails from then on.
+
 When the office picks you for a job you get an email. The subject tells you what it is:
 
 - **Pencilled:** They'd like to hold you for those dates. Not confirmed yet. The button: **Say if you can hold the dates**.
@@ -96,7 +98,7 @@ As a freelancer you're paid a **day rate**, and **you invoice us** against a pur
 - Over 6 and up to 12 hours: A full day.
 - Over 12 hours: A day and a half.
 
-Days are counted from the booked times. A day with no times booked counts as a full day. If your rate has no half-day rate, a half day is half your day rate.
+Days are counted from the booked times. A day with no times booked counts as a full day. If your rate has no half-day rate, a half day is half your day rate. On a job that was quoted to the client day by day, each day on your PO is counted the way the quote counts it: a long day quoted as one day is paid as one day.
 
 ## Your purchase orders
 

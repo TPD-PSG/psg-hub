@@ -1,6 +1,6 @@
 ---
 title: Purchase orders
-summary: Raising POs, Finance approving or sending them back, PSG and TWS kept separate, and crew booking POs
+summary: Raising POs against a show's budget line, Finance approving or sending them back, PSG and TWS kept separate, and crew booking POs
 section: Money
 order: 5
 paths: /finance?tab=pos, /finance
@@ -17,10 +17,19 @@ Every PSG purchase order waits for Finance to approve it, whatever it costs. Tha
 
 1. Press **+ Purchase order**.
 2. Pick the **company paying**, the **supplier** (or **Not listed: type it**) and, if it's for a show, the **show**. Leave it as **Overheads / not a show** otherwise.
-3. Add a line for each thing, with the quantity and the price each, ex VAT. The total adds up as you go.
-4. Add any notes for Finance, then press **Send to Finance**, or **Save as draft** to finish later.
+3. For a show, pick the **Budget line** it's against, or leave it as **Not against a budget line**.
+4. Add a line for each thing, with the quantity and the price each, ex VAT. The total adds up as you go.
+5. Add any notes for Finance, then press **Send to Finance**, or **Save as draft** to finish later.
 
-Finance get a notification when a PO is waiting for them.
+Finance get a notification when a PO is waiting for them. POs waiting for you also show on the **Approvals** page. See [Approvals](/help/approvals).
+
+## POs against a budget line
+
+A PO for a show can be against one of the show's budget lines. Pick it when you raise the PO, or later: open the PO and change **Budget line**.
+
+- Once Finance approve the PO (and while it's ordered or delivered), its total shows on that line of the show's [Budget](/help/budget) as a committed cost. The PO says **committed on the show's budget**.
+- If the PO is cancelled or taken off the line, the committed cost comes off again. If money has already been spent on it, the row stays with nothing committed, so the spend isn't lost.
+- Supplier invoices filed against the PO go to Sage on the budget line's nominal code (shown as **Sage nominal** on the PO), unless the invoice has its own code. Without a budget line they use the supplier's usual code.
 
 ## Approving or sending back
 

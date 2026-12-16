@@ -15,11 +15,15 @@ The space's menu has:
 - **Hires**: every quote and hire.
 - **Availability**: how many of each product are free, day by day.
 - **Warehouse**: prep hires by scanning their kit out, and check it back in.
-- **Crew**: the crew diary, who's free on a day, the crew directory, and crew rates.
-- **Rate card**: the price list clients see, with a PDF to send out.
 - **Kit**: every product and every unit.
+- **Stock**: places, moving kit and stock counts.
 - **Repairs**: kit in repair, and the PAT tests and other inspections every unit needs.
 - **Packages**: ready-made groups of kit.
+- **Reports**: revenue, margin, kit use and crew.
+- **Rate card**: the price list clients see, with a PDF to send out.
+- **Weekly offers** and **Friday email**: kit at a % off on the website, and the weekly email to clients.
+
+Under **CREWING** in the same menu are the Hub's crewing pages: **Crew home**, **Crew bookings**, **Crew grid**, **Crew directory**, **Sign-ups**, **Pay rates and IR35** and **Crew expenses**. See [Booking crew on a job](/help/crew-bookings).
 
 An admin makes a company's space a rentals space in **Admin → Settings**, under **Entities and revenue targets**: click **Space** on the company's row and choose **Rentals & Crew** under **Kind of space** (see [Hub settings](/help/hub-settings)).
 
@@ -47,6 +51,14 @@ To add more units later, use **Add units** at the bottom of the product. Delete 
 ## Cases
 
 Tick **This is a case or rack** on a product (for example "MegaPointe 2-way case"). Its units can then hold other units: type the case's barcode into a unit's **Case** box. A case lists what's packed in it. A case can't be packed inside itself, or inside something packed in it.
+
+## Accessories
+
+Accessories are other kit that always goes out with a product, for example a clamp and a safety bond with every moving light. Each accessory is a product in **Kit** in its own right.
+
+To set them, open the product on **Kit** and use its **Accessories** box: pick the accessory and say how many go with each unit. Click **Remove** to take one off.
+
+On a hire, adding the product adds its accessories under it by themselves, free, marked with the product they go with. Change the product's quantity and its accessories follow; remove the product and they go too.
 
 ## Finding a unit by its barcode
 
@@ -118,11 +130,17 @@ When a Night Run van is already booked to go somewhere with room to spare, the o
 In a website basket, a client can pick **Van already going your way** and choose one of the vans that gets there on the hire's first day or up to 3 days before. Their quote arrives in Hires with the van in the notes, for example "Delivery: Van already going your way (Mon 4 Jan: Manchester (M3), 30% off delivery)". There's no delivery price on the website: you price the delivery as usual, less the discount. Set the discount (30% to start) under **% off delivery on these vans** on the Weekly offers page. A trip unticked or cancelled in Night Run comes off the website at Night Run's next update.
 
 
+## Packages
+
 A package is a group of products you often send out together, such as "Small PA": 4 tops, a desk and 10 cables. Make one on **Packages** with **+ New package**. On a hire, **+ Add a package…** adds all its products as lines, which you can then change for that hire. Changing or deleting a package never changes hires it was already added to.
 
 ## Hires
 
-Click **+ New quote** (on the Hires page or the space's home) and choose **Kit hire**, then fill in its name, the client (picking the client company fills in their billing address for the quote; change it if you need to), when the kit **goes out** and when it **comes back**, and (if it's for one of our shows) the production. Add kit from the **Kit** list down the left: it's laid out in folders, like Flex's Inventory panel (each category, then any folders set on the Kit page, such as Lighting › Moving heads › Spots), with a search box at the top. Drag a product or package onto the hire (or onto a section of an event quote) to add one, or press **+** or double-click it. The number beside each product is how many are still free on the hire's dates. You can also type in the search box above the kit ("12 source 4" adds 12).
+Click **+ New quote** (on the Hires page or the space's home) and choose **Kit hire**, then fill in its name, the client, when the kit **goes out** and when it **comes back**, and (if it's for one of our shows) the production.
+
+For the client, start typing their name in **Client company** and pick them from the matches. Picking them fills in their billing email and billing address for the quote; change them if you need to. If they aren't on the list, choose **+ Add "…" as a new client**, fill in the name, billing email and address, and click **Add client**: they're saved to **Clients** and put on the quote. Leave it as **Not one of our clients yet** if you just want to type a name on the quote.
+
+Add kit from the **Kit** list down the left: it's laid out in folders, like Flex's Inventory panel (each category, then any folders set on the Kit page, such as Lighting › Moving heads › Spots), with a search box at the top. Drag a product or package onto the hire (or onto a section of an event quote) to add one, or press **+** or double-click it. The number beside each product is how many are still free on the hire's dates. You can also type in the search box above the kit ("12 source 4" adds 12).
 
 A hire moves through these steps:
 
@@ -130,7 +148,11 @@ A hire moves through these steps:
 2. **Confirmed.** Click **Confirm hire**. The kit is now held for every day from going out to coming back, including both of those days.
 3. **Out**, then **Returned**.
 
+A crew job with no kit on it moves along by itself: it goes to **Out** on its first day and **Done** after its last day. See [A crew job from start to finish](/help/crew-job-start-to-finish).
+
 You can **cancel** a confirmed hire, which frees its kit. Only quotes and cancelled hires can be deleted; anything that went out stays on record. A returned or cancelled hire can be reopened as a quote.
+
+The Hires list has tabs: **Coming up & out**, **Quotes**, **Needs pricing** (website quotes waiting for a price), **To invoice** (finished hires and crew jobs not yet flagged to Finance, however long ago they finished), **Returned / done**, **Cancelled** and **All**.
 
 While you edit a hire, each line shows **how many are free** over its dates, counting every other confirmed hire. If there aren't enough, the line shows **Short**. Confirming a hire that's short stops and tells you what's free; you can **Confirm anyway** if you'll sub-hire the rest. Changing the dates or kit of a confirmed hire is checked the same way.
 
@@ -144,9 +166,13 @@ When we're short, hire the rest in from another company. On a saved hire, click 
 
 ## Prices
 
-Each kit line costs its **day rate** for every **day charged**. If the product has a **week rate**, each full week costs the week rate, and the days left over cost their day rates but never more than another week. For example, at £85 a day and £255 a week, 9 days cost £255 + £170 = £425.
+Under **Charge by** on the hire, choose how the kit is charged:
 
-- **Days charged** starts as every day the kit is away. Type a smaller number to charge fewer days, for example 1 day for a weekend hire.
+- **Week rate** (the start for a new hire): each line costs its week rate for every **week charged**. Weeks charged starts as the days away divided by 7, rounded up (so 1 to 7 days is 1 week). Type over it to charge a different number of weeks.
+- **Day rate**: each line costs its day rate for every **day charged**. **Days charged** starts as every day the kit is away. Type a smaller number to charge fewer days, for example 1 day for a weekend hire.
+
+A product with no week rate is charged by the day, and one with no day rate by the week. Each line also has its own **Week** or **Day** box, to charge that line differently from the rest. Each line shows how it's charged, for example **Week rate £255.00 × 1 week**, and the PDF says the same, like Flex ("1 week at £255.00/week"). Hires made before this was added keep their old way: full weeks at the week rate, then the days left over at the day rate (**Weeks, then days**).
+
 - **£ each** on a line: type your own price per unit for the whole hire, instead of the rates.
 - **% off** on a line takes a discount off that line.
 - **Hire discount %** comes off all the kit (not other charges).
@@ -205,9 +231,10 @@ Crew lines on the quote come across as crew lines (they become crew jobs again w
 
 ## Flagging to Finance
 
-The rentals team doesn't do the invoicing or the paying. Instead you **flag** each one to Finance, and they do it in Sage. Everyone with the Finance module is told (as their notification settings say), and it shows in **Finance → Rentals & Crew**.
+The rentals team doesn't do the invoicing or the paying. Instead you **flag** each one to Finance. Everyone with the Finance module is told (as their notification settings say), and it shows in **Finance › Money in › Rentals & Crew**.
 
-- **Ready to invoice**: on a confirmed, out or returned hire, click **Flag ready to invoice**. Finance gets the client, the hire's total and VAT, when it's due (from the payment terms: "30 days" or any number of days after today, "In advance" by the day the kit goes out, otherwise 30 days), the customer's PO and who to send it to. Nothing is made in the Hub's own invoices.
+- **Ready to invoice**: on a confirmed, out or returned hire, click **Flag ready to invoice**. Finance gets the client, the hire's total and VAT, when it's due (from the payment terms: "30 days" or any number of days after today, "In advance" by the day the kit goes out, otherwise 30 days), the customer's PO and who to send it to. Finance then press **Make the draft sales invoice**: it puts a draft in **Sales** for them to check, number and send from the Hub (or they invoice it in Sage and press **Mark invoiced**).
+- **Crew job fees**: for a crew job, the fees can go to Finance before the job (for clients who pay first) or on their own with **Flag fees only (expenses later)**, and the crew's expenses after with **Flag expenses and extras to invoice**. See [A crew job from start to finish](/help/crew-job-start-to-finish).
 - **Crew ready to pay**: on a hire's crew job, each booked person has **Ready to pay**. Each person is flagged on their own, for their pay (by the day or the job, or the hourly rate × the hours).
 - **Sub-hire ready to pay**: each sub-hire with a supplier and a cost has **Ready to pay**.
 - **Repair ready to pay**: a repair sent to a supplier, once it has a cost (see Repairs).
@@ -223,13 +250,13 @@ Hires invoiced before December 2026 keep their link to the invoice that was rais
 
 Saved hires have a **Crew** panel: add a crew job (for example 2 technicians going out with the kit), ask people from the crew directory if they're free, and book who you want. It works the same as on a production; see [Crew](/help/crew).
 
-If the space has crew rates (see below), pick one under **Crew rate** when you add the job: it fills in the role, the pay and the client charge. You can still change them for this hire. For an hourly rate, the client charge is the hourly charge × the hours, and it follows the hours if you change them.
+Pick a role from the crew rate card (see below) under **Crew rate** when you add the job: it fills in the role, the pay and the client charge. You can still change them for this hire. For an hourly rate, the client charge is the hourly charge × the hours, and it follows the hours if you change them.
 
 On a hire, a crew job also has **Charge the client £ (each)**. For a job added here (not from a crew line on the quote), when people are booked, a crew line is added to the hire's other charges (the charge × how many are booked), and it's kept up to date as people are booked or released. These crew lines show on the hire, its PDF and its invoice, and aren't edited by hand.
 
 ## Crew on the quote
 
-To price crew on a quote, use **+ Add crew** under the charges (or in a section of an event quote). Give the **role**, how many **people** and how many **days** (whole or half days), with **£ a day** (what the client is charged for each person each day) and **pay a day** (what each person is paid). Typing or picking a role from the space's crew rates fills in both; an hourly rate becomes a day at its usual hours. The line reads, for example, **Crew: 2 × Lighting technician, 3 days**, and counts 2 × 3 = 6 days in the quote's total, cost and margin. It shows like that on the PDF, under Crew, priced by the day.
+To price crew on a quote, use **+ Add crew** under the charges (or in a section of an event quote). Give the **role**, how many **people** and how many **days** (whole or half days), with **£ a day** (what the client is charged for each person each day) and **pay a day** (what each person is paid). Typing or picking a role from the crew rate card fills in both; an hourly rate becomes a day at its usual hours. The line reads, for example, **Crew: 2 × Lighting technician, 3 days**, and counts 2 × 3 = 6 days in the quote's total, cost and margin. It shows like that on the PDF, under Crew, priced by the day.
 
 **When the hire is confirmed**, each crew line becomes a crew job in the **Crew** panel, ready to ask people and book them:
 
@@ -369,22 +396,19 @@ The tiles at the top give the totals. Each table has **Download CSV** (for Excel
 
 ## The Crew page
 
+**Crew home** (under **CREWING** in the menu) has five tabs:
+
+- **To do**: what needs doing on crew bookings, and who's working this week.
 - **Diary**: every crew job on this space's hires for the next three months, with who's booked and how many places are still to fill. Click a hire to ask people and book them.
 - **Who's free**: pick a day to see everyone in the crew directory who isn't already booked that day, on a hire or a production. It doesn't know about work they have elsewhere, so check with them.
 - **Directory**: the crew list with phone, email and who's booked on the chosen day. Add or change people in the crew directory (it's shared with the rest of the Hub).
-- **Rates**: the space's crew rates (see below).
+- **Rates**: the crew rates (see below).
 
 ## Crew rates
 
-Under **Crew → Rates**, set up each role you supply (for example Lighting technician, Sound No.1, Stagehand) with:
+There's one crew rate card for the whole Hub, in **Crew › Rates and IR35** (**Pay rates and IR35** in this space's menu). Each position has what we pay (crew by the hour, freelancers by the day) and a **client charge** for quotes: by the day, by the hour (with the usual hours) or for the job, with a note clients see and **Show the charge on the rate card clients see**. Clients only ever see the charge, never the pay.
 
-- **Priced**: by the day, by the hour (with the usual hours) or for the job.
-- **Pay £ (each)**: what we pay each person, ex VAT.
-- **Charge the client £ (each)**: what the client is charged for each person, ex VAT.
-- **Note for the rate card**, for example "10-hour day; overtime at the hourly rate".
-- **Show the charge on the rate card clients see**: on by default. Clients only ever see the charge, never the pay.
-
-The list shows the margin on each role. A role can only have one rate. Changing or deleting a rate never changes crew jobs already set up from it. **Stop using** hides a rate from the crew job picker and the rate card without deleting it; **Use again** brings it back.
+The **Rates** tab on Crew home shows the card, with **Change rates →** to edit it. When you add a crew line or crew job to a hire, picking the role fills in the charge and pay. You can still change them for that hire. Changing a rate never changes crew jobs already set up from it.
 
 ## The rate card
 
@@ -394,7 +418,7 @@ The list shows the margin on each role. A role can only have one rate. Changing 
 
 A client company's logins get a **Hires** tab. (An admin sets a login up in **Admin → Users**: role **Client**, and their **Client company**.)
 
-To link a hire to a client company, choose it under **Client company** on the hire. Its name and billing email fill in.
+To link a hire to a client company, type and pick it under **Client company** on the hire. Its name, billing email and billing address fill in.
 
 - **What they see**: confirmed, out and past hires, plus **quotes once you've marked them as sent**. Quotes you're still working on stay hidden. They see the kit, dates, charges and totals. They never see internal notes, sub-hires or what kit costs us. A quote shows **as you last sent it** (with its version number): changes you make afterwards stay hidden until you send it again. Once a hire is confirmed they see the hire as it stands.
 - **PDFs**: they can download the quote or confirmation PDF.

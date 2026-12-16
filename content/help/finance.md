@@ -1,6 +1,6 @@
 ---
 title: Finance
-summary: Sales and purchase invoices, the invoice to-do list and production expenses
+summary: Sales and supplier invoices, payment runs, the bank, cash flow, projections and Sage
 section: Money
 order: 1
 paths: /finance
@@ -18,7 +18,9 @@ The tabs are in six groups, by which way the money goes:
 - **Money out:** **Supplier invoices**, **Emailed in**, **Crew self-bills**, **Payment runs** and **Aged creditors**.
 - **Spending:** **Purchase orders**, **Expenses** and **Production expenses**. Expenses has its own guide: [Expenses](/help/expenses), and so do [Purchase orders](/help/purchase-orders).
 - **Reconciliation** (checking one record against another): **Bank (Wise)**, **Supplier statements**, **Payments from Sage** and **Match to budgets**.
-- **Reports & Sage:** **Cash flow**, **Projections** (admins and anyone with the Projections tick), **VAT summary**, **Inter-company** and **Sage 50 export**.
+- **Reports & Sage:** **Cash flow**, **Projections** (admins and anyone with the Projections tick), **VAT summary**, **App revenue**, **Inter-company** and **Sage 50 export**. Inter-company has its own guide: [Inter-company charges](/help/intercompany).
+
+Staff on **View only** Finance can look and download, but not change anything (they can still add their own expenses).
 
 A small amber number on **To-do**, **Emailed in**, **Payment runs** and **Bank (Wise)** shows how many are waiting there.
 
@@ -47,17 +49,34 @@ An admin sets these in **Admin › Hub Settings › Approval limits**.
 - **Bank dates are London dates:** a card payment just after midnight in summer is dated that day, not the day before.
 - **Sage gets VAT per rate:** an invoice with 20%, 5%, zero-rated and exempt lines goes to Sage as one row each, with its own tax code (T1, T5, T0, T2), and a rounding penny never lands on a zero-rated row.
 
-## Sales and purchase invoices
+## Sales and supplier invoices
 
-1. Open the right tab and choose **+ Sales Invoice** or **+ Purchase Invoice**.
+1. Open **Sales invoices** or **Supplier invoices** and choose **+ Sales Invoice** or **+ Purchase Invoice**.
 2. Fill in the client or supplier, a description, and the net and VAT amounts. Reference, production, issue date, due date and notes are optional.
 3. Choose **Add Invoice**.
 
-Sales invoices move through **Draft**, **Sent**, **Overdue** and **Paid**. Purchase invoices move through **Received**, **Overdue** and **Paid**. Use the status buttons above the list to filter.
+Sales invoices move through **Draft**, **Sent**, **Overdue** and **Paid**. Supplier invoices move through **Received**, **Overdue** and **Paid**. Either can be **Void**. Use the status buttons above the list to filter. A due date that has passed on an unpaid invoice shows in red.
 
-Click an invoice to open its panel. From there you can change its status, choose **Mark Paid**, **Edit** it or **Delete** it. A due date that has passed on an unpaid invoice shows in red.
+Click an invoice to open its panel:
 
-A client's page in Business development lists the sales invoices whose client name matches that client. See [Clients](/help/clients).
+- **A new sales invoice starts as a draft**, with no number. Check it, then **Send to client** (it gets the next number as it goes) or **Give it a number** for one you'll post or send yourself. Once it has a number it can't be deleted, only voided, and every change is kept in its history.
+- **+ Record a payment** records money in (or out), with the date and how it was paid. **Mark paid** pays off whatever is left.
+- **+ Raise a credit note** credits all of it, or the amount you type.
+- **Void** keeps the invoice for the record but stops it counting in totals, what's owed and Sage. It asks why, and can't be undone. A draft can simply be deleted.
+- **PDF** opens the sales invoice as the client sees it.
+
+A client's page shows what they owe, what's overdue and what they've paid, with a **Statement** button. See [Clients](/help/clients).
+
+## Ticking several invoices
+
+Tick invoices in **Sales invoices** or **Supplier invoices** and a bar shows how many are ticked and their total. From it:
+
+- **Mark paid**: pick the date they were paid.
+- **Give numbers** (sales): turns the ticked drafts into real invoices, oldest first, without emailing them. Any that can't be numbered are listed with the reason.
+- **Send…** (sales): emails them. See **Emailing sales invoices** below.
+- **Approve** (supplier invoices): approves them as Finance, without asking their budget owners.
+- **Put on a payment run** (supplier invoices): pick the pay day and press **Make the run**. See **Payment runs** below.
+- **Download ticked** saves them as a spreadsheet.
 
 ## Changing an invoice after it's gone out
 
@@ -78,6 +97,43 @@ On a sales invoice, pick **Currency** (pounds, euros or dollars) and put in the 
 **Money in › Repeating** holds invoices that go out on a schedule, like monthly storage. Add one with **+ Repeating invoice**: the client, a description, how often (every week, month, 3 months or year), the date the next one is made, an optional last date, and the lines. On each date the Hub makes the draft in **Sales** (due on the client's payment terms) and tells Finance, who check, number and send it as usual. If the Hub missed a date it catches up. A monthly one keeps its day: one started on the 31st is made on 28 February, then on 31 March again. **Make one now** makes an extra draft today without moving the schedule; **Pause** stops it until you start it again. Deleting one keeps the invoices it made.
 
 On **Cash flow**, each one still to be made shows under **Repeating invoices** (with VAT, expected on the client's payment terms), and its draft counts while it waits to be sent. Paused ones aren't counted.
+
+## Money owed and chasing
+
+**Money in › Money owed** lists every sent sales invoice and invoiced PM fee that isn't paid yet, for one company or the **Whole group**, in age bands. Open one to see its chases.
+
+- **Note a chase** keeps a note of a call or email (for example "Rang Sam, paying Friday").
+- **Draft a reminder email** writes a reminder for you to check and change, firmer the more it's been chased. Press **Send** to send it. It's noted as a chase.
+- **Mark paid** when the money is in.
+
+## Aged debtors and creditors
+
+**Aged debtors** (under Money in) and **Aged creditors** (under Money out) show one line per client or supplier, with what's **Not due yet**, **1–30 days over**, **31–60 days over**, **61–90 days over** and **Over 90 days**. Open a line for its invoices. **Download** saves it as a spreadsheet. Supplier due dates use the supplier's payment terms (30 days if none are set) when their invoice doesn't give one.
+
+**Statements (debtors):** press **Statement** on a client to check it, then download or email it. Choose **What's owed** or **Everything in a period**. To send several, tick the clients (or **Tick every client**) and press **Send statements**. Statements show our bank details from **Invoice settings**.
+
+## Supplier invoices and approval
+
+Every supplier invoice is checked by its budget owner (who raised the PO, the job's PM, the show's team, or whoever set up the hire) before it's paid. Overheads go to Finance. The invoice's panel shows its **Approval**: waiting, **Queried** with the reason, or approved and by whom. Budget owners approve on **Invoices to approve**, reached from the **Approvals** page. See [Approvals](/help/approvals).
+
+Supplier invoices come in through **Emailed in**, from Crew self-bills, or typed in by hand.
+
+## Payment runs
+
+**Money out › Payment runs** pays approved supplier invoices together.
+
+1. Press **+ New payment run**, pick the bank account it's **Paid from** and the **Pay day**, and tick the approved invoices to pay. Each bank account has its own run, so companies with their own account (like TWS) are never paid in the same run as the others. You can also make a run by ticking supplier invoices and pressing **Put on a payment run**.
+2. Check the run. Each supplier shows the bank details it pays to. You can change how much is paid on each invoice, **Take off** an invoice, or **Add invoices**. **Add bank details** (or **Change**) where they're missing.
+3. Someone other than whoever made the run, whose approval limit covers it, presses **Approve run** (or someone who can pay alone).
+4. Press **Download Wise file** and upload it in Wise Business › Batch payments. If the file was made before, the Hub warns you: only make it again if it was never uploaded, as uploading it twice pays everyone twice.
+5. Once Wise has sent the payments, press **Mark all paid**.
+6. Under **Remittances**, check each supplier's email, tick the ones to send and press **Send ticked remittances**.
+
+The Wise file waits while any supplier has no bank details, or new or changed bank details that haven't been checked by phone. **Delete draft** puts a run's invoices back on the list to pay.
+
+## Crew self-bills
+
+**Money out › Crew self-bills** makes the self-bills for crew who are paid by self-billing. Pick the crew **Pay day**: each person's self-bill shows their confirmed days up to the cut-off and their approved expenses, and whether it's **Ready**, or held and why (no self-billing agreement, no bank details or no rate). Press **Make the self-bills**. Each becomes an approved supplier invoice, **Waiting for a payment run**, and can be opened as its **PDF**.
 
 ## Supplier statements
 
@@ -108,6 +164,20 @@ Wise only lets the Hub read the account's activity list without a person passing
 
 **Connecting it (once):** an admin presses **Make the key** on that page. In Wise, add the Hub's public key (Settings › API tokens › Manage public keys), then make an API token with Read only access and put it in Railway as WISE_API_TOKEN.
 
+## Cash flow
+
+**Reports & Sage › Cash flow** starts from each company's bank balance and shows what's due in and out, by week (**13 weeks**) or by month (**12 months**), and the bank at the end of each. Anything past its date and still unpaid counts in the first column.
+
+- **Money in**: sales invoices, PM fees, hires to invoice and repeating invoices.
+- **Money out**: supplier invoices, crew pay and sub-hires, purchase orders not invoiced yet, and show costs we pay.
+- **Regular money in and out**: things the Hub can't see, like wages, rent, loan repayments or VAT. Add one with the amount, how often, the first date and (optionally) the last.
+
+Click a figure to see what's in it. Pick one company or the **Whole group**. **Update a balance** types a bank balance; one filled in from the Wise feed keeps itself up to date. Companies that share a bank account have one balance: set that up under **Shared bank accounts**.
+
+## App revenue
+
+**Reports & Sage › App revenue** shows what PSG's own apps (x-over, Stage Door, Stagecycle and Nightrun) billed their customers, what they were paid, what's owed and any failed payments, month by month, as each app reports it, with their monthly recurring income. Bills include VAT. It's read-only: each app's own billing is the record.
+
 ## Projections
 
 **Reports & Sage › Projections** holds each company's yearly projections: the weekly cash, the staff plan and, as they're built, the monthly P&L, balance sheet and purchase tests (what buying something would do to the cash). Only admins and people with the **Projections** tick see it. Finance staff on **View only** can look but not import or delete.
@@ -124,6 +194,10 @@ Wise only lets the Hub read the account's activity list without a person passing
 
 **Versions:** each import is saved as a new version of that company's year, labelled from the file name (V8, for example), and the newest is marked **latest**. Deleting the last version of a year removes that year. Changes go straight into the version you have open, so press **Save as new version** first if you want to keep it as it was (handy for trying an idea). **Rename** changes its name.
 
+**Start next year:** on a company's latest year, **Start next year** makes the year after from this year's main version: the same lines and rules on the same weeks of the year, and the staff plan on this year's pay. Next year's cash, VAT owed, balance sheet and loans at the start follow on from this year, and keep up when it changes. The button only shows when there's no year after it yet.
+
+**Reading the grids:** the weekly grids have a firmer line where each month starts, and the line and week under your mouse light up, with the line's name and the week's date.
+
 **The weekly cash:** opening a version shows every week of the year, grouped like the workbook (income, other money in, investments, taxes, loans and finance, cost of sales, running costs), with each section's total, then money in, money out, the net and the cash at the end of each week. Weeks with show notes have a yellow dot: hover over the date to read them. The cards at the top show the cash at the start, the **lowest point** (and its week) and the cash at the end; if cash goes below £0 it says so in red.
 
 **Changing figures:** click a week on a line to type a new figure (Enter or Tab moves to the next week, Esc cancels). Click a line's name to change its name, Sage code, part of the company or VAT, to delete it, or to change how it's worked out:
@@ -138,6 +212,8 @@ Figures from a rule are blue and can't be typed over; switching the line back to
 **Cash at the start** is the bank balance at the start of the first week (the workbooks start at £0, so put the real figure in).
 
 **Whole group** adds up each company's main version for a year (the newest, unless another is marked main): each company's net cash and cash at the end of each week, and the group's total, with the group's lowest point. Rental/Crew and PSG Apps are inside Production Solutions Group, so they aren't counted twice. Money between the companies isn't taken out.
+
+**Group report (PDF):** on **Whole group**, this gives the whole year for the group at any time: each company's figures, money in and out over the year for the group and each company, cash by month, the group's P&L by Sage code, its balance sheet and the weekly cash by company. It has no pay in it.
 
 **Group P&L and balance sheet:** the Whole group view has three tabs: **Weekly cash**, **P&L** and **Balance sheet**. The P&L adds each company's P&L up, Sage code by Sage code and month by month, with a table of each company's sales, gross profit, profit before tax, corporation tax and profit after tax and the group's total. Corporation tax is each company's own estimate added up: a loss in one company isn't set against another's profit. The balance sheet adds each company's balance sheet up, line by line, for the start of the year and the year end, with each company's year-end cash and net assets. A company whose own balance sheet doesn't balance is flagged. Money between the companies (inter-company charges, money one owes another, shares one holds in another) isn't taken out, so the group figures are the companies added together rather than consolidated accounts.
 
@@ -180,6 +256,8 @@ Both downloads also carry the **Actual so far** figures (by month and by Sage co
 - **pension**: 3.5% of the whole salary.
 - type a yearly NI or pension figure for someone to use theirs instead (clear it to go back).
 - **Employment Allowance** (£10,500) comes off the company's NI from April until it's used, if the company claims it (tick). HMRC usually allows only one claim across connected companies, so check with the accountant.
+
+**Sections and order:** put people into sections you name (Management, Workshop and so on) by typing in their **Section** box. Each section shows its people's pay, NI and pension added up. Drag a person by the handle at the start of their row to move them up, down or into another section, or drag a section's heading to move the whole section. **Rename** on a section's heading renames it for everyone in it. **Job title** and **Name** can be changed by clicking them. **+ Add a person** adds someone (a name left blank shows as "New post").
 
 The rates are kept for each company and year, shared by every version: check them each April. Someone employed by another company is shown greyed out and not counted (their own company's projection counts them); Rental/Crew and PSG Apps staff count in Production Solutions Group.
 
@@ -358,7 +436,7 @@ Tick the box when the invoice has been raised. Hover over a row to **Edit** or *
 
 The rentals team flags what needs invoicing or paying here, instead of doing it themselves. You're told when something is flagged (change how in **My notifications → Settings**).
 
-- **To invoice**: hires ready to invoice, with the client, the total and VAT, when it's due, the customer's PO and who to send it to. **Fees before the job** are a crew job's fees for a client who pays first, sent when the job is confirmed: press **Mark invoiced**, then **Mark paid** when the money is in. Until then they stay at the top under **Crew job fees not paid yet**, and the job warns that they're not paid. A second invoice after the job has only its expenses and anything added since. Set each client's **Crew job fees** (**Pay before the job** or **On account**) on their client page.
+- **To invoice**: hires ready to invoice, with the client, the total and VAT, when it's due, the customer's PO and who to send it to. **Fees** are a crew job's fees invoiced on their own: before the job, for a client who pays first (sent when the job is confirmed), or on any crew job where the rentals team pressed **Flag fees only (expenses later)** while the crew's expenses are still coming in. Press **Mark invoiced**, then **Mark paid** when the money is in. Until then they stay at the top under **Crew job fees not paid yet**, and the job warns that they're not paid. The second invoice, once the expenses are all in, has only the crew expenses and anything added since. Set each client's **Crew job fees** (**Pay before the job** or **On account**) on their client page.
 - **To pay**: crew ready to pay (one line for each person), sub-hires ready to pay their supplier, repairs a supplier has done, and travel and stay (hotels, tickets, mileage, per diems and expenses for the crew on a hire).
 
 **Draft sales invoices:** on a hire or crew job to invoice (or a crew job's fees before the job), press **Make the draft sales invoice** when you're ready. The draft goes in **Sales**, ready to check, number and send. It isn't broken down: one line for the job (the job number, then the job name, then the amount) and one for its crew expenses (the job number and name, then **Crew expenses**); the job's Expenses sheet PDF is the client's breakdown. **Order No** is the client's PO, or the job number. Giving the draft a number ticks the flag off as invoiced, and a fees invoice paid in full shows the fees as paid. If the rentals team flags it again, a draft you've made is brought up to date until it has a number.
@@ -372,7 +450,7 @@ Or do it in Sage. Then type the Sage invoice number or payment reference (if you
 PSG's production management fees and retainers to invoice, show by show. Set a show's fee up here (**+ Add a show's fee** for a show that hasn't got one yet, or **Set up the fee** on its card) or on its Budget tab. **Upload the contract** and the Hub reads it into the editor for you to check before saving (the contract is kept with the fee, staff only). Or type it in: one payment or several stages, each payable on a date or a milestone (fit-up, first preview, opening night…) so its date follows the show, plus the retainer per playing week if it has one.
 
 - **Stages:** a show's stage invoices usually go together. **Make the invoices** makes a draft sales invoice for each stage still to invoice, for the show's client and company, due on the stage's date, coded **4000 Production Management**. A stage with no date yet stops it: give the show its date, or type one on the stage. The show needs its client first.
-- **Retainer:** billed monthly. Each month after it starts lists its playing weeks (Monday to Sunday) with their performances. Weeks with no performances aren't charged; tick one to charge it, or untick a playing week to leave it off. **Make the invoice** makes one draft for the month, a line per week, coded **4001 Retainer Production Management**. A tour's weeks come from its venues' performance dates; otherwise from the show's performance schedule between opening and get-out.
+- **Retainer:** billed monthly. Each month after it starts lists its playing weeks (Monday to Sunday) with their performances. Weeks with no performances aren't charged; tick one to charge it, or untick a playing week to leave it off. **Make the invoice** makes one draft for the month, a line per week, coded **4001 Retainer Production Management**. With several months waiting, **Or one invoice for all … months** puts them on one draft instead. See [Invoicing PM retainers](/help/invoicing-pm-retainers). A tour's weeks come from its venues' performance dates; otherwise from the show's performance schedule between opening and get-out.
 
 Finish and send the drafts from **Sales invoices**. Invoiced and paid then show here and on the show. Deleting or voiding a draft puts its stage or month back to invoice. Stages invoiced outside the Hub (marked by hand on the fee) count as done.
 
@@ -400,7 +478,7 @@ TWS invoices print on TWS's own invoice: its name, address, company number and l
 
 **Send to client** on an invoice drafts the email: "Good morning," (or "Good afternoon,"), "Please see attached invoice 3140 for payment." and "Thank you." Change it if you need to. The Finance email signature (Kind regards, Finance, the PSG logo, phone, email, website and the notice) goes underneath when it's sent. The invoice PDF is attached, with the crew expenses sheet for each job number the invoice covers: the same PDF as **Expenses sheet (PDF)** on Crew expenses. Untick a sheet to leave it out.
 
-**Send several** puts a client's invoices to the same address in one email: "Please see attached invoices 3140 and 3144 for payment.", with every invoice PDF and their crew expenses sheets.
+**Sending several:** tick invoices in **Sales invoices** and press **Send…**. Each box in the window is one email: a client's invoices to the same address go together ("Please see attached invoices 3140 and 3144 for payment."), with every PDF and their crew expenses sheets. Each box lists its invoices, with one **To** and **CC**. **Send on its own** splits an invoice into its own email. Drafts get the next number first. Invoices with no email address aren't sent unless you add one. When everything has gone you see a big **Sent** and the window closes itself; any email that didn't send stays open in red, with the reason, to put right and send again.
 
 **Who it goes to:** **To** starts with the client's billing email. A client can have up to 5 (set on their client page, separated by commas), and they all go in the To box; add or take out addresses there before sending. Everyone in **To** and **CC** gets the same single email. **CC** starts empty: where the Hub knows the job's production manager, press **+ CC (their name) (PM)** to copy them in, or type any address.
 

@@ -1,6 +1,6 @@
 ---
 title: Inter-company charges
-summary: What PSG and The Workshop Stoke charge each other each month, from set rules
+summary: What PSG charges The Workshop Stoke and Ticketnest Ltd, and what they charge PSG, each month, from set rules
 section: Money
 order: 6
 paths: /finance, /intercompany
@@ -8,6 +8,8 @@ paths: /finance, /intercompany
 ## What it's for
 
 Production Solutions Group and The Workshop Stoke share people, a building, bills and marketing. **Finance › Reports & Sage › Inter-company** works out what each charges the other each month, so finance can raise one invoice each way in each company's Sage and net them off. Only the difference is paid. The Hub doesn't post to Sage itself.
+
+**Two pairs of companies.** PSG also charges Ticketnest Ltd for building its app. The buttons at the top, **PSG ↔ TWS** and **PSG ↔ Ticketnest**, switch between the two pairs. Each pair has its own months, approvers, statements and Sage invoices, and everything below works the same way for both. The Rules page shows the rules for both pairs together.
 
 Anyone with Finance can see it. Finance staff who aren't view-only can change the rules. The named approvers can open the month at **Inter-company charges** (from their **Approvals** list) even without Finance.
 
@@ -38,7 +40,7 @@ To leave a bill or ad spend out, choose **Remove**. It stays on the month crosse
 
 ## Approving the month
 
-One director from each company approves the month. They're named on the Rules page (**Who approves**). Their **Approvals** list shows each month waiting for them.
+One director from each company in the pair approves the month. They're named on the Rules page (**Who approves**). Their **Approvals** list shows each month waiting for them.
 
 - Open the month, check the lines and the net, and choose **Approve for PSG** (or **for TWS**). One person can't approve for both companies.
 - **Any change after one approval takes it off**: a one-off, a removed line, a redraft, or a new bill coming in. The history says so, and it needs approving again.
@@ -70,12 +72,13 @@ The approvers see the same list on their **Inter-company charges** page.
 
 ## The rules
 
-Open **Inter-company › Rules**. Each rule says who charges (PSG charges TWS, or TWS charges PSG) and how the amount is worked out:
+Open **Inter-company › Rules**. Each rule says which pair it's for (**Between PSG and** The Workshop Stoke or Ticketnest Ltd), who charges (PSG charges the other company, or the other way round) and how the amount is worked out:
 
 - **Shared person**: the person's monthly cost (salary, NI and pension) and the % charged to the other company. The company that employs them does the charging. Change the cost when their pay changes.
 - **Directors' management time**: an agreed amount a month.
 - **Fixed amount** (rent, for example) and **Storage**: the same amount every month.
 - **Bill split by %**: pick the supplier, or type the name its bills come under, and the % the other company pays. Use one for electricity, water, insurance, internet and phones.
+- **Build weeks** (under **App build time**): for an app PSG builds for another company, such as Ticketnest. Pick the app and a **Weekly rate**. Each week the Apps dev schedule shows as planned (solid) for that app is one build week, charged to the company that owns the app. Pencilled weeks don't count. Until the weekly rate is filled in, nothing is charged.
 - **Marketing**: **Ads** charge what was actually spent for a brand in the Marketing section. **Marketing person** and **Marketing tools** are a % split (30% to TWS unless you change it).
 
 Each rule also has a VAT rate (20% unless you change it) and the Sage nominal codes: the sales code in the charging company's Sage and the purchase code in the paying company's.
@@ -86,7 +89,7 @@ A change to a rule applies from the next month drafted. Months already approved 
 
 An admin sets the box on the right:
 
-- which Hub companies are PSG and TWS
+- which Hub companies are PSG, TWS and Ticketnest Ltd
 - the **approvers** for each company (any one of them approves for that company)
 - the **finance person** who gets the task to raise the invoices
 - **pay by**: how many days after both approve the net must be paid (30 unless changed)

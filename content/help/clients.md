@@ -1,20 +1,22 @@
 ---
 title: Clients
-summary: Client companies, contacts, billing details and target accounts
+summary: The Clients list and each client's page: contacts, billing details, credit limits, notes, files and tidying up duplicates
 section: Business development
 order: 2
-paths: /bd
+paths: /clients
 ---
 ## Who can use clients
 
-Clients live in Business development. Admins and staff with the **BD** module can add and edit them. Staff with the **Productions** module can look them up. Only admins can delete a client.
+Clients have their own item, **Clients**, in the menu. Admins and staff with the **BD** module can add and edit them. Staff with the **Productions** module can look them up. Only admins can delete a client.
 
 ## Adding a client
 
-1. Go to **Clients** in the menu and choose **+ Client**. (Clients had been under Business Development until 13 Dec 2026.)
+1. Go to **Clients** in the menu and choose **+ Client**.
 2. Enter the **Name**. Pick a **Type** (promoter, venue, council, broadcaster, corporate or other) and add a **Website** and **Notes** if useful.
 3. Fill in **Billing Details** if you have them: **Billing Name** (the legal entity), **Billing Address** and **Billing Email**. The billing email can hold several addresses, separated by commas (up to 5): sending an invoice, a statement or a reminder fills them all in.
 4. Choose **Add Client**.
+
+You can also add a client while making a quote: type their name in the client box and choose **+ Add "…" as a new client**. See [Quotes](/help/quotes).
 
 **Find on Companies House**, at the top of Billing Details, fills them in for a UK company. Type the company's name or number and pick it from the list: its registered name goes in **Billing Name**, its registered office in **Billing Address** (and the client's own address if that's empty), and its **Company number** is saved. Companies that are dissolved or in liquidation show their status in red. A sole trader or partnership won't be on Companies House, so type their details yourself. It works the same when you edit a client.
 
@@ -28,9 +30,9 @@ Each row shows:
 - their type and how many open deals they have (target accounts have a star and come first);
 - **Latest** and **Next**: their most recent show or job and the next one booked, each a link;
 - **Missing**: anything still needed for invoicing: billing email, address, Sage code or company number;
-- for people with the **Finance** module: what they **owe** (with how much is **overdue** in red), and their sales **this year** and **last year**. Sales are invoiced amounts net of VAT, less credit notes, in the financial year from 1 April.
+- for people with the **Finance** module: what they **owe** (with how much is **overdue** in red), their sales **this year** and **last year**, and how many days they take to pay on average, and how many days after the due date, over the last 12 months. Sales are invoiced amounts net of VAT, less credit notes, in the financial year from 1 April.
 
-Search by name, billing name, email, Sage code or company number. The buttons above the list show **All**, **Owes money**, **Overdue** (Finance only), **Missing details**, **Target accounts** or **Archived**. **Sort** puts them in name order, most owed, biggest this year or most recent work.
+Search by name, billing name, email, Sage code or company number. The buttons above the list show **All**, **Owes money**, **Overdue** (Finance only), **Missing details**, **Target accounts** or **Archived**. **Sort** puts them in name order, most owed, biggest this year, most recent work or **Slowest payers** (Finance only), to see who to chase or ask to pay before the job.
 
 **Archiving a client:** open **Edit** and tick **Archived** when you no longer work with them. They leave the Clients list and the client pickers on deals, quotes and jobs, but their shows, quotes and invoices stay as they are. Find them under **Archived**, and untick it to bring them back.
 
@@ -40,7 +42,7 @@ Click anywhere on a client's row in **Clients** to open their page. It brings ev
 
 - **Edit details** under their name changes anything about them, including archiving.
 - **Open deals** with their weighted value, deals **Won**, and **Productions**.
-- **Money**, for people with the **Finance** module: what they **owe**, how much is **overdue**, what they've **paid this year** (from 1 April; write-offs don't count) and how many days they usually take to **pay** (the average for invoices paid in full in the last 12 months). **Statement** makes and emails a statement, as in Finance.
+- **Money**, for people with the **Finance** module: what they **owe**, how much is **overdue**, what they've **paid this year** (from 1 April; write-offs don't count) and how many days they usually take to **pay** (the average for invoices paid in full in the last 12 months), in red when they pay more than a week late. **Statement** makes and emails a statement, as in Finance.
 - **Notes and activity**: add a **note**, **call**, **email** or **meeting** with what was said. The list also shows what happened on the Hub: quotes sent, accepted or declined, deals added and moved, shows starting, and (for Finance) invoices issued and paid. Tick **Notes only** to see just the notes. You can delete your own notes; admins can delete any.
 - **Files**: keep their contracts, terms, PO paperwork and credit forms here. Choose the kind of file, then **+ Upload**. PDF, Word, Excel, pictures, text and saved emails, up to 25 MB each.
 - **Quotes** with their status and total before VAT, and **Jobs** with their dates. Click one to open it.

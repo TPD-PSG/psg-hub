@@ -1,6 +1,6 @@
 ---
 title: Schedule and key dates
-summary: A production's key dates, performance pattern and daily schedule events
+summary: A production's key dates, performance pattern with show times and three-show days, and daily schedule events
 section: Productions
 order: 3
 paths: /productions/*?section=schedule
@@ -23,12 +23,17 @@ Use **Edit** or **Delete** on a key date to change or remove it.
 
 ## Performance schedule
 
-For shows that are not touring, you can set which days have shows.
+For shows that are not touring, set which days have shows and at what time. Touring shows take their dates from [Tour stops](/help/tour-stops-and-advancing) instead.
 
-1. In the grid, click **M** for a matinee and **E** for an evening on each day of the week. A day can have either or both.
-2. Click **Save pattern**.
+1. The weekly grid has a row for **Matinee**, **2nd matinee** and **Evening**, and a column for each day. Click **M**, **M2** or **E** to turn that show on for that day of the week. A three-show day has all three.
+2. Type the show's time in the box that appears under it. Times can differ by weekday, for example a 7pm evening on Fridays and 7.30pm the rest of the week.
+3. Click **Save pattern**.
 
-The calendar below covers the run, from the first preview, press night or performance key date to the get out (or the production's end date). Click a day to switch its evening show on or off. Right-click to switch its matinee. Days you change by hand get an orange dot. The count at the top shows the total evenings and matinees.
+The calendar below covers the run, from the first preview, press night or performance key date to the get out (or the production's end date). Each day shows its shows: **M** = matinee, **M2** = 2nd matinee, **E** = evening. Today has a white ring.
+
+To change a single date, click it. Tick or untick **Matinee**, **2nd matinee** and **Evening**, change the times, and click **Save this date**. The changes are for that date only. A changed date gets an orange dot. To put it back, open it and click **Use the weekly pattern**.
+
+The line at the top counts the performances, evenings, matinees (both kinds) and three-show days. The download button makes a PDF of the whole run as a calendar, to send to a venue or the company.
 
 If no calendar shows, add an opening and closing key date first.
 

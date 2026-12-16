@@ -12,7 +12,7 @@ paths: /spaces/*/quotes
 ## Starting a quote
 
 1. Click **+ New quote**.
-2. Fill in **What's it for?** and the **Client**.
+2. Fill in **What's it for?** and the **Client**. Type part of the client's name and pick them from the list, or leave it as **Pick later**. If they're not on the Hub yet, click **+ Add "…" as a new client**, fill in the name, billing email and billing address, and save. They're added to [Clients](/help/clients) and picked for you.
 3. Under **For build**, pick the build, or leave **Not yet a build**.
 4. Under **Start from**, choose a blank quote or a template, then click **Start quote**.
 

@@ -9,6 +9,22 @@ paths: /
 
 Home shows what needs you, what is on today and where to go next. It only shows what you are allowed to see.
 
+## In both looks
+
+### Alerts
+
+A strip of **Alerts** along the top shows what has gone wrong or is running out, each a link to where it's dealt with. Nothing shows when nothing's wrong. It can include:
+
+- budget lines over on shows you're on;
+- renewals overdue or due, for compliance items you look after and your own tickets;
+- for admins, anyone's training and tickets that have run out or are running out, imports that are failing, and show reports that didn't import.
+
+### My week and My shows
+
+**My week** lists the next seven days, day by day: your shows' key dates and tour stops, and your tasks. Overdue tasks are marked.
+
+**My shows** lists the productions you've pinned, then the ones you've opened lately. To pin a show, press the star next to its name on the production.
+
 ## Home in the old look
 
 - **News**: a banner set by admins. Click the cross to hide it.
@@ -25,7 +41,7 @@ Home shows what needs you, what is on today and where to go next. It only shows 
 
 ### Approvals
 
-**Approvals** (in the menu, under My tasks) lists everything waiting for you to approve or sign off, from every part of the Hub, in one place: supplier invoices, purchase orders, staff and crew expenses, crew worked times, holiday and leave, recruitment jobs and offers, and Health & Safety sign-offs (show packs to review or countersign, risk assessments to countersign or read and sign, the policy and toolbox talks). Each kind shows how many are waiting, oldest first, and each line says when it was submitted, and when approval was asked for if that was later (for example an invoice sent back after a query, or a PO resubmitted). Click a line to open it where it's approved, with that section's usual checks. You only see what you can approve. When something is waiting, Home shows **N waiting for your approval** with a link to the page.
+When something is waiting for you to approve or sign off, Home shows **N waiting for your approval**. Click it to open the **Approvals** page (also in the menu, under My tasks). It gathers supplier invoices, purchase orders, expenses, crew worked times, holiday and leave, recruitment, inter-company charges, assets and Health & Safety sign-offs in one place. See [Approvals](/help/approvals).
 
 ### Needs you
 

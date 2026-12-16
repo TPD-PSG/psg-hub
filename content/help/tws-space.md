@@ -3,7 +3,7 @@ title: The Workshop Stoke space
 summary: The TWS home page, build board, the 11 build stages (staff, samples, pieces, approvals, packaging and labels, delivery), confirmation emails and starting a new build
 section: The Workshop Stoke
 order: 1
-paths: /spaces/*, /spaces/*/board, /spaces/*/jobs, /spaces/*/staff, /spaces/*/samples
+paths: /spaces/*, /spaces/*/board, /spaces/*/jobs, /spaces/*/staff, /spaces/*/samples, /spaces/*/lessons, /spaces/*/assets
 ---
 ## What the space is
 
@@ -11,12 +11,17 @@ The Workshop Stoke (TWS) has its own space in the PSG Hub, with its own logo, co
 
 **TWS sign-in page:** give TWS people the Hub address followed by **/tws**. It's the normal sign-in, in TWS's logo and colours, and it takes them straight to the TWS home. Anyone already signed in goes straight to the TWS home. The logo and colour come from TWS in **Admin → Companies**.
 
-The menu down the left lists the space's own pages: **Home**, **My work**, **Build board**, **Build jobs**, **Planner**, **Workshop calendar**, **Staff**, **Samples**, **Quotes**, **Materials & kit**, **Storage**, **Aftercare**, **Safety**, **Tablet mode**, **Noticeboard**, **Fun Corner** and **Roadmap**. On a phone, tap the three lines at the top left. **Shared with PSG** links to **My tasks**, **Calendar** and **Help desk**.
+The menu down the left lists the space's own pages: **Home**, **My work**, **Build board**, **Build jobs**, **Planner**, **Workshop calendar**, **Staff**, **Who's in**, **Freelancer invoices**, **Samples**, **Lessons**, **Quotes**, **Materials & kit**, **Storage**, **Aftercare**, **Safety**, **Assets**, **Tablet mode**, **Noticeboard**, **Fun Corner** and **Roadmap**. On a phone, tap the three lines at the top left. **Shared with PSG** links to **My tasks**, **Calendar**, **Guides** and **Help desk**.
+
+- **Who's in** and **Freelancer invoices**: see [Booking staff on a build](/help/tws-booking-staff).
+- **Lessons**: every build's end-of-build recap, searchable. Staff only.
+- **Assets**: TWS's own tools, machines and kit (not for hire), and what's out of the tool cage. To sign a tool out, scan its label on your phone and press **Sign out to me**. Machines check your induction first.
 
 ## Who sees what
 
 - PSG staff (admins and members) see the full menu.
 - Freelancers whose home company is TWS only see **My work**, **Safety**, **Noticeboard** and **Fun Corner**. If a freelancer opens any other page they are taken to [My work](/help/my-work).
+- A freelancer can also see **Materials & kit** if an admin ticks **Can use Materials & kit** for them in **Admin › Users**. See [Materials and stock](/help/materials-and-stock).
 - Clients never see the space. They use [My builds](/help/client-logins).
 
 ## The home page
@@ -178,7 +183,7 @@ A piece shows on the **Packaged** stage page once it's complete at every earlier
 
 1. Open a piece and add what it's **packed in**, one line for each: the **type of packaging** (plastic wrap, edge protectors, truck blankets, bubble wrap, foam, strapping, crate, pallet, flight case or other), the **quantity** and the **unit** (each, metres or rolls). For example: plastic wrap, 10 metres; edge protectors, 8 each. **+ Add packaging** adds another line.
 2. Fill in its **storage location**, **weight** and a **weight note** for the label (for example "Not including LED screen"), **loading position**, **trailer**, **item number** and **loading date and time**, then **Save packaging**. Each piece gets the next item number on its own. Once it has a location, it's in **Storage** too.
-3. **Print** its label, at A4 or 100 × 150 mm: one label for each piece. The label is in the TWS layout: the project logo and the production name (with a second line such as UK TOUR) at the top, the piece in large letters, then the weight in red with its note, the loading position and trailer, and the TWS logo. Set the printer to the same paper size, landscape and no scaling.
+3. **Print** its label, at A4 or 100 × 150 mm: one label for each piece. The label is in the TWS layout: the project logo and the production name (with a second line such as UK TOUR) at the top, the piece in large letters, then the weight in red with its note, the loading position and trailer, and the TWS logo. The QR code in its own box at the bottom opens the piece's page with no login: its drawings, safety certificates and the project manager's phone and email. See [Set storage and QR labels](/help/storage-and-labels). Set the printer to the same paper size, landscape and no scaling.
 4. Upload a **photo of it packed**.
 5. **Mark complete**. That needs its packaging and storage location, the label printed and the photo uploaded.
 
@@ -236,7 +241,7 @@ They never see recipes, methods, tags or rounds that haven't been sent.
 ## Starting a new build
 
 1. Click **+ New build job** on the home page or the build jobs list.
-2. Fill in **Build**, and if you know them, **Client**, **For production**, **Build starts**, **Due out of the workshop** and **Leaving by**.
+2. Fill in **Build**, and if you know them, **Client** (type a client's name to find them), **For production**, **Build starts**, **Due out of the workshop**, **Leaving by**, whether it's **Delivery (we deliver)** or **Collection (client collects)**, and any **Notes**.
 3. Click **Create build**.
 
 The build opens at the Quote stage. Won deals for TWS open their own build at Confirmation.

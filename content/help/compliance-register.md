@@ -1,6 +1,6 @@
 ---
 title: Compliance register
-summary: Insurances, accreditations and policies, with expiry reminders
+summary: Insurances, accreditations and policies, with expiry reminders and equipment checks from Assets
 section: Company
 order: 3
 paths: /compliance
@@ -9,7 +9,7 @@ paths: /compliance
 
 The register holds the group's insurances, accreditations, policies, certificates and registrations. Each item belongs to one company or to **The whole group**, and has a renewal or review date, an owner and its documents.
 
-Open it from **Operations**, then **Compliance register**.
+Open it from **Operations**, then **Compliance register**, or click the **Compliance register** tile on Home. The tile shows how many items are expired or due in 60 days.
 
 ## Who can see and change it
 
@@ -50,4 +50,12 @@ To stop reminders for something you no longer hold, an admin opens it and clicks
 
 Tick items in the list and click **Tender pack PDF**. You get a PDF listing those items, their numbers, cover and dates. Download the documents themselves from each item.
 
-Estate certificates such as gas safety and EICR are kept on [Cockshute Industrial Estate](/help/cockshute-estate).
+## Equipment checks from Assets
+
+When company kit has checks in Assets (PAT tests, services, guard checks and so on), the register shows **Equipment checks (from Assets)**. Each company has one line: how many checks, how many are in date, due soon, overdue, failed or not done yet, and how many have a certificate. Click **Checks due list** to see and log them. See [Assets](/help/assets).
+
+## Related pages
+
+- Estate certificates such as gas safety and EICR are kept on [Cockshute Industrial Estate](/help/cockshute-estate).
+- The policies under the group Health and Safety Policy link to their register entries. See [Health and safety policy](/help/hs-policy).
+- If you leave, an admin can hand the items you own to someone else. See [Leavers and handover](/help/leavers-and-handover).

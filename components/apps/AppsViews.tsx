@@ -66,7 +66,7 @@ export function AppsHealthView({ initial }: { initial: HealthResult[] | null }) 
   const { health, load } = useHealth(initial);
   const [busy, setBusy] = useState(false);
   return (
-    <div className="max-w-6xl mx-auto space-y-5 w-full">
+    <div className="space-y-5 w-full">
       <PageHead title="Health" sub="Is each app up, how fast its database answers, which version is live and its own checks." busy={busy} onRefresh={async () => { setBusy(true); await load(true); setBusy(false); }} at={health?.[0]?.checkedAt ?? null} />
       {!health && <p className="text-sm" style={muted}>Checking each app…</p>}
       <div className="grid gap-3 md:grid-cols-2">
@@ -196,7 +196,7 @@ export function AppsHome({ initial, initialHealth, canManage, base }: { initial:
   const now = new Date(data?.generatedAt ?? 0);
   const t = data?.totals;
   return (
-    <div className="max-w-6xl mx-auto space-y-5 w-full">
+    <div className="space-y-5 w-full">
       <PageHead title="PSG Apps" sub="PSG's software at a glance: support, requests and billing from each app." onRefresh={() => { void refresh(); void load(true); }} busy={busy} at={data?.generatedAt ?? null} />
       <Problem error={error} />
       <HealthStrip health={health} base={base} />
@@ -233,7 +233,7 @@ export function AppsInbox({ initial }: { initial: AppsOverview | null }) {
   const now = new Date(data?.generatedAt ?? 0);
   const items = (data?.inbox ?? []).filter(i => !only || i.app === only);
   return (
-    <div className="max-w-6xl mx-auto space-y-5 w-full">
+    <div className="space-y-5 w-full">
       <PageHead title="Inbox" sub="Every app's support, ideas, requests and sign-ups, newest first. Click one to read it, reply or decide." onRefresh={refresh} busy={busy} at={data?.generatedAt ?? null} />
       <Problem error={error} />
       <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
@@ -255,7 +255,7 @@ export function AppsPayments({ initial }: { initial: AppsOverview | null }) {
   const { data, busy, error, refresh } = useOverview(initial);
   const total = (data?.failedBills ?? []).reduce((s, b) => s + b.totalPence, 0);
   return (
-    <div className="max-w-6xl mx-auto space-y-5 w-full">
+    <div className="space-y-5 w-full">
       <PageHead title="Failed payments" sub="Customers' bills that failed in the last 60 days, newest first. Apps viewers get a Hub notification when a new one appears." onRefresh={refresh} busy={busy} at={data?.generatedAt ?? null} />
       <Problem error={error} />
       {data && (
@@ -295,7 +295,7 @@ export function AppsRevenue({ initial }: { initial: AppsOverview | null }) {
   const { data, busy, error, refresh } = useOverview(initial);
   const ok = (data?.apps ?? []).filter((r): r is Extract<AppResult, { ok: true }> => r.ok);
   return (
-    <div className="max-w-6xl mx-auto space-y-5 w-full">
+    <div className="space-y-5 w-full">
       <PageHead title="Revenue" sub="Each app's recurring revenue, this month's bills and six months of billed against paid." onRefresh={refresh} busy={busy} at={data?.generatedAt ?? null} />
       <Problem error={error} />
       {data && !ok.length && <p className="text-sm" style={muted}>No app is connected yet.</p>}
@@ -351,7 +351,7 @@ export function AppsRevenue({ initial }: { initial: AppsOverview | null }) {
 export function AppsNewAccount() {
   const [newIn, setNewIn] = useState<(typeof LIVE_APPS)[number] | null>(null);
   return (
-    <div className="max-w-6xl mx-auto space-y-5 w-full">
+    <div className="space-y-5 w-full">
       <PageHead title="New account" sub="Create a demo, trial or standard customer account in one of PSG's apps. The app sends its usual welcome email." />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {LIVE_APPS.map(a => (

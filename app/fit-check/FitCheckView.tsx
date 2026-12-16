@@ -48,7 +48,7 @@ export default function FitCheckView() {
   const problems = fit ? fit.lines.filter(l => l.result !== "pass") : [];
 
   return (
-    <div className="max-w-3xl mx-auto space-y-5">
+    <div className="w-full space-y-5">
       <div>
         <h1 className="text-2xl font-bold">Fit check</h1>
         <p className="text-sm mt-0.5" style={muted}>Pick a show and a venue to see whether the show fits. Nothing is saved or added to the tour.</p>

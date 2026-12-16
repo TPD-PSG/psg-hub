@@ -165,7 +165,7 @@ export default function CustomersView() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto space-y-5 w-full">
+    <div className="space-y-5 w-full">
       <PageHead title="Customers" sub="Find a customer in every app at once, by company, contact name or email." />
       <form onSubmit={search} role="search" className="flex gap-2 max-w-xl">
         <label htmlFor="apps-q" className="sr-only">Search customers</label>

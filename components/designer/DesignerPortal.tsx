@@ -59,7 +59,7 @@ export default function DesignerPortal({ initial, answerBase }: { initial: Porta
   const piecesWaiting = finished.filter(p => p.waiting);
 
   return (
-    <div className="px-4 sm:px-10 py-8 flex flex-col gap-6 max-w-5xl w-full">
+    <div className="px-4 sm:px-10 py-8 flex flex-col gap-6 w-full">
       <div className="flex flex-col gap-1">
         <span className="text-xs font-bold uppercase" style={{ letterSpacing: "0.25em", color: "var(--tws-accent-ink)" }}>Designer portal{data.workshop ? ` · ${data.workshop.name}` : ""}</span>
         <h1 style={{ margin: 0, fontSize: 30, lineHeight: "36px", fontWeight: 800 }}>{data.job.title}</h1>

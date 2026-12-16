@@ -4,7 +4,7 @@
 import { prisma } from "@/lib/prisma";
 import { groupGrid } from "@/lib/projectionsCash";
 import { MAIN_SELECT, pickMain, projectionCompanies } from "@/lib/projectionsData";
-import { accountsOf, gridOf, loadVersion } from "@/lib/projectionsVersion";
+import { accountsOf, gridOf, loadVersion, staffRowsOf } from "@/lib/projectionsVersion";
 import { groupBS, groupPL, groupRelief, groupSummary, interPairs, type GroupCompany, type InterLine } from "@/lib/projectionsGroupAccounts";
 import { nominalNames } from "@/lib/nominalCodes";
 
@@ -16,6 +16,9 @@ export async function groupYear(ye: string) {
   });
   const used: { entityId: number; name: string; label: string; versionId: number; grid: ReturnType<typeof gridOf> }[] = [];
   const accounts: GroupCompany[] = [];
+  // employees at the start and end of the year (16 Dec 2026, Toby): the staff plan's people this company employs,
+  // paid in April (the first month) and in March (the last); anyone employed by another group company counts there
+  const heads = new Map<number, { start: number; end: number }>();
   const inter: InterLine[] = [];
   for (const c of companies) {
     const p = projections.find(x => x.entityId === c.id);
@@ -24,6 +27,8 @@ export async function groupYear(ye: string) {
     if (v && top) {
       const grid = gridOf(v);
       used.push({ entityId: c.id, name: c.label, label: top.label, versionId: top.id, grid });
+      const ppl = staffRowsOf(v).filter(r => r.counted);
+      heads.set(c.id, { start: ppl.filter(r => r.months[0]).length, end: ppl.filter(r => r.months[11]).length });
       const a = await accountsOf(v, grid);
       // its lines with another group company: out of the group's sales and costs, and checked against the other side
       const tagged = v.lines.filter(l => l.otherEntityId != null);
@@ -40,7 +45,8 @@ export async function groupYear(ye: string) {
   const g = groupGrid(used);
   return {
     yearEnd: ye, dates: g.dates, net: g.net, moneyIn: g.moneyIn, moneyOut: g.moneyOut, closing: g.closing, lowest: g.lowest, opening: g.opening,
-    companies: g.companies.map(c => { const u = used.find(x => x.entityId === c.entityId)!; return { ...c, label: u.label, versionId: u.versionId }; }),
+    companies: g.companies.map(c => { const u = used.find(x => x.entityId === c.entityId)!; return { ...c, label: u.label, versionId: u.versionId, employees: heads.get(c.entityId) ?? { start: 0, end: 0 } }; }),
+    employees: { start: [...heads.values()].reduce((t, h) => t + h.start, 0), end: [...heads.values()].reduce((t, h) => t + h.end, 0) },
     pl: groupPL(accounts), bs: groupBS(accounts), summary: groupSummary(accounts),
     inter: interPairs(inter, new Map(companies.map(c => [c.id, c.label]))), relief: groupRelief(accounts),
     nominalNames: Object.fromEntries(await nominalNames()),

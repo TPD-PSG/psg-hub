@@ -4,6 +4,7 @@
 // group's P&L by Sage code, its balance sheet and the weekly cash by company (13 weeks a page). No pay.
 // 15 Dec 2026 (Toby): money in and out over the year for the group and each company. It's each company's real
 // cash added up, so money paid between the group's companies is in both (out of one, into the other).
+// 16 Dec 2026 (Toby): employees at the start and end of the year, from each company's staff plan.
 import { projectionBrand } from "@/lib/projectionsBrand";
 import { buildProjectionPdf, type PdfRow, type PdfTable } from "@/lib/projectionsPdf";
 import { groupYear } from "@/lib/projectionsGroup";
@@ -24,13 +25,13 @@ export async function groupReportPdf(ye: string, today = londonToday()) {
   const monthOf = new Map(weeks.map(i => [i, monthOfWeek(g.dates[i], ye)]));
   const addUp = (a: number[]) => { const m = Array(12).fill(0); for (const i of weeks) m[monthOf.get(i)!] += a[i] ?? 0; return m.map(p2); };
   const inM = addUp(g.moneyIn), outM = addUp(g.moneyOut), yearIn = sum(inM), yearOut = sum(outM);
-  const byCo = new Map(g.companies.map(c => [c.entityId, { in: sum(addUp(c.moneyIn)), out: sum(addUp(c.moneyOut)) }]));
+  const byCo = new Map(g.companies.map(c => [c.entityId, { in: sum(addUp(c.moneyIn)), out: sum(addUp(c.moneyOut)), staff: c.employees }]));
 
   // each company
   const sales = g.pl.sections.find(s => s.key === "sales");
-  tables.push({ title: "Each company", note: "Each company's main version for the year.", head: ["Company", "Version", "Money in", "Money out", "Sales", "Profit before tax", "Profit after tax", "Cash at the year end", "Net assets at the year end"], widths: [50, 20, 26, 26, 24, 26, 26, 28, 32], rows: [
-    ...g.summary.map(s => ({ cells: [s.name, s.label, byCo.get(s.entityId)?.in ?? 0, byCo.get(s.entityId)?.out ?? 0, s.sales, s.net, s.afterTax, s.cashEnd, s.netAssetsEnd] })),
-    { cells: ["Whole group", "", yearIn, yearOut, sales?.total ?? 0, g.pl.netTotal, g.pl.afterTax ?? g.pl.netTotal, g.bs.cash.end, g.bs.net.end], bold: true, rule: true },
+  tables.push({ title: "Each company", note: "Each company's main version for the year. Employees from its staff plan: those paid in April (start) and in March (end).", head: ["Company", "Version", "Employees, start", "Employees, end", "Money in", "Money out", "Sales", "Profit before tax", "Profit after tax", "Cash at the year end", "Net assets at the year end"], widths: [38, 16, 22, 21, 22, 22, 20, 24, 24, 26, 30], rows: [
+    ...g.summary.map(s => ({ cells: [s.name, s.label, String(byCo.get(s.entityId)?.staff.start ?? 0), String(byCo.get(s.entityId)?.staff.end ?? 0), byCo.get(s.entityId)?.in ?? 0, byCo.get(s.entityId)?.out ?? 0, s.sales, s.net, s.afterTax, s.cashEnd, s.netAssetsEnd] })),
+    { cells: ["Whole group", "", String(g.employees.start), String(g.employees.end), yearIn, yearOut, sales?.total ?? 0, g.pl.netTotal, g.pl.afterTax ?? g.pl.netTotal, g.bs.cash.end, g.bs.net.end], bold: true, rule: true },
   ] });
 
   // cash by month: each company's cash at the end of each month, then the group's
@@ -109,6 +110,8 @@ export async function groupReportPdf(ye: string, today = londonToday()) {
     contents: "Contents: each company · cash by month · the group's P&L · the group's balance sheet · weekly cash by company.",
     summary: [
       ["Companies", g.companies.map(c => `${c.name} ${c.label}`).join(", ")],
+      ["Employees at the start of the year", String(g.employees.start)],
+      ["Employees at the end of the year", String(g.employees.end)],
       ["Cash at the start", money(g.opening)],
       ["Money in over the year", money(yearIn)],
       ["Money out over the year", money(yearOut)],

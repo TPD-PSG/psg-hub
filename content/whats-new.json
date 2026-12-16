@@ -85,7 +85,7 @@
   "area": "hub",
   "link": "/finance?tab=projections",
   "title": "Projections: whole-group report as a PDF",
-  "summary": "On the Whole group view, Group report (PDF) gives the full year for the group at any time: each company's figures, cash by month, the group's P&L by Sage code, its balance sheet and the weekly cash by company. The front page and cash by month show money in and out over the year for the group and each company. The note about companies with no projection has gone."
+  "summary": "On the Whole group view, Group report (PDF) gives the full year for the group at any time: each company's figures, cash by month, the group's P&L by Sage code, its balance sheet and the weekly cash by company. The front page and cash by month show money in and out over the year for the group and each company, and the front page and each company's figures show how many employees there are at the start and end of the year, from the staff plans. The note about companies with no projection has gone."
  },
  {
   "key": "projections-staff-sections",

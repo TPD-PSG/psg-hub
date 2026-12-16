@@ -133,9 +133,11 @@ export default async () => {
       r.push(`${(await res.json()).length === 2 ? "PASS" : "FAIL"}  claude     several messages at once`);
 
       // Done when: read the Ticketnest roadmap and add a work item
-      const tn = await db.devApp.findUnique({ where: { key: "ticketnest" } });
-      const before = await db.devRoadmapItem.count({ where: { appId: tn.id } });
+      // Asked first: on an empty Hub the connector adds the starting apps
       let out = await call(tok.access_token, "get_roadmap", { app: "ticketnest" });
+      const tn = await db.devApp.findUnique({ where: { key: "ticketnest" } });
+      if (!tn) { r.push("FAIL  Ticketnest is missing"); return; }
+      const before = await db.devRoadmapItem.count({ where: { appId: tn.id } });
       r.push(`${!out.isError && out.structuredContent?.app === "ticketnest" && out.structuredContent.items.length === before && JSON.parse(out.content[0].text).app === "ticketnest" ? "PASS" : "FAIL"}  claude     reads the Ticketnest roadmap (${before} items)`);
       out = await call(tok.access_token, "add_roadmap_item", { app: "ticketnest", title: "ZZ Connector vouchers", column: "next" });
       const road = out.structuredContent?.added;

@@ -8,7 +8,7 @@ import { requireProjections } from "@/lib/projectionsAccess";
 import { bookOfEntity, nominalList } from "@/lib/nominalCodes";
 import { SECTIONS, SECTION_LABELS } from "@/lib/projectionsCore";
 import { GROUP_LABELS, ASSETS, LIABILITIES, LOAN_INTEREST_CODE, LOAN_INTEREST_NAME, MONTH_NAMES } from "@/lib/projectionsPL";
-import { accountsOf, gridOf, loadVersion, positiveId, settingsOf, startMonthOf } from "@/lib/projectionsVersion";
+import { accountsOf, gridOf, loadVersion, parseArr, positiveId, settingsOf, startMonthOf } from "@/lib/projectionsVersion";
 import { extraTables } from "@/lib/projectionsExtras";
 
 export const dynamic = "force-dynamic";
@@ -39,6 +39,9 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   cash.addRow(["Figures include VAT where the line does."]);
   bold(cash.addRow(["Sage code", "Line", "Year", ...grid.dates.slice(from).map(d => new Date(`${d}T00:00:00Z`))]));
   cash.getRow(3).eachCell((c, n) => { if (n > 3) c.numFmt = "dd mmm"; });
+  // week notes (16 Dec 2026) on each week's date
+  const wn = parseArr<{ label: string; week: number; text: string }>(v.weekNotes, []);
+  for (const n of wn) if (n.week >= from) { const c = cash.getRow(3).getCell(4 + n.week - from); c.note = [typeof c.note === "string" ? c.note : "", `${n.label}: ${n.text}`].filter(Boolean).join("\n"); }
   const byLine = new Map(grid.lines.map(l => [l.id, l]));
   for (const sec of SECTIONS) {
     const ls = v.lines.filter(l => l.section === sec);

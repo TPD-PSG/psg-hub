@@ -143,6 +143,13 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
     if (!r.ok) { setErr(r.error); return; }
     setErr(""); await load();
   };
+  // a note on one week, e.g. which shows are on (16 Dec 2026)
+  const editWeekNote = async (week: number, now: string) => {
+    if (!v) return;
+    const text = await promptDialog(`Note for w/c ${fmtDate(v.weeks[week])}${now ? ` (now: "${now}")` : ""}. Leave it empty to remove the note.`, { confirmLabel: "Save", placeholder: "e.g. Jack and the Beanstalk get-in; Curious Incident week 3", optional: true });
+    if (text === null) return;
+    await saveSetting({ weekNote: { week, text } });
+  };
   // move a line up or down within its section (16 Dec 2026)
   const moveLine = async (id: number, move: "up" | "down") => {
     if (!v) return;
@@ -288,8 +295,8 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
         <table ref={gridRef} className="proj-grid text-xs border-separate border-spacing-0">
           <thead className="sticky top-0 z-20" style={nameBg}>
             <tr style={muted}>
-              <th scope="col" rowSpan={2} className={`${stickyL} z-30 px-3 py-1 text-left font-medium min-w-[16rem]`} style={nameBg}>Line</th>
-              <th scope="col" rowSpan={2} className="px-2 py-1 text-right font-medium">Year</th>
+              <th scope="col" rowSpan={3} className={`${stickyL} z-30 px-3 py-1 text-left font-medium min-w-[16rem] align-top`} style={nameBg}>Line<div className="font-normal text-[11px] mt-1">Week notes: the row under the dates{edit ? " (click one to add or change it)" : ""}</div></th>
+              <th scope="col" rowSpan={3} className="px-2 py-1 text-right font-medium align-top">Year</th>
               {months.map((m, i) => <th key={i} scope="colgroup" colSpan={m.span} className="px-1.5 pt-1 text-left font-medium border-l" style={border}>{m.label}</th>)}
             </tr>
             <tr style={muted}>
@@ -301,6 +308,21 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
                     {short(d)}{n && <span className="ml-0.5" style={{ color: "#fbbf24" }} aria-label={n.join("; ")}>•</span>}
                     {v.actual && i < v.actual.weeks && <span className="sr-only"> (real money)</span>}
                   </th>
+                );
+              })}
+            </tr>
+            <tr style={muted}>
+              {v.weeks.map((d, i) => {
+                const n = v.notes.filter(x => x.week === i);
+                const mine = n.find(x => x.label === "Note");
+                const text = n.map(x => x.text).join("; ");
+                return (
+                  <td key={d} className={`px-1 pb-1 align-top text-[10px] leading-tight${ms(v.weeks, i, from)}`} title={n.length ? n.map(x => `${x.label}: ${x.text}`).join("\n") : undefined}>
+                    {edit ? (
+                      <button type="button" onClick={() => void editWeekNote(i, mine?.text ?? "")} className="block w-20 text-left whitespace-normal break-words hover:underline" style={{ color: text ? "#fbbf24" : undefined }}
+                        aria-label={`Note for w/c ${fmtDate(d)}${text ? `: ${text}` : ""}`}>{text ? (text.length > 40 ? `${text.slice(0, 40)}…` : text) : <span className="opacity-40">+ note</span>}</button>
+                    ) : text ? <span className="block w-20 whitespace-normal break-words" style={{ color: "#fbbf24" }}>{text.length > 40 ? `${text.slice(0, 40)}…` : text}</span> : null}
+                  </td>
                 );
               })}
             </tr>

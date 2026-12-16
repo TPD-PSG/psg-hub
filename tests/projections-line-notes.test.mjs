@@ -41,7 +41,23 @@ export default () => run("projections-line-notes", async ({ db, users, login, re
     await mv(b2, "down");
     ok((await order()) === "ZZ Third,ZZ PM fees,ZZ Second", "the bottom line can't go further down");
     ok((await mv(b2, "sideways")).status === 400, "only up or down");
+    // week notes (16 Dec 2026)
+    const wk = body => a(base, { method: "PATCH", headers: json, body: JSON.stringify(body) });
+    ok((await wk({ weekNote: { week: 99, text: "ZZ" } })).status === 400, "a week note must be on a week of the version");
+    await db.projectionVersion.update({ where: { id: v.id }, data: { weekNotes: JSON.stringify([{ label: "Shows", week: 3, text: "ZZ from the workbook" }]) } });
+    ok((await wk({ weekNote: { week: 3, text: " ZZ Jack get-in " } })).status === 200, "a note can be put on a week");
+    let notes = (await (await a(base)).json()).notes;
+    ok(notes.length === 2 && notes.some(n => n.label === "Note" && n.week === 3 && n.text === "ZZ Jack get-in") && notes.some(n => n.label === "Shows"), "it sits next to the imported note, which stays");
+    await wk({ weekNote: { week: 3, text: "ZZ Jack opens" } });
+    notes = (await (await a(base)).json()).notes;
+    ok(notes.filter(n => n.label === "Note").length === 1 && notes.find(n => n.label === "Note").text === "ZZ Jack opens", "changing it replaces it");
+    const wb2 = new ExcelJS.Workbook(); await wb2.xlsx.load(Buffer.from(await (await a(`${base}/export`)).arrayBuffer()));
+    ok(JSON.stringify(wb2.getWorksheet("Cashflow").getRow(3).getCell(4 + 3).note ?? "").includes("ZZ Jack opens"), "the Excel download has the week note on that week's date");
+    await wk({ weekNote: { week: 3, text: "" } });
+    notes = (await (await a(base)).json()).notes;
+    ok(notes.length === 1 && notes[0].label === "Shows", "emptying it removes only the typed note");
     const view = await login(users[0].email);
+    ok((await view(base, { method: "PATCH", headers: json, body: JSON.stringify({ weekNote: { week: 1, text: "ZZ no" } }) })).status >= 400, "someone who can't edit projections can't add a week note");
     ok((await view(`${base}/lines/${b2}`, { method: "PATCH", headers: json, body: JSON.stringify({ move: "up" }) })).status >= 400, "someone who can't edit projections can't reorder");
     ok((await view(`${base}/lines/${id}`, { method: "PATCH", headers: json, body: JSON.stringify({ note: "ZZ no" }) })).status >= 400, "someone who can't edit projections can't change a note");
   } finally {

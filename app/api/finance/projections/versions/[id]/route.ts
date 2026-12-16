@@ -94,6 +94,8 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   });
 }
 
+const WEEK_NOTE = "Note"; // the label of a note typed in the Hub (imported ones keep their workbook row's name)
+
 export async function PATCH(req: NextRequest, ctx: Ctx) {
   const who = await requireProjections(true);
   if ("error" in who) return who.error;
@@ -125,10 +127,25 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   }
   // a signed-off version: only its name, the warning levels and main can change; the year's shared figures
   // are locked while any version of it is signed off
-  const VERSION_KEYS = ["openingBalance", "openingVat", "vatWorked", "depYears", "depOpening", "aia", "yearEndTyped", "debtorDays", "creditorDays"];
+  const VERSION_KEYS = ["weekNote", "openingBalance", "openingVat", "vatWorked", "depYears", "depOpening", "aia", "yearEndTyped", "debtorDays", "creditorDays"];
   const YEAR_KEYS = ["followOn", "startsFrom", "vatStagger", "associated", "startBalances", "staffRates", "eaClaim", "ctAuto", "lossesBrought"];
   if (VERSION_KEYS.some(k => b[k] !== undefined)) { const locked = await lockCheck(v.id); if (locked) return locked; }
   if (YEAR_KEYS.some(k => b[k] !== undefined)) { const locked = await lockCheck(v.id, true); if (locked) return locked; }
+  // a note on one week (16 Dec 2026, Toby: "so i can note which shows we're expecting for each week"):
+  // { weekNote: { week, text } } sets this version's typed note for that week; empty text removes it.
+  // Notes that came in with an imported workbook stay as they are.
+  if (b.weekNote !== undefined) {
+    const n = b.weekNote as { week?: unknown; text?: unknown } | null;
+    const row = await prisma.projectionVersion.findUnique({ where: { id: v.id }, select: { weeks: true, weekNotes: true } });
+    const week = Number(n?.week);
+    if (!row || !Number.isInteger(week) || week < 0 || week >= row.weeks) return NextResponse.json({ error: "That week isn't in this version" }, { status: 400 });
+    const text = String(n?.text ?? "").trim().slice(0, 500);
+    const notes = parseArr<{ label: string; week: number; text: string }>(row.weekNotes, []).filter(x => !(x.week === week && x.label === WEEK_NOTE));
+    if (text) notes.push({ label: WEEK_NOTE, week, text });
+    notes.sort((x, y) => x.week - y.week);
+    await prisma.projectionVersion.update({ where: { id: v.id }, data: { weekNotes: JSON.stringify(notes) } });
+    return NextResponse.json({ ok: true });
+  }
   // the year's main version (13 Dec 2026)
   if (typeof b.makeMain === "boolean") {
     await prisma.projection.update({ where: { id: v.projectionId }, data: { mainVersionId: b.makeMain ? v.id : null } });

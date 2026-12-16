@@ -138,7 +138,7 @@ export default function OverviewTab({ admin, initial, onOpen }: { admin: boolean
             </div>
           ))}
         </div>
-        <p className="text-xs mt-3" style={muted}>Grey = not connected yet. Accounts are connected when direct posting is built (stage 1e).</p>
+        <p className="text-xs mt-3" style={muted}>Grey = not connected yet. An admin connects a brand&apos;s accounts on Brands, budgets &amp; approvers.</p>
       </div>
     </div>
   );

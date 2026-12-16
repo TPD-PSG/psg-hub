@@ -21,5 +21,5 @@ export async function GET() {
   }) : [];
   const todayIso = today.toISOString().slice(0, 10);
   const live = offers.filter(o => { const s = runSpan(parseRun(o.job.runDays) ?? []); return s ? s.last >= todayIso : o.job.date >= today; });
-  return NextResponse.json({ offers: live.map(o => ({ link: `/crew-offer/${o.token}`, status: o.status, role: o.job.role, date: o.job.date, when: o.job.runDays ? runLabel(parseRun(o.job.runDays) ?? []) : null, callTime: o.job.callTime, for: o.job.hire?.title ?? o.job.production?.name ?? null })) });
+  return NextResponse.json({ isCrew: ids.length > 0, offers: live.map(o => ({ link: `/crew-offer/${o.token}`, status: o.status, role: o.job.role, date: o.job.date, when: o.job.runDays ? runLabel(parseRun(o.job.runDays) ?? []) : null, callTime: o.job.callTime, for: o.job.hire?.title ?? o.job.production?.name ?? null })) });
 }

@@ -476,6 +476,8 @@ export default function DashboardView({ viewer, initial }: { viewer: Viewer; ini
           sub={`${tasks.filter(t => t.status !== "done" && t.assigneeUserId === userId).length} open`}
           badge={overdueTasks.filter(t => t.assigneeUserId === userId).length || undefined} />
         <CompactTile href="/productions" icon="🎭" title="My Productions" sub="Productions I'm on" />
+        {/* Approvals was only in the new look's menu (16 Dec 2026) */}
+        {(role === "admin" || role === "member") && <CompactTile href="/approvals" icon="🖊️" title="Approvals" sub="Invoices, POs, expenses and leave waiting for you" />}
       </div>
 
       {(canAccess(perms, "productions", role) || canAccess(perms, "venues", role)) && (
@@ -562,7 +564,7 @@ export default function DashboardView({ viewer, initial }: { viewer: Viewer; ini
         </>
       )}
 
-      {(canAccess(perms, "tasks", role) || canAccess(perms, "property", role) || !!initial.hs) && (
+      {(canAccess(perms, "tasks", role) || canAccess(perms, "property", role) || !!initial.hs || role === "admin" || role === "member") && (
         <>
           <SectionHeading title="Operations" />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -589,6 +591,8 @@ export default function DashboardView({ viewer, initial }: { viewer: Viewer; ini
             {canAccess(perms, "suppliers", role) && (
               <CompactTile href="/suppliers" icon="📦" title="Supplier Register" sub="Contractors, venues & services" />
             )}
+            {/* Assets was only in the new look's Operations menu (16 Dec 2026) */}
+            {(role === "admin" || role === "member") && <CompactTile href="/assets" icon="💻" title="Assets" sub="Company kit, checks, starters and leavers, software" />}
           </div>
         </>
       )}

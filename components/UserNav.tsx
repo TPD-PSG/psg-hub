@@ -18,6 +18,14 @@ export default function UserNav() {
     if (res.ok) window.location.reload();
   }
   const ref = useRef<HTMLDivElement>(null);
+  // "My crew offers" only for people in the crew directory (16 Dec 2026: it showed for everyone), checked when the menu first opens
+  const [isCrew, setIsCrew] = useState(false);
+  const checked = useRef(false);
+  useEffect(() => {
+    if (!open || checked.current) return;
+    checked.current = true;
+    fetch("/api/my-crew-offers").then(r => (r.ok ? r.json() : null)).then(x => setIsCrew(!!x?.isCrew)).catch(() => {});
+  }, [open]);
 
   useEffect(() => {
     function h(e: MouseEvent) {
@@ -61,9 +69,9 @@ export default function UserNav() {
           <Link href="/notifications" onClick={() => setOpen(false)} className="block px-4 py-2.5 text-sm text-white hover:bg-white/10 transition-colors">
             My notifications
           </Link>
-          <Link href="/my-offers" onClick={() => setOpen(false)} className="block px-4 py-2.5 text-sm text-white hover:bg-white/10 transition-colors">
+          {isCrew && <Link href="/my-offers" onClick={() => setOpen(false)} className="block px-4 py-2.5 text-sm text-white hover:bg-white/10 transition-colors">
             My crew offers
-          </Link>
+          </Link>}
           {newLook !== null && (
             <button type="button" role="switch" aria-checked={newLook} onClick={toggleNewLook}
               className="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm text-white hover:bg-white/10 transition-colors">

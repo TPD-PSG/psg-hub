@@ -72,6 +72,12 @@ export async function approvalsFor(v: Viewer): Promise<{ groups: ApprovalGroup[]
     prisma.recOffer.findMany({ where: { status: "pending", applicant: { job: { companyId: { in: mine.map(c => c.id) } } } }, select: { jobTitle: true, salary: true, askedAt: true, createdAt: true, applicant: { select: { id: true, name: true, job: { select: { companyId: true } } } } }, orderBy: { askedAt: "asc" } }),
   ]) : [[], []];
 
+  // Staffing costers sent to them at PSG to sign off (16 Dec 2026: were only on the phone app's Approve tab)
+  const costers = await prisma.staffingCoster.findMany({
+    where: { status: "sent", route: "psg", approverId: v.id }, orderBy: { sentAt: "asc" }, take: 50,
+    select: { id: true, name: true, sentAt: true, createdAt: true, productionId: true, production: { select: { name: true } }, createdBy: { select: { name: true } } },
+  });
+
   // Show H&S packs: written and waiting for review (the competent person or an H&S editor), or reviewed and waiting for a director
   const packs = await prisma.hsShowPack.findMany({
     where: { writtenAt: { not: null }, counterAt: null, production: { archived: false, ...(limit ? { entityId: { in: limit } } : {}) } },
@@ -106,6 +112,7 @@ export async function approvalsFor(v: Viewer): Promise<{ groups: ApprovalGroup[]
       ...jobs.map(j => ({ text: `New job: ${j.title} (${code.get(j.companyId)})`, detail: "Approve it before it's advertised", href: `/recruitment/jobs/${j.id}`, submittedAt: j.createdAt.toISOString(), requestedAt: (j.askedAt ?? j.createdAt).toISOString() })),
       ...offers.map(o => ({ text: `Offer: ${o.applicant.name}, ${o.jobTitle} (${code.get(o.applicant.job.companyId)})`, detail: o.salary, href: `/recruitment/applicants/${o.applicant.id}`, submittedAt: o.createdAt.toISOString(), requestedAt: (o.askedAt ?? o.createdAt).toISOString() })),
     ] },
+    { key: "costers", title: "Staffing costers", href: "/productions", items: costers.map(c => ({ text: `${c.production.name}: ${c.name}`, detail: c.createdBy?.name ? `Sent by ${c.createdBy.name}` : null, href: `/productions/${c.productionId}/costers/${c.id}`, submittedAt: c.createdAt.toISOString(), requestedAt: (c.sentAt ?? c.createdAt).toISOString() })) },
     // Inter-company charges (stage 4, 11 Dec 2026): months waiting for one of a company's named approvers
     { key: "intercompany", title: "Inter-company charges", href: "/intercompany", items: icMonths.map(m => ({ text: `${monthName(m.month)}: approve for ${m.company}`, detail: m.net, href: icLink(m.month, m.partner), ...same(m.draftedAt.toISOString()) })) },
     // Assets stage 2 (15 Dec 2026): overdue or failed checks on company kit, for that company's keepers (admins when none)

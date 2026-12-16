@@ -46,6 +46,8 @@ export default () => run("crew-offers", async ({ db, users, login, results }) =>
     ok((await db.notification.count({ where: { userId: member.id, link: `/crew-offer/${offers.Ann.token}` } })) === 1, "a crew member with a Hub login (same email) gets it in their notifications");
     const mine = await json(await m("/api/my-crew-offers"));
     ok(mine.offers.some(o => o.link === `/crew-offer/${offers.Ann.token}` && o.role === "Lighting technician"), "…and on My crew offers");
+    const adminCrew = await db.crew.count({ where: { email: admin.email } });
+    ok(mine.isCrew === true && (await json(await a("/api/my-crew-offers"))).isCrew === (adminCrew > 0), "the menu only offers My crew offers to people in the crew directory");
 
     // ── The private link (no login) ──────────────────────────────────────────
     ok((await anon("/api/crew-offer/not-a-real-token-at-all-123")).status === 404, "a made-up link doesn't work");

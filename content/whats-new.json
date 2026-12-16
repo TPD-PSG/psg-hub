@@ -1,5 +1,13 @@
 [
  {
+  "key": "apps-menu-tidy",
+  "shippedAt": "2026-12-19T04:30:00.000Z",
+  "area": "hub",
+  "link": "/apps",
+  "title": "PSG Apps and Rentals & Crew: a tidier menu",
+  "summary": "The menu down the side of PSG Apps and PSG Rentals & Crew is now tighter, like the Hub's main menu, and its section headings (Development, Pinned, Shared with PSG) are easy to read."
+ },
+ {
   "key": "apps-dev-claude-connector",
   "shippedAt": "2026-12-19T04:20:00.000Z",
   "area": "hub",

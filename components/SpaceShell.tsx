@@ -90,15 +90,18 @@ export default function SpaceShell({ space, staff = true, appsManage = false, ma
   const active = (href: string) => (href === base ? pathname === base : pathname.startsWith(href));
   const name = space.name.toUpperCase();
 
+  // PSG's own look (Apps, Rentals & Crew, 16 Dec 2026): tighter, like the Hub's main menu, with readable headings
+  const psgLook = space.kind === "apps" || space.kind === "rentals";
+  const itemPad = psgLook ? "py-1.5" : "py-2.5";
   const nav = (
-    <nav aria-label={space.name} className="flex flex-col gap-6 py-5 h-full">
+    <nav aria-label={space.name} className={`flex flex-col ${psgLook ? "gap-4" : "gap-6"} py-5 h-full`}>
       <span className="px-6 text-[15px] font-extrabold text-white">{space.name}</span>
       <div className="flex flex-col">
         {own.map(i => {
           const on = active(i.href);
           return (
             <Link key={i.href} href={i.href} onClick={() => setMenu(false)} aria-current={on ? "page" : undefined}
-              className="px-6 py-2.5 text-sm no-underline" style={on
+              className={`px-6 ${itemPad} text-sm no-underline`} style={on
                 ? { color: "var(--tws-bar-ink, #fff)", fontWeight: 700, background: "var(--tws-char-hi)", borderLeft: "4px solid var(--tws-accent)", paddingLeft: 20 }
                 : { color: "var(--tws-nav-ink)" }}>{i.label}</Link>
           );
@@ -106,7 +109,7 @@ export default function SpaceShell({ space, staff = true, appsManage = false, ma
       </div>
       {sections.map(([title, items]) => items.length > 0 && (
         <div key={title} className="flex flex-col">
-          <span className="px-6 pb-2" style={{ fontFamily: capsFont, fontSize: 11, letterSpacing: "0.3em", color: "var(--tws-accent)" }}>{title}</span>
+          <span className={`px-6 ${psgLook ? "pb-1" : "pb-2"}`} style={{ fontFamily: capsFont, fontSize: 11, letterSpacing: "0.3em", color: "var(--tws-nav-head, var(--tws-accent))" }}>{title}</span>
           {items.map(i => {
             // The most specific match lights up (the grid, not Bookings; the directory, not Sign-ups)
             const path = i.href.split("?")[0];
@@ -114,7 +117,7 @@ export default function SpaceShell({ space, staff = true, appsManage = false, ma
             const on = path === best && !i.href.includes("?");
             return (
               <Link key={i.href} href={i.href} onClick={() => setMenu(false)} aria-current={on ? "page" : undefined}
-                className="px-6 py-2.5 text-sm no-underline" style={on
+                className={`px-6 ${itemPad} text-sm no-underline`} style={on
                   ? { color: "var(--tws-bar-ink, #fff)", fontWeight: 700, background: "var(--tws-char-hi)", borderLeft: "4px solid var(--tws-accent)", paddingLeft: 20 }
                   : { color: "var(--tws-nav-ink)" }}>{i.label}</Link>
             );
@@ -122,8 +125,8 @@ export default function SpaceShell({ space, staff = true, appsManage = false, ma
         </div>
       ))}
       <div className="flex flex-col">
-        <span className="px-6 pb-2" style={{ fontFamily: capsFont, fontSize: 11, letterSpacing: "0.3em", color: "var(--tws-accent)" }}>SHARED WITH PSG</span>
-        {shared.map(i => <Link key={i.href} href={i.href} className="px-6 py-2.5 text-sm" style={{ color: "var(--tws-nav-ink)" }}>{i.label}</Link>)}
+        <span className={`px-6 ${psgLook ? "pb-1" : "pb-2"}`} style={{ fontFamily: capsFont, fontSize: 11, letterSpacing: "0.3em", color: "var(--tws-nav-head, var(--tws-accent))" }}>SHARED WITH PSG</span>
+        {shared.map(i => <Link key={i.href} href={i.href} className={`px-6 ${itemPad} text-sm`} style={{ color: "var(--tws-nav-ink)" }}>{i.label}</Link>)}
       </div>
       <Link href="/?all=1" className="mt-auto px-6 pt-4 flex items-center gap-2.5 text-[13px]" style={{ borderTop: "1px solid var(--tws-char-hi)", color: "var(--tws-nav-ink)" }}>
         <span aria-hidden="true">←</span>

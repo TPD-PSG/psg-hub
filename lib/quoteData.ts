@@ -10,7 +10,7 @@ import { PROJECT_LOGO_SELECT } from "@/lib/projectLogo";
 export const QUOTE_INCLUDE = {
   lines: { orderBy: { sortOrder: "asc" as const } },
   // Branding for the PDF: a company with its own space (e.g. TWS) gets its own logo and colours
-  entity: { select: { id: true, name: true, hasSpace: true, slug: true, color: true, logoMime: true, updatedAt: true, address: true, phone: true } },
+  entity: { select: { id: true, name: true, hasSpace: true, slug: true, color: true, logoMime: true, updatedAt: true, address: true, phone: true, quoteTerms: true } },
   client: { select: { id: true, name: true, billingName: true, billingAddress: true, billingEmail: true, address: true } },
   opportunity: { select: { id: true, title: true, stage: true } },
   // The build's project logo goes on its quotes (its own, else its production's)
@@ -74,6 +74,7 @@ export function quoteFields(body: Record<string, unknown>) {
   if (has("internalNotes")) d.internalNotes = text(body.internalNotes);
   if (has("showSubtotals")) d.showSubtotals = !!body.showSubtotals;
   if (has("titlePage")) d.titlePage = !!body.titlePage;
+  if (has("leaveOutTerms")) d.leaveOutTerms = !!body.leaveOutTerms;
   if (has("titleNote")) d.titleNote = typeof body.titleNote === "string" && body.titleNote.trim() ? body.titleNote.trim().slice(0, 1500) : null;
   if (has("pdfDetail") && (body.pdfDetail === "lines" || body.pdfDetail === "items")) d.pdfDetail = body.pdfDetail;
   // Sales-quote boxes (a space's PDF layout)

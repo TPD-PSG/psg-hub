@@ -20,10 +20,10 @@ export default function EntitiesPanel({ initial }: { initial: EntityRow[] | null
   const [showArchived, setShowArchived] = useState(false);
   const [details, setDetails] = useState<number | null>(null); // Company details, one at a time (14 Dec 2026)
   // Space settings for one company at a time
-  const [space, setSpace] = useState<{ id: number; hasSpace: boolean; slug: string; shortName: string; color: string; address: string; rentalTerms: string; phone: string; kind: string } | null>(null);
+  const [space, setSpace] = useState<{ id: number; hasSpace: boolean; slug: string; shortName: string; color: string; address: string; rentalTerms: string; quoteTerms: string; phone: string; kind: string } | null>(null);
   const openSpace = (en: EntityRow) => setSpace({
     // A company setting up its space for the first time starts switched on, in the workshop brass
-    id: en.id, hasSpace: en.hasSpace || !en.slug, shortName: en.shortName ?? "", color: en.color ?? DEFAULT_SPACE_ACCENT, address: en.address ?? "", rentalTerms: en.rentalTerms ?? "", phone: en.phone ?? "", kind: en.spaceKind ?? "workshop",
+    id: en.id, hasSpace: en.hasSpace || !en.slug, shortName: en.shortName ?? "", color: en.color ?? DEFAULT_SPACE_ACCENT, address: en.address ?? "", rentalTerms: en.rentalTerms ?? "", quoteTerms: en.quoteTerms ?? "", phone: en.phone ?? "", kind: en.spaceKind ?? "workshop",
     slug: en.slug ?? en.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30),
   });
   async function saveSpace(e: React.FormEvent) {
@@ -33,7 +33,7 @@ export default function EntitiesPanel({ initial }: { initial: EntityRow[] | null
     let on = space.hasSpace;
     if (!on && !was?.hasSpace && space.slug && await confirmDialog("The space isn't switched on yet, so nobody can open it. Switch it on now?")) on = true;
     // Address first, so switching the space on in the same save has one to use
-    if (await call(`/api/entities/${space.id}`, "PUT", { slug: space.slug, shortName: space.shortName, color: space.color, address: space.address, phone: space.phone, spaceKind: space.kind, ...(space.kind === "rentals" ? { rentalTerms: space.rentalTerms } : {}) })
+    if (await call(`/api/entities/${space.id}`, "PUT", { slug: space.slug, shortName: space.shortName, color: space.color, address: space.address, phone: space.phone, spaceKind: space.kind, ...(space.kind === "rentals" ? { rentalTerms: space.rentalTerms } : { quoteTerms: space.quoteTerms }) })
       && await call(`/api/entities/${space.id}`, "PUT", { hasSpace: on })) { setSpace(null); reload(); }
   }
   async function uploadLogo(id: number, file: File | undefined) {
@@ -216,6 +216,12 @@ export default function EntitiesPanel({ initial }: { initial: EntityRow[] | null
                             <textarea id={`sp-terms-${en.id}`} rows={8} className={`${inp} font-mono text-xs`} style={inpStyle} value={space.rentalTerms} maxLength={40000}
                               onChange={e => setSpace({ ...space, rentalTerms: e.target.value })} placeholder="Paste the full terms here. Headings like “1. DEFINITIONS” print in bold. Leave empty for no terms page." />
                             <p className="text-xs mt-1" style={{ color: "var(--psg-muted)" }}>{space.rentalTerms.trim() ? `${space.rentalTerms.trim().split(/\s+/).length.toLocaleString("en-GB")} words. ` : ""}Printed in small type in three columns, so about 2,500 words fit on one page.</p></div>
+                        )}
+                        {space.kind !== "rentals" && (
+                          <div className="md:col-span-2"><label htmlFor={`sp-qterms-${en.id}`} className="block text-xs mb-1" style={{ color: "var(--psg-muted)" }}>Terms and conditions (last page of every quote; a quote can leave them off)</label>
+                            <textarea id={`sp-qterms-${en.id}`} rows={10} className={`${inp} text-xs`} style={inpStyle} value={space.quoteTerms} maxLength={40000}
+                              onChange={e => setSpace({ ...space, quoteTerms: e.target.value })} placeholder={"Paste the full terms here. Numbered headings like \u201c1. Agreement & Orders\u201d print in bold. Leave empty for no terms page."} />
+                            <p className="text-xs mt-1" style={{ color: "var(--psg-muted)" }}>{space.quoteTerms.trim() ? `${space.quoteTerms.trim().split(/\s+/).length.toLocaleString("en-GB")} words. ` : ""}Short terms print in one column; long ones in three columns of small print.</p></div>
                         )}
                         {/* Preview of the top bar */}
                         <div className="md:col-span-2 rounded h-10 flex items-center px-3 text-xs font-semibold tracking-widest uppercase" style={{ backgroundColor: /^#[0-9a-fA-F]{6}$/.test(space.color) ? space.color : DEFAULT_SPACE_ACCENT, color: "#fff" }}>

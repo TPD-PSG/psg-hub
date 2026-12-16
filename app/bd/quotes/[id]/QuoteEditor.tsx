@@ -28,8 +28,8 @@ export type Option = { id: number; name: string; hasSpace?: boolean };
 type Line = { section: string | null; description: string; quantity: number; unit: string | null; unitCost: number; unitPrice: number; kind?: string | null; hideLine?: boolean; hidePrice?: boolean; leaveOut?: boolean };
 export type QuoteDetail = {
   id: number; number: string; title: string; jobType: string; status: string; vatRate: number;
-  validUntil: string | null; terms: string | null; internalNotes: string | null; showSubtotals?: boolean; titlePage?: boolean; titleNote?: string | null; pdfDetail?: string; createdAt: string; sentAt: string | null; decidedAt: string | null;
-  entity: Option | null; client: (Option & { billingName: string | null; billingAddress: string | null; billingEmail: string | null; address: string | null }) | null;
+  validUntil: string | null; terms: string | null; internalNotes: string | null; showSubtotals?: boolean; leaveOutTerms?: boolean; titlePage?: boolean; titleNote?: string | null; pdfDetail?: string; createdAt: string; sentAt: string | null; decidedAt: string | null;
+  entity: (Option & { quoteTerms?: string | null }) | null; client: (Option & { billingName: string | null; billingAddress: string | null; billingEmail: string | null; address: string | null }) | null;
   opportunity: { id: number; title: string; stage: string } | null; job: { id: number; number: string; title: string; endDate?: string | null; deliveryMethod?: string | null; deliveryNotes?: string | null } | null;
   customerPo?: string | null; paymentTerms?: string | null; dueDate?: string | null; shippingMethod?: string | null; shipTo?: string | null;
   createdBy: Option | null; lines: Line[];
@@ -84,7 +84,7 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
     title: initial.title, jobType: initial.jobType, entityId: initial.entity ? String(initial.entity.id) : "", clientId: initial.client ? String(initial.client.id) : "",
     opportunityId: initial.opportunity ? String(initial.opportunity.id) : "", vatRate: String(initial.vatRate),
     validUntil: initial.validUntil?.slice(0, 10) ?? "", terms: initial.terms ?? "", internalNotes: initial.internalNotes ?? "",
-    showSubtotals: !!initial.showSubtotals, titlePage: !!initial.titlePage, titleNote: initial.titleNote ?? "", pdfDetail: initial.pdfDetail === "items" ? "items" : "lines",
+    showSubtotals: !!initial.showSubtotals, titlePage: !!initial.titlePage, leaveOutTerms: !!initial.leaveOutTerms, titleNote: initial.titleNote ?? "", pdfDetail: initial.pdfDetail === "items" ? "items" : "lines",
     customerPo: initial.customerPo ?? "", paymentTerms: initial.paymentTerms ?? "", dueDate: initial.dueDate?.slice(0, 10) ?? "",
     shippingMethod: initial.shippingMethod ?? "", shipTo: initial.shipTo ?? "",
   });
@@ -683,6 +683,10 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
             <label className="flex items-center gap-2 cursor-pointer"><input type="radio" name="pdf-detail" checked={head.pdfDetail === "items"} onChange={() => setH({ pdfDetail: "items" })} />One price per item (each section)</label>
             <label className="flex items-center gap-2 cursor-pointer"><input type="radio" name="pdf-detail" checked={head.pdfDetail !== "items"} onChange={() => setH({ pdfDetail: "lines" })} />Full breakdown (every line)</label>
             {head.pdfDetail !== "items" && <label className="flex items-center gap-2 cursor-pointer mt-1"><input type="checkbox" checked={head.showSubtotals} onChange={e => setH({ showSubtotals: e.target.checked })} />Show section subtotals</label>}
+            {/* the company's T&Cs page at the back (16 Dec 2026) */}
+            {q.entity?.quoteTerms?.trim()
+              ? <label className="flex items-center gap-2 cursor-pointer mt-1"><input type="checkbox" checked={!head.leaveOutTerms} onChange={e => setH({ leaveOutTerms: !e.target.checked })} />Terms and conditions page at the back</label>
+              : null}
             {/* a title page in front (16 Dec 2026) */}
             <label className="flex items-center gap-2 cursor-pointer mt-1"><input type="checkbox" checked={head.titlePage} onChange={e => setH({ titlePage: e.target.checked })} />Title page in front</label>
             {head.titlePage && <textarea aria-label="Note on the title page" rows={2} maxLength={1500} className={inp} style={inpStyle} value={head.titleNote}

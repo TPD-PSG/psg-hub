@@ -37,8 +37,9 @@ export type QuoteForPdf = {
   extraLines?: string[]; // small lines under the dates, e.g. "Approved by …"
   validUntil: string | null; terms: string | null; createdAt: string; sentAt: string | null;
   titlePage?: boolean; titleNote?: string | null; // a title page in front (16 Dec 2026)
+  leaveOutTerms?: boolean; // the company's T&Cs (entity.quoteTerms) are the last page unless this is set
   termsPage?: string | null; // full T&Cs on their own last page, small print in three columns (rental quotes)
-  entity: { name: string; hasSpace?: boolean; slug?: string | null; color?: string | null; logoMime?: string | null; updatedAt?: string | Date; address?: string | null; phone?: string | null; rentalTerms?: string | null } | null;
+  entity: { name: string; hasSpace?: boolean; slug?: string | null; color?: string | null; logoMime?: string | null; updatedAt?: string | Date; address?: string | null; phone?: string | null; rentalTerms?: string | null; quoteTerms?: string | null } | null;
   // Sales-quote boxes (a space's layout); each falls back to the linked job where it can
   customerPo?: string | null; paymentTerms?: string | null; dueDate?: string | null; shippingMethod?: string | null; shipTo?: string | null; shipToLabel?: string | null;
   createdBy?: { name: string } | null;
@@ -318,8 +319,11 @@ const SHIPPING: Record<string, string> = { collection: "Client collection", deli
 /** The full terms, word for word, flowing down three columns of small print from a fresh page
  *  (and on to another page only if they don't fit). Headings are bold in the brand colour. */
 function drawTermsPages(doc: jsPDF, text: string, o: { M: number; W: number; ink: Rgb; accent: Rgb }) {
-  const top = 22, bottom = 282, gap = 5, size = 6.2, lh = size * 0.3528 * 1.2;
-  const colW = (o.W - 2 * o.M - 2 * gap) / 3;
+  // short terms (a workshop's page, 16 Dec 2026) read in one column at a normal size; long hire terms
+  // stay in three columns of small print
+  const short = text.trim().split(/\s+/).length < 1200;
+  const cols = short ? 1 : 3, top = 22, bottom = 282, gap = 5, size = short ? 8.6 : 6.2, lh = size * 0.3528 * (short ? 1.35 : 1.2);
+  const colW = (o.W - 2 * o.M - (cols - 1) * gap) / cols;
   const startPage = () => {
     doc.addPage();
     doc.setFont("helvetica", "bold"); doc.setFontSize(9.5); doc.setTextColor(...o.accent);
@@ -330,12 +334,13 @@ function drawTermsPages(doc: jsPDF, text: string, o: { M: number; W: number; ink
   const room = (h: number) => {
     if (y + h <= bottom) return;
     col++; y = top;
-    if (col > 2) { startPage(); col = 0; }
+    if (col > cols - 1) { startPage(); col = 0; }
   };
   for (const raw of text.replace(/\r\n?/g, "\n").split("\n")) {
     const para = raw.trim();
     if (!para) { y += lh * 0.6; continue; }
-    const head = isTermsHeading(para);
+    // headings: all capitals, or a short numbered title like "2. Quotations & Fees"
+    const head = isTermsHeading(para) || (/^\d{1,2}\.\s+\S/.test(para) && para.length <= 60 && !/[.;:,]$/.test(para));
     doc.setFont("helvetica", head ? "bold" : "normal"); doc.setFontSize(size);
     doc.setTextColor(...(head ? o.accent : o.ink));
     const lines = doc.splitTextToSize(para, colW) as string[];
@@ -513,7 +518,9 @@ export function buildSalesQuotePDF(q0: QuoteForPdf, logo: LogoAsset | undefined,
     doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...soft); doc.text(tl, M, y + 4.5);
   }
 
-  if (q.termsPage?.trim()) drawTermsPages(doc, q.termsPage, { M, W, ink, accent: brand.accentInk });
+  // the T&Cs page: what the caller gave (hire terms), else the company's quote terms unless left off
+  const terms = q.termsPage !== undefined ? q.termsPage : q.leaveOutTerms ? null : q.entity?.quoteTerms ?? null;
+  if (terms?.trim()) drawTermsPages(doc, terms, { M, W, ink, accent: brand.accentInk });
 
   // Footer: company and number left, page count centre, when it was printed right
   const pages = (doc as unknown as { internal: { getNumberOfPages(): number } }).internal.getNumberOfPages();

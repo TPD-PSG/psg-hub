@@ -31,6 +31,15 @@ export default () => run("sales-quote", async ({ db, users, login, results }) =>
     ok(r.status === 200 && tp.titlePage === true && tp.titleNote === "ZZ Thanks for asking us" && tp.lines.length === 1, "a title page and its note can be switched on");
     r = await a(`/api/quotes/${qid}`, { method: "PUT", body: JSON.stringify({ titleNote: "   " }) });
     ok((await r.json()).titleNote === null, "an empty note goes back to the standard thank-you");
+    // the company's T&Cs page (16 Dec 2026)
+    ok((await m(`/api/entities/${e.id}`, { method: "PUT", body: JSON.stringify({ quoteTerms: "x" }) })).status === 403, "only admins change a company's quote terms");
+    r = await a(`/api/entities/${e.id}`, { method: "PUT", body: JSON.stringify({ quoteTerms: "  1. Agreement & Orders\r\nZZ A deposit is needed.  " }) });
+    ok(r.status === 200 && (await db.entity.findUnique({ where: { id: e.id } })).quoteTerms === "1. Agreement & Orders\nZZ A deposit is needed.", "an admin sets a company's quote terms");
+    let withTerms = await (await a(`/api/quotes/${qid}`)).json();
+    ok(withTerms.entity?.quoteTerms?.includes("ZZ A deposit") && withTerms.leaveOutTerms === false, "a quote comes with its company's terms for the PDF, on by default");
+    r = await a(`/api/quotes/${qid}`, { method: "PUT", body: JSON.stringify({ leaveOutTerms: true }) });
+    ok((await r.json()).leaveOutTerms === true, "a quote can leave the terms page off");
+    ok((await a(`/api/entities/${e.id}`, { method: "PUT", body: JSON.stringify({ quoteTerms: "x".repeat(40001) }) })).status === 400, "terms over 40,000 characters are refused");
   } catch (err) {
     ok(false, `threw: ${err instanceof Error ? err.message : err}`);
   } finally {

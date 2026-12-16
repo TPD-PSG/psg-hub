@@ -991,6 +991,8 @@ model Entity {
   bankAccountNumber   String?
   bankIban            String?
   rentalTerms         String? // rentals spaces: T&Cs printed on the last page of hire quotes and confirmations
+  // A workshop's T&Cs, the last page of its quotes (16 Dec 2026, Toby: "a T&C page to TWS quotes")
+  quoteTerms   String?
   phone               String?
   members             User[]               @relation("UserHomeEntity")
   createdAt           DateTime             @default(now())
@@ -3035,6 +3037,7 @@ model Quote {
   // A title page in front of the PDF (16 Dec 2026, Toby), with an optional note on it
   titlePage      Boolean      @default(false)
   titleNote      String?
+  leaveOutTerms  Boolean      @default(false) // the company's T&Cs page left off this quote's PDF
   sentAt         DateTime?
   decidedAt      DateTime?
   createdById    Int?

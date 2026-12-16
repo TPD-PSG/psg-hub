@@ -13,7 +13,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   const body = await req.json().catch(() => ({}));
   const blank = blanked(body, { name: "The name can't be blank" });
   if (blank) return blank;
-  const data: { name?: string; archived?: boolean; sortOrder?: number; hasSpace?: boolean; slug?: string | null; shortName?: string | null; color?: string | null; address?: string | null; rentalTerms?: string | null; phone?: string | null; spaceKind?: string } = {};
+  const data: { name?: string; archived?: boolean; sortOrder?: number; hasSpace?: boolean; slug?: string | null; shortName?: string | null; color?: string | null; address?: string | null; rentalTerms?: string | null; quoteTerms?: string | null; phone?: string | null; spaceKind?: string } = {};
   if (typeof body.name === "string") {
     const name = body.name.trim();
     if (!name) return NextResponse.json({ error: "Name required" }, { status: 400 });
@@ -42,6 +42,13 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     if (t.length > 40_000) return NextResponse.json({ error: "The terms are too long (40,000 characters at most)" }, { status: 400 });
     data.rentalTerms = t || null;
   }
+  // A workshop's T&Cs, the last page of its quotes (16 Dec 2026)
+  if ("quoteTerms" in body) {
+    if (body.quoteTerms != null && typeof body.quoteTerms !== "string") return NextResponse.json({ error: "Terms must be text" }, { status: 400 });
+    const t = typeof body.quoteTerms === "string" ? body.quoteTerms.replace(/\r\n?/g, "\n").trim() : "";
+    if (t.length > 40_000) return NextResponse.json({ error: "The terms are too long (40,000 characters at most)" }, { status: 400 });
+    data.quoteTerms = t || null;
+  }
   if ("phone" in body) data.phone = typeof body.phone === "string" && body.phone.trim() ? body.phone.trim().slice(0, 40) : null;
   // Which tools the space shows: the workshop's (TWS) or rental kit and hires (PSG Rentals & Crew)
   if ("spaceKind" in body) {
@@ -66,7 +73,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   const detail = before ? describeChanges(before as unknown as Parameters<typeof describeChanges>[0], data as unknown as Parameters<typeof describeChanges>[1], {
     name: "name", archived: "archived", hasSpace: "own space", slug: "web address", shortName: "short name", color: "colour",
     address: "address", phone: "phone", spaceKind: "space kind",
-  }) + ("rentalTerms" in data && (before.rentalTerms ?? null) !== (data.rentalTerms ?? null) ? `${Object.keys(data).length > 1 ? "; " : ""}hire terms changed` : "") : "";
+  }) + ("rentalTerms" in data && (before.rentalTerms ?? null) !== (data.rentalTerms ?? null) ? `${Object.keys(data).length > 1 ? "; " : ""}hire terms changed` : "") + ("quoteTerms" in data && (before.quoteTerms ?? null) !== (data.quoteTerms ?? null) ? "; quote terms changed" : "") : "";
   if (detail) await audit({ area: "companies", action: data.archived === true && !before?.archived ? "company archived" : "company changed", targetType: "entity", targetId: id, label: entity.name, detail: detail.replace(/^; /, "") }, session);
   return NextResponse.json(entity);
 }

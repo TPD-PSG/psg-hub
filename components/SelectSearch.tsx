@@ -11,7 +11,7 @@ import { createPortal } from "react-dom";
 import { matchOptions, type SearchOption } from "@/components/SearchSelect";
 
 const LONG = 12;
-type Opt = SearchOption & { index: number };
+type Opt = SearchOption & { index: number; searchOnly?: boolean };
 type Open = { sel: HTMLSelectElement; opts: Opt[]; q: string; rect: DOMRect; bg: string; fg: string };
 
 function readOptions(sel: HTMLSelectElement): Opt[] {
@@ -19,7 +19,9 @@ function readOptions(sel: HTMLSelectElement): Opt[] {
   Array.from(sel.options).forEach((o, index) => {
     if (o.disabled || o.hidden) return;
     const group = o.parentElement instanceof HTMLOptGroupElement ? o.parentElement.label : null;
-    out.push({ value: o.value, label: o.text.trim() || "(blank)", hint: null, group, index });
+    // an option (or its group) marked data-search-only shows only once something's typed (16 Dec 2026)
+    const searchOnly = o.hasAttribute("data-search-only") || !!o.parentElement?.hasAttribute("data-search-only");
+    out.push({ value: o.value, label: o.text.trim() || "(blank)", hint: null, group, index, searchOnly });
   });
   return out;
 }
@@ -86,7 +88,7 @@ export default function SelectSearch() {
 
   useEffect(() => { if (open) box.current?.focus(); }, [open?.sel]); // eslint-disable-line react-hooks/exhaustive-deps -- focus once per drop-down opened
 
-  const hits = useMemo(() => (open ? matchOptions(open.opts, open.q, 200) : []), [open]);
+  const hits = useMemo(() => (open ? matchOptions(open.q.trim() ? open.opts : open.opts.filter(o => !o.searchOnly || o.value === open.sel.value), open.q, 200) : []), [open]);
   if (!open) return null;
   const close = (back = true) => { const s = open.sel; setOpen(null); if (back && !window.matchMedia?.("(pointer: coarse)").matches) s.focus(); };
   const choose = (o: Opt) => { pick(open.sel, o.value); close(); };

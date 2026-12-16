@@ -46,7 +46,10 @@ type Props = {
 
 export default function NominalSelect({ value, onChange, blankLabel = "None", side, book = "psg", className, style, ariaLabel = "Nominal code", disabled }: Props) {
   const d = useNominals(book);
-  const codes = (d?.codes ?? []).filter(n => isPostable(n.code) && (!side || (side === "income" ? n.code < "5000" : n.code >= "5000")));
+  const all = d?.codes ?? [];
+  const codes = all.filter(n => isPostable(n.code) && (!side || (side === "income" ? n.code < "5000" : n.code >= "5000")));
+  // Every other code (e.g. a deposits code below 4000) is found by typing, not in the list (16 Dec 2026, Toby)
+  const others = all.filter(n => !codes.includes(n));
   // A code that's been hidden (or isn't on the list) still shows when something's already coded to it
   const missing = value && !codes.some(n => n.code === value);
   return (
@@ -54,6 +57,11 @@ export default function NominalSelect({ value, onChange, blankLabel = "None", si
       <option value="">{blankLabel}</option>
       {missing && <option value={value!}>{nominalLabel(value, d?.codes ?? [])}</option>}
       {codes.map(n => <option key={n.code} value={n.code}>{n.code} {n.name}</option>)}
+      {others.length > 0 && (
+        <optgroup label="Other codes" data-search-only="">
+          {others.map(n => <option key={n.code} value={n.code}>{n.code} {n.name}</option>)}
+        </optgroup>
+      )}
     </select>
   );
 }

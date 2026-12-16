@@ -60,7 +60,7 @@ export function jobFigures(j: JobFiguresInput): JobFigures {
   };
 }
 
-export const COST_CATEGORIES = ["Materials", "Hire", "Transport", "Subcontract", "Travel & subsistence", "Other"];
+export const COST_CATEGORIES = ["Materials", "Labour", "Hire", "Transport", "Subcontract", "Travel & subsistence", "Other"];
 
 export type MarginGroup = { key: string; label: string; jobs: number; price: number; actual: number; margin: number; marginPct: number | null };
 type GroupableJob = { status: string; jobType: string; entity: { name: string } | null; client: { name: string } | null; figures: JobFigures | null };

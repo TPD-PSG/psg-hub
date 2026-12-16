@@ -107,6 +107,13 @@ export default () => run("assets-register", async ({ db, users, login, results }
     const drill = await db.asset.findUnique({ where: { number: "ZZ-OLD-9" }, include: { events: true } });
     ok(drill?.entityId === made.tws.id && drill.type === "power_tool" && drill.events.some(e => e.kind === "imported"), "an imported asset has its company, type and an 'imported' history line");
     ok((await (await m(`/api/assets?q=${encodeURIComponent(`${BASE}/k/ZZ-OLD-9`)}`)).json()).assets.length === 1, "an imported old tag is findable by scanning too");
+
+    // Deleting an asset added by mistake: directors only, with its history (16 Dec 2026)
+    ok((await (await m(`/api/assets/${drill.id}`)).json()).canDelete === false && (await (await a(`/api/assets/${drill.id}`)).json()).canDelete === true, "only directors are offered Delete");
+    ok((await m(`/api/assets/${drill.id}`, { method: "DELETE" })).status === 403, "a staff member can't delete an asset");
+    ok((await a(`/api/assets/${drill.id}`, { method: "DELETE" })).status === 200 && !(await db.asset.findUnique({ where: { id: drill.id } })) && (await db.assetEvent.count({ where: { assetId: drill.id } })) === 0, "a director deletes it, and its history goes with it");
+    ok((await db.auditEntry.count({ where: { area: "assets", targetId: drill.id } })) === 1, "the deletion is in the audit log");
+    await db.auditEntry.deleteMany({ where: { area: "assets", targetId: drill.id } });
   } finally {
     const ids = [made.psg?.id, made.tws?.id, made.other?.id].filter(Boolean);
     if (ids.length) {

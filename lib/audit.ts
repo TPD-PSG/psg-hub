@@ -4,12 +4,12 @@ import type { Session } from "next-auth";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 
-export type AuditArea = "users" | "limits" | "companies" | "budget" | "productions" | "privacy";
+export type AuditArea = "users" | "limits" | "companies" | "budget" | "productions" | "privacy" | "assets";
 
 export type AuditInput = {
   area: AuditArea;
   action: string;
-  targetType: "user" | "entity" | "budgetLine" | "production" | "person";
+  targetType: "user" | "entity" | "budgetLine" | "production" | "person" | "asset";
   targetId?: number | null;
   label: string;
   detail?: string | null;

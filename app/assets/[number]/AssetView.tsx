@@ -3,6 +3,7 @@
 // Assets (15 Dec 2026): one asset: its details (change them), photos and receipts, its label, and
 // its history. Book value from Sage shows to Finance and directors only.
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { FILE_KINDS, MAX_ASSET_FILES } from "@/lib/assetsCore";
@@ -16,7 +17,7 @@ import AssetCare from "../AssetCare";
 import AssetMove from "../AssetMove";
 import { btn, btnMain, card, fileAsDataUrl, muted, Row, send, StatusBadge, typeLabel, type AssetEventRow, type AssetRow } from "../ui";
 
-export type AssetData = { asset: AssetRow; events: AssetEventRow[]; issues: IssueRow[]; seeValue: boolean; me?: number | null };
+export type AssetData = { asset: AssetRow; events: AssetEventRow[]; issues: IssueRow[]; seeValue: boolean; me?: number | null; canDelete?: boolean };
 
 export default function AssetView({ initial, added }: { initial: AssetData; added?: boolean }) {
   const [a, setA] = useState(initial.asset);
@@ -24,6 +25,13 @@ export default function AssetView({ initial, added }: { initial: AssetData; adde
   const [issues, setIssues] = useState(initial.issues ?? []);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const router = useRouter();
+  // Directors can delete an asset added by mistake (16 Dec 2026)
+  async function remove() {
+    if (!(await confirmDialog(`Delete ${a.number} ${a.name}? Its photos, receipts, checks and history go too, and it can't be got back. If it's really gone, use Dispose of it instead so the record stays.`, { danger: true, confirmLabel: "Delete it" }))) return;
+    setBusy(true);
+    try { if (await send(`/api/assets/${a.id}`, "DELETE")) router.push("/assets"); } finally { setBusy(false); }
+  }
   const reload = async () => { const r = await fetch(`/api/assets/${a.id}`); if (r.ok) { const j = await r.json(); setA(j.asset); setEvents(j.events); setIssues(j.issues ?? []); } };
 
   async function upload(files: File[], kind: string) {
@@ -55,6 +63,7 @@ export default function AssetView({ initial, added }: { initial: AssetData; adde
         <div className="flex gap-2 flex-wrap">
           <a href={`/assets/labels?ids=${a.id}`} target="_blank" rel="noreferrer" className="no-underline" style={btn}>Print label</a>
           {!editing && <button type="button" onClick={() => setEditing(true)} style={btnMain}>Change details</button>}
+          {initial.canDelete && !editing && <button type="button" disabled={busy} onClick={() => void remove()} style={{ ...btn, borderColor: "#FFB4A8", color: "#FFB4A8" }}>Delete</button>}
         </div>
       </div>
 

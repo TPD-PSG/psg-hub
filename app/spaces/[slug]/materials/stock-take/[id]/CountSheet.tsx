@@ -3,7 +3,7 @@
 // A stock take's count sheet (8 Dec 2026, Toby). Scan a QR label (or find an item) and put what's there,
 // next to what the Hub expects. A workshop manager then ticks which differences to accept and presses
 // Finish, which changes those stock levels; untouched and uncounted items stay as they are.
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
@@ -34,6 +34,17 @@ export default function CountSheet({ space, initial }: { space: SpaceTheme; init
   const [keep, setKeep] = useState<Set<number> | null>(null);
   const [busy, setBusy] = useState(false);
   const refs = useRef<Record<number, HTMLInputElement | null>>({});
+  // A scan jumps down to the item; this keeps a "Scan next" button on screen to get back (TWS, 16 Dec 2026)
+  const scanArea = useRef<HTMLElement>(null);
+  const [scanOff, setScanOff] = useState(false);
+  useEffect(() => {
+    const el = scanArea.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setScanOff(!e.isIntersecting), { threshold: 0 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [counting]);
+  const backToScan = () => { scanArea.current?.scrollIntoView({ block: "start", behavior: "smooth" }); document.getElementById("scan-box")?.focus({ preventScroll: true }); };
   const s = takeSummary(lines);
   const sections = useMemo(() => [...new Set(lines.map(l => l.section || NO_SECTION))], [lines]);
   const diffs = lines.filter(l => (diffOf(l) ?? 0) !== 0);
@@ -89,7 +100,7 @@ export default function CountSheet({ space, initial }: { space: SpaceTheme; init
           ))}
         </div>
 
-        {counting && <section style={card}><ScanBox items={lines.map(l => ({ ...l, id: l.id }))} onItem={found} /></section>}
+        {counting && <section ref={scanArea} style={{ ...card, scrollMarginTop: "calc(env(safe-area-inset-top, 0px) + 12px)" }}><ScanBox items={lines.map(l => ({ ...l, id: l.id }))} onItem={found} /></section>}
 
         <div className="flex flex-col gap-2">
           <div className="flex gap-1.5 flex-wrap" role="group" aria-label="Show">
@@ -115,7 +126,7 @@ export default function CountSheet({ space, initial }: { space: SpaceTheme; init
                     {counting ? (
                       <input ref={el => { refs.current[l.id] = el; }} aria-label={`Counted: ${l.name}`} type="number" min="0" step="any" inputMode="decimal" placeholder="Count"
                         value={draft[l.id] ?? (l.counted == null ? "" : String(l.counted))} onChange={e => setDraft(x => ({ ...x, [l.id]: e.target.value }))}
-                        onBlur={e => save(l, e.target.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); (e.target as HTMLInputElement).blur(); document.getElementById("scan-box")?.focus(); } }}
+                        onBlur={e => save(l, e.target.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); (e.target as HTMLInputElement).blur(); backToScan(); } }}
                         style={{ ...input, width: 96, fontSize: 16 }} />
                     ) : <span className="text-sm tabular-nums">{l.counted == null ? "Not counted" : `Counted ${qty(l.counted)}`}</span>}
                     <span className="text-sm font-bold tabular-nums w-24 text-right" style={{ color: d == null || d === 0 ? "var(--tws-muted)" : d > 0 ? "var(--tws-good-ink, #15803d)" : "var(--tws-bad-ink)" }}>
@@ -156,6 +167,10 @@ export default function CountSheet({ space, initial }: { space: SpaceTheme; init
               </>
             )}
           </section>
+        )}
+        {counting && scanOff && (
+          <button type="button" onClick={backToScan} className="fixed z-20 font-bold shadow-lg print:hidden"
+            style={{ ...btnSolid, right: "max(16px, env(safe-area-inset-right, 0px))", bottom: "calc(env(safe-area-inset-bottom, 0px) + 16px)" }}>↑ Scan next</button>
         )}
         {counting && !canApprove && <p className="text-sm m-0" style={muted}>When the counting&apos;s done, a workshop manager checks the differences and finishes it.</p>}
       </div>

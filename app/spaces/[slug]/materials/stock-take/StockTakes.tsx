@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { alertDialog } from "@/components/Dialogs";
 import type { SpaceTheme } from "@/lib/spaces";
 import { fmtDate } from "@/lib/format";
-import { card, h2, muted, link, btnSolid, input, label as lbl, pageHeader } from "@/lib/twsUi";
+import { card, h2, muted, link, btnSolid, label as lbl, pageHeader } from "@/lib/twsUi";
 
 type Take = { id: number; number: number; section: string | null; status: string; startedAt: string; finishedAt: string | null; applied: number | null; value: number | null; startedBy: { name: string } | null; finishedBy: { name: string } | null; _count: { lines: number } };
 export type TakesData = { space: SpaceTheme; takes: Take[]; sections: { section: string; items: number }[]; items: number; canApprove: boolean };
@@ -51,13 +51,16 @@ export default function StockTakes({ initial }: { initial: TakesData }) {
         ) : (
           <section style={card} className="flex flex-col gap-3">
             <h2 style={h2}>Start a stock take</h2>
-            <div className="flex gap-3 flex-wrap items-end">
-              <div className="min-w-[14rem]"><label htmlFor="st-sec" style={lbl}>What to count</label>
-                <select id="st-sec" value={section} onChange={e => setSection(e.target.value)} style={{ ...input, fontSize: 16 }}>
-                  <option value="">Everything ({initial.items} items)</option>
-                  {sections.map(s => <option key={s.section} value={s.section}>{s.section} ({s.items})</option>)}
-                </select></div>
-              <button type="button" disabled={busy || !initial.items} onClick={start} style={btnSolid}>{busy ? "Starting…" : "Start counting"}</button>
+            {/* Buttons, not a drop-down: on phones a long drop-down couldn't be scrolled to the lower sections (TWS, 16 Dec 2026) */}
+            <div className="flex flex-col gap-2">
+              <span id="st-sec" style={lbl}>What to count</span>
+              <div className="flex gap-2 flex-wrap" role="radiogroup" aria-labelledby="st-sec">
+                {[{ section: "", label: `Everything (${initial.items})` }, ...sections.map(x => ({ section: x.section, label: `${x.section} (${x.items})` }))].map(o => (
+                  <button key={o.section || "all"} type="button" role="radio" aria-checked={section === o.section} onClick={() => setSection(o.section)} className="text-sm font-semibold px-3 py-2"
+                    style={section === o.section ? { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)", border: "1px solid var(--tws-char)" } : { background: "var(--tws-ground)", color: "var(--tws-ink)", border: "1px solid var(--tws-line)" }}>{o.label}</button>
+                ))}
+              </div>
+              <button type="button" disabled={busy || !initial.items} onClick={start} style={{ ...btnSolid, alignSelf: "flex-start" }}>{busy ? "Starting…" : `Start counting ${section || "everything"}`}</button>
             </div>
             <p className="text-sm m-0" style={muted}>Need labels first? <Link href={`${base}/materials/labels`} style={link}>Print QR labels</Link>.</p>
           </section>

@@ -29,6 +29,9 @@ export default () => run("stock-take", async ({ db, users, login, results }) => 
     ok(r.status === 200 && r.headers.get("content-type") === "image/png", "its QR label image is there");
     ok((await f(`/api/stock/${ply.id}/qr`)).status === 403, "freelancers can't get stock labels");
     ok((await m("/spaces/stock-take-test/materials/labels?section=Sheet", { headers: { accept: "text/html" } })).status === 200, "the labels page opens");
+    r = await m(`/spaces/stock-take-test/materials/labels?ids=${ply.id}`, { headers: { accept: "text/html" } });
+    const lh = await r.text();
+    ok(r.status === 200 && lh.includes("Pick which labels") && lh.includes("Show all labels again") && (lh.match(/alt="QR code for /g) ?? []).length === 1, "single labels can be picked on the labels page");
 
     // Scan out to a build
     ok((await send(m, `${S}/materials/scan-out`, { kind: "book_out", lines: [{ itemId: ply.id, quantity: 2 }] })).status === 400, "scanning out needs a build");

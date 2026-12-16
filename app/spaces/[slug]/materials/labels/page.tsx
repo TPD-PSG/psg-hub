@@ -1,6 +1,6 @@
 // Printable QR labels for workshop stock (8 Dec 2026): all of it, ?section=<name>, or ?ids=1,2,3.
 // 8 to an A4 sheet, or Avery L6011 silver labels (27 to a sheet, &sheet=l6011, &skip=n for a part-used
-// sheet; 15 Dec 2026). The QR holds the item's code, which Scan out and Stock take read.
+// sheet; 15 Dec 2026). Pick single labels on the page (16 Dec 2026). The QR holds the item's code, which Scan out and Stock take read.
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { serverApi } from "@/lib/serverApi";
@@ -11,6 +11,7 @@ import { staffPageOrMyWork } from "@/lib/spaceStaffPage";
 import { NO_SECTION, groupBySection } from "@/lib/stockSections";
 import { L6011Sheets } from "@/components/AveryL6011";
 import { L6011_CSS, skipFrom } from "@/lib/averyL6011";
+import PickLabels from "./PickLabels";
 
 type Item = { id: number; name: string; unit: string; code: string | null; section: string | null; location: string | null };
 
@@ -25,8 +26,8 @@ export default async function StockLabels({ params, searchParams }: { params: Pr
   const labelLogo = space.kind === "workshop" || !space.kind ? space.logoUrl : "/psg-logo.png";
   const ids = sp.ids ? new Set(sp.ids.split(",").map(Number).filter(Boolean)) : null;
   const section = sp.section?.trim() || null;
-  const items = groupBySection(data.items).filter(g => !section || g.section === section).flatMap(g => g.items)
-    .filter(i => i.code && (!ids || ids.has(i.id)));
+  const inSection = groupBySection(data.items).filter(g => !section || g.section === section).flatMap(g => g.items).filter(i => i.code);
+  const items = inSection.filter(i => !ids || ids.has(i.id));
   const sections = groupBySection(data.items).map(g => g.section);
   const avery = sp.sheet === "l6011", skip = skipFrom(sp.skip);
   // Links keep the section and items picked, and change only the sheet
@@ -34,7 +35,7 @@ export default async function StockLabels({ params, searchParams }: { params: Pr
     const q = new URLSearchParams();
     const sec = "section" in o ? o.section : section;
     if (sec) q.set("section", sec);
-    if (sp.ids) q.set("ids", sp.ids);
+    if (sp.ids && !("section" in o)) q.set("ids", sp.ids); // a new section starts with all its labels
     if (o.sheet ?? avery) q.set("sheet", "l6011");
     return `${base}/materials/labels${q.size ? `?${q}` : ""}`;
   };
@@ -64,6 +65,8 @@ export default async function StockLabels({ params, searchParams }: { params: Pr
               style={sec === section ? { background: "var(--tws-char)", color: "var(--tws-on-char, #fff)" } : { background: "var(--tws-ground)", color: "var(--tws-ink)", border: "1px solid var(--tws-line)" }}>{sec ?? "All"}</Link>
           ))}
         </nav>
+        <PickLabels items={inSection.map(i => ({ id: i.id, name: i.name, code: i.code, section: i.section || NO_SECTION }))} picked={ids ? items.map(i => i.id) : null}
+          query={Object.fromEntries([["section", section ?? ""], ["sheet", avery ? "l6011" : ""], ["skip", avery && skip ? String(skip) : ""]].filter(([, v]) => v))} />
         <div><PrintButton /></div>
       </header>
       <div className="px-4 sm:px-10 py-6 print:p-0">

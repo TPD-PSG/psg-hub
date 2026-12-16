@@ -56,6 +56,14 @@
   "summary": "PSG Apps now has a Dev schedule: apps down the side and weeks across, showing who gets the development time each week. A solid block is planned and a dashed block is pencilled in. Click a square to book a week, drag a block to move it, or close a whole week (a holiday, say). All apps shows this week's dev focus and the next PSG Hub freeze. From the same page you can set up a PSG Hub notice, such as \"emergency fixes only, 4–17 Jan\", with what still counts as an emergency. It shows as a band on Hub Home and the help pages for everyone from its start date, and posts to the Teams channels on its first day."
  },
  {
+  "key": "tws-labels-and-stock-take-phone",
+  "shippedAt": "2026-12-19T03:02:00.000Z",
+  "area": "tws",
+  "link": "/spaces/tws/materials/stock-take",
+  "title": "Pick single QR labels to print, and easier stock takes on a phone",
+  "summary": "The QR labels page now has Pick which labels to print: tick the items you want (or find them by name or code) and press Show just the ticked ones, then print. Starting a stock take, you now tap the section to count instead of using a drop-down list, so every section can be reached on a phone. While counting, a Scan next button stays at the bottom of the screen after each scan and takes you straight back to the scanner."
+ },
+ {
   "key": "projections-group-report",
   "shippedAt": "2026-12-19T03:01:00.000Z",
   "area": "hub",

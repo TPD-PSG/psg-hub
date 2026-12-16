@@ -1,5 +1,13 @@
 [
  {
+  "key": "apps-dev-claude-connector",
+  "shippedAt": "2026-12-19T04:20:00.000Z",
+  "area": "hub",
+  "link": "/apps",
+  "title": "PSG Apps: plan with Claude in chat",
+  "summary": "You can now connect Claude in chat to the Hub's Apps area. Add it once in Claude (Settings › Connectors › Add custom connector, with the address on PSG Apps › Claude connector), sign in to the Hub and press Allow. Then ask Claude things like \"show me the Ticketnest roadmap\" or \"add a work item for gift vouchers\": it can read every app's roadmap, work and briefs, the dev schedule, bugs, ideas and decisions, and, if you can act in the apps, add and change roadmap items, work, dev weeks and decisions. It reaches nothing else in the Hub, changes show in the app's history as made from Claude in chat, and you can disconnect it any time."
+ },
+ {
   "key": "apps-dev-ask-claude",
   "shippedAt": "2026-12-19T04:10:00.000Z",
   "area": "hub",

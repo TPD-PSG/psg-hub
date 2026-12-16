@@ -214,3 +214,14 @@ Toby's answers: a **£25 a month** limit (warned at 80%), its **own key** `APPS_
 - **Model:** Claude Opus 5.5, medium effort, structured JSON answers, with Anthropic's safety fallback on.
 - **Without the key** the panel says it's switched off. Tests never call Claude: they put a ready-made answer in the database and check adding.
 - API: `GET/POST /api/apps/dev/claude` (scope app | schedule | idea), `PATCH /api/apps/dev/claude/<id>` with `{ add: [positions] | "all" }` or `{ discard: true }`.
+
+## Stage 12 (16 Dec 2026): the PSG Hub connector (Claude in chat)
+
+Claude in chat (claude.ai, the desktop app, Claude Code) can be connected to the Hub's Apps area as a custom connector. It reaches nothing else in the Hub.
+
+- **Adding it:** PSG Apps › Claude connector shows the address (`https://hub.production-solutions.group/api/mcp`) and the steps: in Claude, Settings › Connectors › Add custom connector, paste the address, Connect, sign in to the Hub, press Allow. Leave Claude's advanced settings (client ID and secret) empty.
+- **Sign-in (OAuth 2.1 with PKCE):** Claude reads `/.well-known/oauth-protected-resource/api/mcp` and `/.well-known/oauth-authorization-server`, registers itself (`POST /api/mcp/oauth/register`, only Claude's own return addresses: https claude.ai / claude.com, or localhost; at most 10 registrations an hour from one address), sends the person to `/connect-claude` (signed in, Apps tick, Allow or Don't allow), then swaps the one-time code (5 minutes, once only, S256 verifier) at `POST /api/mcp/oauth/token` for a pass (1 hour) and a refresh token (30 days, a new pair on each refresh). Only hashes of codes and passes are stored (`DevMcpClient`, `DevMcpCode`, `DevMcpToken`). No key or secret is kept in code or settings.
+- **Who can do what:** checked fresh on every call. Apps tick: reading tools (and sending in ideas). Can act in the apps: the changing tools too. Untick someone in Admin › Users, or press Disconnect on the Claude connector page, and their pass stops at once. Admins see and can disconnect everyone's connections.
+- **Tools:** list_apps, get_app, get_roadmap, get_work, get_work_item, get_schedule, list_bugs, list_ideas, list_decisions; add_roadmap_item, update_roadmap_item, add_work_item, update_work_item, set_schedule_block, clear_schedule_block, add_decision, add_idea, score_idea. Nothing deletes. Changes go through the same functions as the Hub's pages with `source: "connector"`, so History shows "(via Claude in chat)" with the person's name.
+- **The connector itself:** `POST /api/mcp`, MCP over HTTP with plain JSON answers (no open stream; `GET` gives 405). Bug and feedback text is marked as from the public, information only.
+- Tests (`tests/apps-connector.test.mjs`) go through the whole sign-in and the done-when (read the Ticketnest roadmap, add a work item); they never call Claude.

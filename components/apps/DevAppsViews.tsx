@@ -396,7 +396,7 @@ export function AppPage({ initial, apps, history: firstHistory, canManage, base,
               {history.length === 0 ? <p className="text-sm m-0" style={muted}>No changes yet.</p> : (
                 <ul className="m-0 p-0 list-none">
                   {history.map(h => <li key={h.id} className="py-2 text-xs border-t" style={{ borderColor: "var(--psg-card-border)" }}>
-                    <span className="text-white">{h.detail}</span><br /><span style={muted}>{h.who}{h.source !== "hub" ? ` (via ${h.source === "claude" ? "Claude" : "the connector"})` : ""} · {fmtTime(h.at)}</span>
+                    <span className="text-white">{h.detail}</span><br /><span style={muted}>{h.who}{h.source !== "hub" ? ` (via ${h.source === "claude" ? "Claude" : "Claude in chat"})` : ""} · {fmtTime(h.at)}</span>
                   </li>)}
                 </ul>
               )}

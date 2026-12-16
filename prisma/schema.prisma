@@ -9624,6 +9624,51 @@ model DevClaudeRun {
   @@index([createdAt])
 }
 
+// Apps development stage 12 (16 Dec 2026): the PSG Hub connector for Claude in chat. Claude registers itself
+// (a client), the person signs in to the Hub and allows it (a one-time code), then Claude holds a pass (token)
+// that reaches only the Apps area as that person. Only hashes of codes and passes are kept.
+model DevMcpClient {
+  id           Int       @id @default(autoincrement())
+  clientId     String    @unique
+  name         String?
+  redirectUris String // JSON list
+  ip           String?
+  lastUsedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([createdAt])
+}
+
+model DevMcpCode {
+  id            Int      @id @default(autoincrement())
+  codeHash      String   @unique
+  clientId      String
+  userId        Int
+  redirectUri   String
+  codeChallenge String
+  resource      String?
+  expiresAt     DateTime
+  usedAt        DateTime?
+  createdAt     DateTime @default(now())
+}
+
+model DevMcpToken {
+  id             Int       @id @default(autoincrement())
+  clientId       String
+  clientName     String?
+  userId         Int
+  accessHash     String    @unique
+  accessExpires  DateTime
+  refreshHash    String    @unique
+  refreshExpires DateTime
+  lastUsedAt     DateTime?
+  calls          Int       @default(0)
+  revokedAt      DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([userId])
+}
+
 // Apps development stage 9 (16 Dec 2026): one app's checks on one day (London), for uptime and the status page
 model DevHealthDay {
   id      Int    @id @default(autoincrement())

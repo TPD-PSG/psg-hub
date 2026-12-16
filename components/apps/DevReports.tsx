@@ -21,7 +21,7 @@ async function call(url: string, method: string, body?: unknown) {
   return json;
 }
 const KIND_STYLE: Record<string, { bg: string; fg: string }> = { bug: { bg: "#3A1A1A", fg: "#FFB4A8" }, feedback: { bg: "#123B2C", fg: "#7FE0A8" }, support: { bg: "#1A2466", fg: "#C9D2F0" } };
-const SOURCE: Record<string, string> = { form: "report form", email: "support mailbox", pasted: "pasted email", hub: "added in the Hub", claude: "Claude", connector: "the connector" };
+const SOURCE: Record<string, string> = { form: "report form", email: "support mailbox", pasted: "pasted email", hub: "added in the Hub", claude: "Claude", connector: "Claude in chat" };
 const Chip = ({ children, bg, fg }: { children: React.ReactNode; bg: string; fg: string }) => <span className="px-2 py-0.5 text-[11px] font-bold rounded whitespace-nowrap" style={{ background: bg, color: fg }}>{children}</span>;
 const Field = ({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) => (
   <label className="block text-sm"><span className="text-white font-semibold">{label}</span>{hint && <span className="text-xs ml-2" style={muted}>{hint}</span>}<div className="mt-1">{children}</div></label>

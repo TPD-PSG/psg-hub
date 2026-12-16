@@ -46,7 +46,7 @@ export default async () => {
 
   // ── The menu ──
   const nav = N.appsDevNav("/spaces/apps", [{ key: "ticketnest", name: "Ticketnest" }]);
-  ok(nav.dev.map(i => i.label).join() === "All apps,Dev schedule,Bugs and feedback,Health and renewals,Ideas,Shows and audiences,Events and on site,Kit and touring,PSG products" && nav.dev[1].href === "/spaces/apps/apps/schedule" && nav.dev[2].href === "/spaces/apps/apps/reports" && nav.dev[3].href === "/spaces/apps/apps/upkeep" && nav.dev[4].href === "/spaces/apps/apps/ideas" && nav.dev[5].href === "/spaces/apps/apps/group/shows", "DEVELOPMENT: All apps, Dev schedule, Bugs and feedback, Health and renewals, Ideas and the four groups");
+  ok(nav.dev.map(i => i.label).join() === "All apps,Dev schedule,Bugs and feedback,Health and renewals,Ideas,Claude connector,Shows and audiences,Events and on site,Kit and touring,PSG products" && nav.dev[1].href === "/spaces/apps/apps/schedule" && nav.dev[2].href === "/spaces/apps/apps/reports" && nav.dev[3].href === "/spaces/apps/apps/upkeep" && nav.dev[4].href === "/spaces/apps/apps/ideas" && nav.dev[5].href === "/spaces/apps/apps/connector" && nav.dev[6].href === "/spaces/apps/apps/group/shows", "DEVELOPMENT: All apps, Dev schedule, Bugs and feedback, Health and renewals, Ideas, Claude connector and the four groups");
   ok(nav.pinned.length === 1 && nav.pinned[0].href === "/spaces/apps/apps/app/ticketnest", "PINNED apps link to their pages");
 
   // ── Stage 2: roadmaps ──

@@ -80,6 +80,14 @@
   "summary": "PSG Apps now has a Dev schedule: apps down the side and weeks across, showing who gets the development time each week. A solid block is planned and a dashed block is pencilled in. Click a square to book a week, drag a block to move it, or close a whole week (a holiday, say). All apps shows this week's dev focus and the next PSG Hub freeze. From the same page you can set up a PSG Hub notice, such as \"emergency fixes only, 4–17 Jan\", with what still counts as an emergency. It shows as a band on Hub Home and the help pages for everyone from its start date, and posts to the Teams channels on its first day."
  },
  {
+  "key": "projections-line-order",
+  "shippedAt": "2026-12-19T03:08:00.000Z",
+  "area": "hub",
+  "link": "/finance?tab=projections",
+  "title": "Reorder lines on a projection's cash sheet",
+  "summary": "Each line on the Weekly cash now has ↑ and ↓ beside its name to move it up or down within its section. The order is kept when a version is copied or the next year is started."
+ },
+ {
   "key": "projections-line-notes",
   "shippedAt": "2026-12-19T03:07:00.000Z",
   "area": "hub",

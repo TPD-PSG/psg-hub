@@ -30,7 +30,19 @@ export default () => run("projections-line-notes", async ({ db, users, login, re
     ok(JSON.stringify(found ?? "").includes("ZZ Changed note"), "the Excel download has the note on the line's name");
     await a(`${base}/lines/${id}`, { method: "PATCH", headers: json, body: JSON.stringify({ note: "" }) });
     ok((await (await a(base)).json()).lines.find(l => l.id === id).note === null, "emptying the note removes it");
+    // reordering (16 Dec 2026): ↑ / ↓ move a line within its section
+    const add2 = async n => (await (await a(`${base}/lines`, { method: "POST", headers: json, body: JSON.stringify({ section: "income", name: n, nominalCode: "4000" }) })).json()).id;
+    const b2 = await add2("ZZ Second"), b3 = await add2("ZZ Third");
+    const order = async () => (await (await a(base)).json()).lines.filter(l => l.section === "income").map(l => l.name).join(",");
+    const mv = (lid, move) => a(`${base}/lines/${lid}`, { method: "PATCH", headers: json, body: JSON.stringify({ move }) });
+    ok((await mv(b3, "up")).status === 200 && (await order()) === "ZZ PM fees,ZZ Third,ZZ Second", `moving a line up swaps it with the one above (${await order()})`);
+    await mv(id, "down");
+    ok((await order()) === "ZZ Third,ZZ PM fees,ZZ Second", `moving a line down swaps it with the one below (${await order()})`);
+    await mv(b2, "down");
+    ok((await order()) === "ZZ Third,ZZ PM fees,ZZ Second", "the bottom line can't go further down");
+    ok((await mv(b2, "sideways")).status === 400, "only up or down");
     const view = await login(users[0].email);
+    ok((await view(`${base}/lines/${b2}`, { method: "PATCH", headers: json, body: JSON.stringify({ move: "up" }) })).status >= 400, "someone who can't edit projections can't reorder");
     ok((await view(`${base}/lines/${id}`, { method: "PATCH", headers: json, body: JSON.stringify({ note: "ZZ no" }) })).status >= 400, "someone who can't edit projections can't change a note");
   } finally {
     if (e) { await db.projection.deleteMany({ where: { entityId: e.id } }).catch(() => {}); await db.entity.delete({ where: { id: e.id } }).catch(() => {}); }

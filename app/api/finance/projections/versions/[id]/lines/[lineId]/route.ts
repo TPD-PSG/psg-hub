@@ -35,6 +35,19 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   if (!f) return bad("That line isn't there any more", 404);
   const { v, line } = f;
   const b = await req.json().catch(() => ({})) as Record<string, unknown>;
+  // 16 Dec 2026 (Toby: "can i reorder lines on the cashflow sheet"): { move: "up" | "down" } swaps the line with
+  // the one next to it in its section; every line of the version is then numbered again in order
+  if (b.move !== undefined) {
+    if (b.move !== "up" && b.move !== "down") return bad("Move the line up or down");
+    const all = [...v.lines];
+    const same = all.filter(l => l.section === line.section);
+    const at = same.findIndex(l => l.id === line.id), next = same[at + (b.move === "up" ? -1 : 1)];
+    if (!next) return NextResponse.json({ ok: true });
+    const i = all.findIndex(l => l.id === line.id), j = all.findIndex(l => l.id === next.id);
+    [all[i], all[j]] = [all[j], all[i]];
+    await prisma.$transaction(all.map((l, n) => prisma.projectionLine.update({ where: { id: l.id }, data: { sortOrder: n + 1 } })));
+    return NextResponse.json({ ok: true });
+  }
   const data: { note?: string | null; name?: string; nominalCode?: string; partEntityId?: number | null; otherEntityId?: number | null; loanRate?: number | null; loanOwed?: number | null; vat?: boolean; amounts?: string; rule?: string; ruleData?: string | null } = {};
   const typed = ruleOf(line).rule === "typed";
 

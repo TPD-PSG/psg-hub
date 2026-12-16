@@ -143,6 +143,13 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
     if (!r.ok) { setErr(r.error); return; }
     setErr(""); await load();
   };
+  // move a line up or down within its section (16 Dec 2026)
+  const moveLine = async (id: number, move: "up" | "down") => {
+    if (!v) return;
+    const r = await send(`/api/finance/projections/versions/${v.id}/lines/${id}`, "PATCH", { move });
+    if (!r.ok) { setErr(r.error); return; }
+    setErr(""); await load();
+  };
   const saveSetting = async (body: Record<string, unknown>) => {
     const r = await send(`/api/finance/projections/versions/${v.id}`, "PATCH", body);
     if (!r.ok) { setErr(r.error); return; }
@@ -313,7 +320,7 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
                   </th>
                   <td colSpan={v.weeks.length - from + 1} />
                 </tr>,
-                ...ls.map(l => {
+                ...ls.map((l, li) => {
                   const rt = ruleText(l, v.lines);
                   return (
                     <tr key={l.id} className="border-t" style={{ ...border, opacity: l.replaced ? 0.45 : 1 }}>
@@ -326,6 +333,10 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
                         {l.note && <span className="ml-1 rounded px-1" style={{ backgroundColor: "rgba(251,191,36,0.15)", color: "#fbbf24" }} title={l.note}>{l.note.length > 40 ? `${l.note.slice(0, 40)}…` : l.note}</span>}
                         {rt && <span className="ml-1 rounded px-1" style={{ backgroundColor: "rgba(91,141,239,0.15)", color: "#93c5fd" }}>{rt}</span>}
                         {l.replaced && <span className="ml-1" style={muted}>(left out: VAT is worked out)</span>}
+                        {edit && ls.length > 1 && <>
+                          <button type="button" disabled={li === 0} onClick={() => void moveLine(l.id, "up")} className="ml-2 disabled:opacity-30" style={muted} aria-label={`Move ${l.name} up`} title="Move up">↑</button>
+                          <button type="button" disabled={li === ls.length - 1} onClick={() => void moveLine(l.id, "down")} className="ml-1 disabled:opacity-30" style={muted} aria-label={`Move ${l.name} down`} title="Move down">↓</button>
+                        </>}
                         {edit && <button type="button" onClick={() => void delLine(l)} className="ml-2 text-red-400 hover:underline" aria-label={`Delete the line ${l.name}`} title="Delete this line">×</button>}
                       </th>
                       <td className="px-2 py-1 text-right whitespace-nowrap">{whole(l.total)}</td>

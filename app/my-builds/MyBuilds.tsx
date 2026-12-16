@@ -137,7 +137,7 @@ export default function MyBuilds({ initial }: { initial: MyBuildsData }) {
         </span>
       </header>
 
-      <div className="px-4 sm:px-10 py-6 flex flex-col gap-6 max-w-5xl w-full">
+      <div className="px-4 sm:px-10 py-6 flex flex-col gap-6 w-full">
         {/* Bulk bar */}
         {pickedList.length > 0 && !changesFor && (
           <div style={{ ...sticky, background: "var(--tws-night)", color: "#fff", borderLeft: "6px solid var(--tws-accent)" }} className="px-4 py-3 flex flex-wrap items-center gap-3" role="region" aria-label="Selected drawings">

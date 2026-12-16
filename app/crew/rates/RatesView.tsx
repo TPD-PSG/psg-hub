@@ -231,7 +231,7 @@ export default function RatesView({ initial }: { initial: RatesData | null }) {
   const todo = data.ir35.filter(x => x.state !== "current").length;
 
   return (
-    <main className="p-4 sm:p-6 space-y-5 max-w-6xl">
+    <main className="w-full p-4 sm:p-6 space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs m-0"><Link href={h("/crew")} className="text-blue-400 hover:text-blue-300">Crew</Link></p>

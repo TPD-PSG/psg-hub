@@ -49,7 +49,7 @@ export default function CrewExpensesView({ addCrewId = null }: { addCrewId?: num
   useEffect(() => { const t = setTimeout(() => void load(), q ? 250 : 0); return () => clearTimeout(t); }, [load, q]);
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-8 space-y-4">
+    <div className="w-full  mx-auto px-4 py-8 space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-white">Crew expenses</h1>

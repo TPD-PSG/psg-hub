@@ -12,7 +12,7 @@ export default async function CppPage({ params }: { params: Promise<{ id: string
   const data = await serverApi<CppDetail>(`/api/hs/cpps/${Number(id) || 0}`);
   const ok = data && "cpp" in data;
   return (
-    <div className="max-w-6xl mx-auto space-y-5">
+    <div className="w-full  mx-auto space-y-5">
       <HsHeader on="/health-safety/show-rams" company={null} companies={[]} />
       {ok ? <CppEditorView key={`${data.cpp.id}-${data.cpp.version}-${String(data.cpp.updatedAt)}`} data={JSON.parse(JSON.stringify(data))} /> : (
         <p className="text-sm" style={{ color: "var(--psg-muted)" }}>That plan isn&apos;t here. <Link href="/health-safety/show-rams" className="text-blue-300 hover:underline">Back to Show RAMS and CPPs</Link></p>

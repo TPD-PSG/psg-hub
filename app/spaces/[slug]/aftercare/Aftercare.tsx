@@ -94,7 +94,7 @@ export default function Aftercare({ initial }: { initial: AftercareData }) {
           {!report && <button type="button" onClick={() => setReport({ jobId: jobs[0] ? String(jobs[0].id) : "", pieceId: "", title: "", description: "", whereAt: "", urgency: "soon" })} style={btnSolid}>+ Report a repair</button>}
         </div>
       </header>
-      <div className="px-4 sm:px-10 py-6 flex flex-col gap-5 max-w-5xl">
+      <div className="w-full px-4 sm:px-10 py-6 flex flex-col gap-5">
         {report && (
           <form onSubmit={submitReport} style={{ ...card, borderTop: "6px solid var(--tws-accent)" }} className="flex flex-col gap-3">
             <h2 style={h2}>Report a repair</h2>

@@ -39,7 +39,7 @@ export default function LookAlikesView({ start }: { start: Kind }) {
   );
 
   return (
-    <div className="p-6 max-w-5xl mx-auto">
+    <div className="w-full p-6 mx-auto">
       <h1 className="text-2xl font-bold text-white mb-1">Look-alikes</h1>
       <p className="text-sm mb-4" style={muted}>
         Records that look like the same one. Open each to check, then fix or remove the spare by hand. If they really are different, press Not the same and the pair stops showing.

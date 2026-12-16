@@ -46,7 +46,7 @@ export default function SkillListView() {
   const archivedCount = groups.reduce((n, g) => n + g.skills.filter(s => s.archived).length, 0);
 
   return (
-    <div className="space-y-5 max-w-4xl">
+    <div className="w-full space-y-5">
       <Link href={h("/crew")} className="text-sm text-blue-400 hover:text-blue-300">← Crew</Link>
       <div className="space-y-1">
         <h1 className="text-2xl font-bold text-white">Skills list</h1>

@@ -101,7 +101,7 @@ export default function BookingsView({ initial }: { initial: BookingsData | null
   const rows = initial.plans.filter(p => show === "all" || (p.status !== "cancelled" && (!p.lastDay || p.lastDay >= t)));
 
   return (
-    <div className="p-4 sm:p-6 space-y-5 max-w-6xl">
+    <div className="w-full p-4 sm:p-6 space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs m-0"><Link href={h("/crew")} className="text-blue-400 hover:text-blue-300">Crew</Link></p>

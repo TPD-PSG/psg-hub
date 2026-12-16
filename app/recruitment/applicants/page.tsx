@@ -25,7 +25,7 @@ export default async function RecApplicantsPage({ searchParams }: { searchParams
     </label>
   );
   return (
-    <div className="max-w-6xl mx-auto space-y-5">
+    <div className="w-full  mx-auto space-y-5">
       <RecHeader on="/recruitment/applicants" company={null} companies={[]} filter={false} />
       {!ok ? <p className="text-sm" style={muted}>Recruitment is for Hub staff.</p> : (
         <>

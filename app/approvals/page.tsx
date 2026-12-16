@@ -30,7 +30,7 @@ export default async function ApprovalsPage() {
   const data = await serverApi<{ groups: ApprovalGroup[]; total: number }>("/api/approvals");
   if (!data || !("groups" in data)) return <p className="text-sm" style={muted}>Approvals are for PSG staff.</p>;
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="w-full space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-white">Approvals</h1>
         <p className="text-sm mt-0.5" style={muted}>

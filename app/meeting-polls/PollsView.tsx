@@ -32,7 +32,7 @@ export default function PollsView({ initial }: { initial: PollList | null }) {
   const rows = lists[tab];
 
   return (
-    <div className="space-y-5 max-w-6xl">
+    <div className="w-full space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-white">Meeting polls</h1>

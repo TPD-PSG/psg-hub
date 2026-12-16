@@ -44,7 +44,7 @@ export default function JobsView({ initial, entities, clients }: { initial: { se
 
   const shown = status === "all" ? jobs : jobs.filter(j => j.status === status);
   return (
-    <div className="space-y-5 max-w-6xl">
+    <div className="w-full space-y-5">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold text-white">Jobs</h1>

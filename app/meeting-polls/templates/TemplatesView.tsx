@@ -25,7 +25,7 @@ export default function TemplatesView({ initial }: { initial: TemplateList }) {
   }
   const groups: [string, T[]][] = [["Shared with everyone", list.filter(t => t.shared)], ["Yours", list.filter(t => !t.shared)]];
   return (
-    <div className="space-y-5 max-w-4xl">
+    <div className="w-full space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Link href="/meeting-polls" className="text-xs hover:underline" style={muted}>← Meeting polls</Link>

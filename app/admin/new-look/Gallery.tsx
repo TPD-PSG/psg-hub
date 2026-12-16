@@ -19,7 +19,7 @@ export default function Gallery() {
   const [seg, setSeg] = useState<"director" | "pm" | "office">("director");
   const [q, setQ] = useState("");
   return (
-    <div className="flex flex-col gap-10 px-6 py-8 max-w-6xl">
+    <div className="w-full flex flex-col gap-10 px-6 py-8">
       <div>
         <h1 className="m-0" style={{ fontSize: 30, fontWeight: 800 }}>New look components</h1>
         <p className="m-0 mt-1 text-sm" style={{ color: "var(--nl-text-muted)" }}>Stage 2 of the new look build brief. Every new-look page is built only from these. Sample content.</p>

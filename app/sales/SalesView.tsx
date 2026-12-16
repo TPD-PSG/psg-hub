@@ -210,7 +210,7 @@ function SalesInner({ initial }: { initial: SalesInitial }) {
   }, {});
 
   return (
-    <div className="space-y-5 max-w-7xl">
+    <div className="w-full space-y-5">
       {/* Header */}
       <div className="flex items-center gap-4 flex-wrap">
         <h1 className="text-2xl font-bold text-white">Sales</h1>

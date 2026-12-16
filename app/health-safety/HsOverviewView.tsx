@@ -71,7 +71,7 @@ export default function HsOverviewView({ data: d }: { data: HsOverview }) {
   const bandsUsed: Band[] = ["low", "medium", "high", "very_high"];
 
   return (
-    <div className="max-w-6xl mx-auto space-y-5">
+    <div className="w-full  mx-auto space-y-5">
       <HsHeader on="/health-safety" company={d.company} companies={d.companies} />
 
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-5">

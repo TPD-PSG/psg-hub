@@ -106,7 +106,7 @@ export default function WhatsNewAdmin({ initial }: { initial: AdminData }) {
   const asPerson = people?.find(p => String(p.id) === as);
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="w-full space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-white">What&apos;s new</h1>

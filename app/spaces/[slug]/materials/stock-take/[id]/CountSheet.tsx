@@ -93,7 +93,7 @@ export default function CountSheet({ space, initial }: { space: SpaceTheme; init
         <h1 style={{ margin: 0, fontSize: 30, lineHeight: "36px", fontWeight: 800 }}>Stock take {take.number}: {take.section ?? "everything"}</h1>
         <span className="text-sm" style={muted}>Started by {take.startedBy?.name ?? "someone"} on {fmtDate(take.startedAt)}{!counting ? ` · ${take.status === "done" ? `finished by ${take.finishedBy?.name ?? "someone"}, ${take.applied ?? 0} levels changed` : "cancelled"}` : ""}</span>
       </header>
-      <div className="px-4 sm:px-10 pt-6 pb-10 flex flex-col gap-5 max-w-5xl">
+      <div className="w-full px-4 sm:px-10 pt-6 pb-10 flex flex-col gap-5">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {([["Counted", `${s.counted} of ${s.items}`, `${s.toCount} to go`], ["Differences", String(s.differences), `${s.over} more, ${s.short} fewer`], ["Found", money(s.valueOver), "more than expected"], ["Missing", money(s.valueShort), "fewer than expected"]] as const).map(([k, v, line]) => (
             <div key={k} style={{ ...card, padding: 14 }}><div className="text-xs" style={muted}>{k}</div><div style={{ fontSize: 24, fontWeight: 800 }}>{v}</div><div className="text-xs" style={muted}>{line}</div></div>

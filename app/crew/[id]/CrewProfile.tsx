@@ -117,7 +117,7 @@ export default function CrewProfile({ id, initial }: { id: number; initial: Prof
   }
 
   return (
-    <div className="space-y-5 max-w-5xl">
+    <div className="w-full space-y-5">
       <Link href={h("/crew")} className="text-sm text-blue-400 hover:text-blue-300">← Crew</Link>
 
       {/* Who they are */}

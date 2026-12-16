@@ -122,7 +122,7 @@ export default function PollResults({ initial }: { initial: Results }) {
   const bestNote = best && p.status === "open" ? (() => { const s = score(best.id); return `${s.yes} yes${s.maybe ? `, ${s.maybe} if need be` : ""}${s.mustMissing ? ` · ${s.mustMissing} must-attend can't make it` : r.people.some(x => x.must) ? " · every must-attend person can come" : ""}`; })() : null;
 
   return (
-    <div className="space-y-4 max-w-6xl">
+    <div className="w-full space-y-4">
       <div>
         <Link href="/meeting-polls" className="text-xs hover:underline" style={muted}>← Meeting polls</Link>
         <h1 className="text-2xl font-bold text-white mt-1">{p.title}</h1>

@@ -63,7 +63,7 @@ export default function SwitchOverView() {
 
   const doneCount = items?.filter(i => i.done).length ?? 0;
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="w-full space-y-6">
       <Link href={h("/crew")} className="text-sm text-blue-400 hover:text-blue-300">← Crew</Link>
       <div className="space-y-1">
         <h1 className="text-2xl font-bold text-white">Switch off TeamTrack</h1>

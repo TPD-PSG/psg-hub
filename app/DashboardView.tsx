@@ -336,7 +336,7 @@ export default function DashboardView({ viewer, initial }: { viewer: Viewer; ini
   const waitingCount = overdueTasks.length + dueSoonTasks.length + urgentMaint.length + renewals.length;
 
   return (
-    <div className="max-w-6xl space-y-0">
+    <div className="w-full  space-y-0">
       <HomeAlertsStrip alerts={initial.alerts ?? []} />
 
       {/* News banner */}

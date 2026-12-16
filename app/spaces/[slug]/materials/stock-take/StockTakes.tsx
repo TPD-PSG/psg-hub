@@ -41,7 +41,7 @@ export default function StockTakes({ initial }: { initial: TakesData }) {
         <h1 style={{ margin: 0, fontSize: 30, lineHeight: "36px", fontWeight: 800 }}>Stock take</h1>
         <p className="text-sm max-w-3xl" style={{ ...muted, margin: 0 }}>Count everything, or one section. Scan each item&apos;s QR label (or find it by name) and put what&apos;s there; the Hub shows what it expects next to it. Nothing changes until a workshop manager checks the differences and presses Finish. Items nobody counts are left as they are.</p>
       </header>
-      <div className="px-4 sm:px-10 pt-6 pb-10 flex flex-col gap-6 max-w-4xl">
+      <div className="w-full px-4 sm:px-10 pt-6 pb-10 flex flex-col gap-6">
         {open ? (
           <section style={{ ...card, borderTop: "6px solid var(--tws-accent)" }} className="flex flex-col gap-2">
             <h2 style={h2}>Stock take {open.number} is going: {open.section ?? "everything"}</h2>

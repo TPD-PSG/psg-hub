@@ -11,7 +11,7 @@ export default async function ShowRamsRoute() {
   const data = await serverApi<ShowRamsPage>("/api/hs/show-packs");
   const ok = data && "packs" in data;
   return (
-    <div className="max-w-6xl mx-auto space-y-5">
+    <div className="w-full  mx-auto space-y-5">
       <HsHeader on="/health-safety/show-rams" company={null} companies={[]} />
       {ok ? <ShowRamsView data={data} /> : <p className="text-sm" style={{ color: "var(--psg-muted)" }}>Show RAMS and CPPs are for Hub staff.</p>}
     </div>

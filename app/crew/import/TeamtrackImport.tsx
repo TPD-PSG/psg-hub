@@ -50,7 +50,7 @@ export default function TeamtrackImport() {
   const s = report?.summary;
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="w-full space-y-6">
       <div>
         <Link href="/crew" className="text-sm" style={muted}>← Crew</Link>
         <h1 className="text-2xl font-bold text-white mt-1">Import from TeamTrack</h1>

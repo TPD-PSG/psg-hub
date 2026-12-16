@@ -62,7 +62,7 @@ export default function FlexImport({ space, canImport }: { space: SpaceTheme; ca
         <p className="text-sm max-w-3xl" style={{ ...muted, margin: 0 }}>Choose Flex&apos;s inventory export (CSV). You&apos;ll see a dry run first: what&apos;s new, what&apos;s already here and anything to check. Each Flex item becomes a stock item, in a section named after its Flex group, with Flex&apos;s cost as £ each and what Flex says you own as the stock level. Items already in the Hub keep their stock level: only gaps are filled. Virtual and discontinued Flex items are left out. Importing the same file again changes nothing.</p>
       </header>
 
-      <div className="px-4 sm:px-10 pt-6 pb-10 flex flex-col gap-6 max-w-6xl">
+      <div className="w-full px-4 sm:px-10 pt-6 pb-10 flex flex-col gap-6">
         {!canImport ? <p style={{ ...card, margin: 0 }}>Only workshop managers and admins can import stock. Ask one of them, or see <Link href={`${base}/materials`} style={link}>Materials &amp; kit</Link>.</p> : <>
         <label style={{ ...card, cursor: "pointer" }} className="flex flex-col gap-2">
           <span style={h2}>Flex inventory export</span>

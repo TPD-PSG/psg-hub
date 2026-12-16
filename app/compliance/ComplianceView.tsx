@@ -67,7 +67,7 @@ export default function ComplianceView({ initial }: { initial: RegisterData }) {
   }
 
   return (
-    <div className="max-w-6xl mx-auto space-y-5">
+    <div className="w-full  mx-auto space-y-5">
       <header className="flex flex-wrap items-end gap-3">
         <div className="mr-auto">
           <h1 className="text-2xl font-bold text-white m-0">Compliance register</h1>

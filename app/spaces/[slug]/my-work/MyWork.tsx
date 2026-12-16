@@ -150,7 +150,7 @@ export default function MyWork({ initial }: { initial: MyWorkPageData }) {
         {initial.crewApp && <a href="/crew-app" className="text-sm font-semibold" style={{ color: "var(--tws-accent-ink)" }}>Your offers, days and earnings are in the crew app</a>}
       </header>
 
-      <div className="px-4 sm:px-10 py-6 flex flex-col gap-8 max-w-4xl">
+      <div className="w-full px-4 sm:px-10 py-6 flex flex-col gap-8">
         {msg && <div role="status" className="text-sm font-semibold px-4 py-3" style={{ background: msg.bad ? "var(--tws-bad-bg)" : "var(--tws-char)", color: msg.bad ? "var(--tws-bad-ink)" : "#fff", borderLeft: `6px solid ${msg.bad ? "var(--tws-bad-ink)" : "var(--tws-accent)"}` }}>{msg.text}</div>}
 
         {(initial.bookings?.length ?? 0) > 0 && (

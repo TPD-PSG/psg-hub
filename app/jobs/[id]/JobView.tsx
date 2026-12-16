@@ -78,7 +78,7 @@ export default function JobView({ initial, seeMoney, me, staff, productions }: {
   const f = job.figures;
   const st = JOB_STATUS[job.status];
   return (
-    <div className="space-y-5 max-w-6xl">
+    <div className="w-full space-y-5">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div className="min-w-0">
           <Link href="/jobs" className="text-xs" style={{ color: "var(--psg-muted)" }}>← Jobs</Link>

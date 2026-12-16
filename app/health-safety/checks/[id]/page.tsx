@@ -14,7 +14,7 @@ export default async function CheckRoute({ params, searchParams }: { params: Pro
   const data = await serverApi<CheckDetail>(`/api/hs/checks/${id}`);
   if (!data || !("check" in data)) notFound();
   return (
-    <div className="max-w-4xl mx-auto space-y-5">
+    <div className="w-full  mx-auto space-y-5">
       <HsHeader on="/health-safety/checks" company={null} companies={[]} />
       <CheckView data={data} startLogging={log === "1"} />
     </div>

@@ -54,7 +54,7 @@ export default function ScanOut({ space, jobs, items, startJob }: { space: Space
         {fromJob && <Link href={`${base}/jobs/${fromJob.id}`} className="text-sm" style={link}>← Back to {fromJob.number} {fromJob.title}</Link>}
         <p className="text-sm max-w-3xl" style={{ ...muted, margin: 0 }}>Pick the build, then scan each item&apos;s QR label. Scanning the same label again adds one more. Set how many, then book them all out: the stock comes off the shelf and goes on the build&apos;s costs. Print labels from <Link href={`${base}/materials/labels`} style={link}>QR labels</Link>.</p>
       </header>
-      <div className="px-4 sm:px-10 pt-6 pb-10 flex flex-col gap-5 max-w-4xl">
+      <div className="w-full px-4 sm:px-10 pt-6 pb-10 flex flex-col gap-5">
         <section style={card} className="flex flex-col gap-4">
           <div className="flex gap-3 flex-wrap items-end">
             <div className="flex-1 min-w-[14rem]"><label htmlFor="so-job" style={lbl}>Build</label>

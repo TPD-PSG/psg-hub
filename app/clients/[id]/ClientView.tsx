@@ -81,7 +81,7 @@ export default function ClientView({ initial, users, canCredit = false }: { init
   const outstanding = (c.invoices ?? []).filter(i => i.status !== "paid" && i.status !== "draft");
 
   return (
-    <div className="space-y-6 max-w-6xl">
+    <div className="w-full space-y-6">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div className="min-w-0">
           <Link href="/clients" className="text-xs" style={{ color: "var(--psg-muted)" }}>← Clients</Link>

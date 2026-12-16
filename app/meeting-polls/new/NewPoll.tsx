@@ -161,7 +161,7 @@ export default function NewPoll({ setup }: { setup: Setup }) {
 
   const templates = setup.templates.filter(t => !forProduction || t.forProduction || !t.shared);
   return (
-    <div className="space-y-4 max-w-5xl">
+    <div className="w-full space-y-4">
       <div>
         <Link href={fromShow ? `/productions/${fromShow}?section=meetings&view=polls` : "/meeting-polls"} className="text-xs hover:underline" style={muted}>← {fromShow ? "Back to the show" : "Meeting polls"}</Link>
         <h1 className="text-2xl font-bold text-white mt-1">{editing ? (startTpl ? `Edit template: ${startTpl.title}` : "New template") : forProduction ? "New poll for a production" : "New internal meeting poll"}</h1>

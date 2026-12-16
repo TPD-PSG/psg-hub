@@ -12,7 +12,7 @@ export default async function RiskAssessmentsPage({ searchParams }: { searchPara
   const data = await serverApi<RaRegister>("/api/hs/ras");
   const ok = data && "ras" in data;
   return (
-    <div className="max-w-6xl mx-auto space-y-5">
+    <div className="w-full  mx-auto space-y-5">
       <HsHeader on="/health-safety/risk-assessments" company={ok && data.companies.some(c => c.code === code) ? code : null} companies={ok ? data.companies : []} />
       {ok ? <RaRegisterView data={data} code={code} /> : <p className="text-sm" style={{ color: "var(--psg-muted)" }}>Risk assessments are for Hub staff.</p>}
     </div>

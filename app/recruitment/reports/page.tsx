@@ -28,7 +28,7 @@ export default async function RecReportsPage({ searchParams }: { searchParams: P
   const topSource = r ? Math.max(1, ...r.bySource.map(s => s.applicants)) : 1;
   const th = "px-4 py-2 font-normal";
   return (
-    <div className="max-w-6xl mx-auto space-y-5">
+    <div className="w-full  mx-auto space-y-5">
       <RecHeader on="/recruitment/reports" company={null} companies={[]} filter={false} />
       {!r || !("byStage" in r) ? <p className="text-sm" style={muted}>Recruitment is for Hub staff.</p> : (
         <>

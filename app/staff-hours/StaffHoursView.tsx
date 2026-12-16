@@ -77,7 +77,7 @@ export default function StaffHoursView({ initial }: { initial: HoursData | null 
   const over = d.people.filter(p => p.flag === "over").length;
 
   return (
-    <div className="space-y-5 max-w-6xl">
+    <div className="w-full space-y-5">
       <div>
         <h1 className="text-2xl font-bold text-white">Working hours</h1>
         <p className="text-sm mt-1 max-w-3xl" style={muted}>

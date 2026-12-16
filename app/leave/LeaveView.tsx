@@ -158,7 +158,7 @@ export default function LeaveView({ initial }: { initial: Mine }) {
   const tabs: [string, string][] = [["mine", "My leave"], ...(mine.approves ? [["approve", "To approve"] as [string, string]] : []), ...(mine.admin ? [["people", "People and allowances"] as [string, string]] : [])];
 
   return (
-    <div className="max-w-5xl mx-auto space-y-5">
+    <div className="w-full  mx-auto space-y-5">
       <header className="flex flex-wrap items-end gap-3">
         <div className="mr-auto">
           <h1 className="text-2xl font-bold text-white m-0">Holidays and leave</h1>

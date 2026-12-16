@@ -21,7 +21,7 @@ export default async function SafetyPage({ params }: { params: Promise<{ slug: s
         <h1 style={{ margin: 0, fontSize: 30, lineHeight: "36px", fontWeight: 800 }}>Safety</h1>
         <span className="text-sm" style={muted}>Accidents and near misses, equipment checks, and who&apos;s inducted on which machine. Emergency? Call 999 first.</span>
       </header>
-      <div className="px-4 sm:px-10 py-6 flex flex-col gap-6 max-w-6xl">
+      <div className="w-full px-4 sm:px-10 py-6 flex flex-col gap-6">
         <div className="inc-light"><IncidentsPanel apiBase={`/api/spaces/${slug}`} placeName={space.name} venues={[space.name]} workshop /></div>
         <Equipment slug={slug} myName={(await auth())?.user?.name ?? ""} />
         <MachineInductions slug={slug} />

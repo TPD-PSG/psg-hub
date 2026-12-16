@@ -21,7 +21,7 @@ const blue = { backgroundColor: "var(--psg-blue)" };
 export default function TidyView({ admin }: { admin: boolean }) {
   const [tab, setTab] = useState<"dupes" | "ch">(admin ? "dupes" : "ch");
   return (
-    <div className="space-y-5 max-w-5xl">
+    <div className="w-full space-y-5">
       <div>
         <Link href="/clients" className="text-xs" style={muted}>← Clients</Link>
         <h1 className="text-2xl font-bold text-white mt-1">Tidy clients</h1>

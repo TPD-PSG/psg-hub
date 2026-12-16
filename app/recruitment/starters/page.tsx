@@ -14,7 +14,7 @@ const ukLong = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-
 export default async function StartersPage() {
   const rows = await serverApi<RecStarterRow[]>("/api/recruitment/starters");
   return (
-    <div className="max-w-6xl mx-auto space-y-5">
+    <div className="w-full  mx-auto space-y-5">
       <RecHeader on="/recruitment/starters" company={null} companies={[]} filter={false} />
       {!Array.isArray(rows) ? <p className="text-sm" style={muted}>Recruitment is for Hub staff.</p> : !rows.length ? (
         <p className="text-sm" style={muted}>No new starters yet. People appear here when they sign an offer.</p>

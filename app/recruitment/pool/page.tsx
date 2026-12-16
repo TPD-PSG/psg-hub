@@ -7,7 +7,7 @@ export const metadata = { title: "Talent pool · Recruitment · PSG Hub" };
 
 export default function RecPoolPage() {
   return (
-    <div className="max-w-6xl mx-auto space-y-5">
+    <div className="w-full  mx-auto space-y-5">
       <RecHeader on="/recruitment/pool" company={null} companies={[]} filter={false} />
       <PoolView />
     </div>

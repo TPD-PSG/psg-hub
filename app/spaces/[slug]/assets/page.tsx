@@ -20,7 +20,7 @@ export default async function SpaceAssetsPage({ params }: { params: Promise<{ sl
         <h1 style={{ margin: 0, fontSize: 30, lineHeight: "36px", fontWeight: 800 }}>Assets</h1>
         <span className="text-sm" style={muted}>{space.name}&apos;s own tools, machines and kit (not for hire). To sign a tool out of the cage, scan its label on your phone and press Sign out to me. Machines check your induction first.</span>
       </header>
-      <div className="px-4 sm:px-10 py-6 flex flex-col gap-6 max-w-6xl">
+      <div className="w-full px-4 sm:px-10 py-6 flex flex-col gap-6">
         <SpaceAssets entityId={space.id} />
       </div>
     </>

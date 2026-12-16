@@ -12,7 +12,7 @@ export default async function ChecksRoute({ searchParams }: { searchParams: Prom
   const data = await serverApi<ChecksPage>("/api/hs/checks");
   const ok = data && "lines" in data;
   return (
-    <div className="max-w-6xl mx-auto space-y-5">
+    <div className="w-full  mx-auto space-y-5">
       <HsHeader on="/health-safety/checks" company={ok && data.companies.some(c => c.code === code) ? code : null} companies={ok ? data.companies : []} />
       {ok ? <ChecksView data={data} code={code} /> : <p className="text-sm" style={{ color: "var(--psg-muted)" }}>Inspections and checks are for Hub staff.</p>}
     </div>

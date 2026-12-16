@@ -13,7 +13,7 @@ export default async function HsPolicyPage({ searchParams }: { searchParams: Pro
   const [data, ov] = await Promise.all([serverApi<PolicyPage>("/api/hs/policy"), serverApi<HsOverview>(`/api/hs/overview${code ? `?company=${code}` : ""}`)]);
   const picked = ov?.companies.find(c => c.code === ov.company) ?? null;
   return (
-    <div className="max-w-6xl mx-auto space-y-5">
+    <div className="w-full  mx-auto space-y-5">
       <HsHeader on="/health-safety/policy" company={ov?.company ?? null} companies={ov?.companies ?? []} />
       {data && "versions" in data ? <HsPolicyView key={picked?.code ?? "all"} data={data} company={picked ? { id: picked.id, code: picked.code, name: picked.name } : null} />
         : <p className="text-sm" style={{ color: "var(--psg-muted)" }}>Policy and arrangements are for Hub staff.</p>}

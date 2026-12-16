@@ -48,7 +48,7 @@ export default function ApproveInvoicesView() {
   }, [data?.finance, staff.length]);
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8 space-y-4">
+    <div className="w-full  mx-auto px-4 py-8 space-y-4">
       <div>
         <h1 className="text-xl font-bold text-white">Invoices to approve</h1>
         <p className="text-sm" style={muted}>Supplier invoices for your purchase orders, jobs, shows and hires. Check each one is right (the goods came, the price matches) and approve it so Finance can pay it, or query it and say what&apos;s wrong.</p>

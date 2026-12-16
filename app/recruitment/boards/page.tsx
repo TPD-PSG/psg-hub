@@ -7,7 +7,7 @@ export const metadata = { title: "Job boards · Recruitment · PSG Hub" };
 
 export default function RecBoardsPage() {
   return (
-    <div className="max-w-4xl mx-auto space-y-5">
+    <div className="w-full  mx-auto space-y-5">
       <RecHeader on="/recruitment/boards" company={null} companies={[]} filter={false} />
       <BoardsView />
     </div>

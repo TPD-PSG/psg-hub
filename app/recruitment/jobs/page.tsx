@@ -16,7 +16,7 @@ export default async function RecJobsPage({ searchParams }: { searchParams: Prom
   const ok = data && "jobs" in data;
   const q = (extra: Record<string, string>) => `?${new URLSearchParams({ ...(code ? { company: code } : {}), ...extra })}`;
   return (
-    <div className="max-w-6xl mx-auto space-y-5">
+    <div className="w-full  mx-auto space-y-5">
       <RecHeader on="/recruitment/jobs" company={ok ? data.company : null} companies={ok ? data.companies : []} actions={ok && data.companies.length ? <BtnLink kind="primary" href={`/recruitment/jobs/new${code ? `?company=${code}` : ""}`}>+ New job</BtnLink> : undefined} />
       {!ok ? <p className="text-sm" style={muted}>Recruitment is for Hub staff.</p> : (
         <section className="rounded-xl border overflow-x-auto" style={card} aria-label="Jobs">

@@ -222,7 +222,7 @@ function CalendarInner({ initial }: { initial: CalendarInitial }) {
     .sort((a, b) => a.startDate.localeCompare(b.startDate));
 
   return (
-    <div className="space-y-4 max-w-6xl">
+    <div className="w-full space-y-4">
         {/* Header */}
         <div className="flex items-center gap-4 flex-wrap">
           <h1 className="text-2xl font-bold text-white">Calendar</h1>

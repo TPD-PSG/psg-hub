@@ -116,7 +116,7 @@ export default function MyHires({ initial, tab: tab0 }: { initial: MyHiresData; 
   );
 
   return (
-    <div className="px-4 sm:px-10 py-8 flex flex-col gap-6 max-w-5xl">
+    <div className="w-full px-4 sm:px-10 py-8 flex flex-col gap-6">
       <div className="flex flex-col gap-1"><span style={caps}>{data.me.company}</span>
         <h1 style={{ margin: 0, fontSize: 30, lineHeight: "36px", fontWeight: 800 }}>Your hires</h1></div>
       <div className="flex gap-2 flex-wrap">{tabBtn("hires", "Hires")}{tabBtn("rates", "Rate card")}{tabBtn("request", "Ask for a quote")}</div>

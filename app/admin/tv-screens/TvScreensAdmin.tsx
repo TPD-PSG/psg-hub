@@ -175,7 +175,7 @@ export default function TvScreensAdmin() {
   );
 
   return (
-    <div className="max-w-4xl">
+    <div className="w-full ">
       <h1 className="text-xl font-semibold text-white mb-1">TV screens</h1>
       <p className="text-sm mb-4" style={muted}>Wall screens at PSG London, PSG Stoke, The Workshop Stoke, the yard and Unit 2. Set one up, then open its link in the TV&apos;s web browser and leave it there. The link is the screen&apos;s key, so don&apos;t share it; give the screen a new link if it gets out.</p>
 

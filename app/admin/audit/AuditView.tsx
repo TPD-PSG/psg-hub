@@ -53,7 +53,7 @@ export default function AuditView() {
   );
 
   return (
-    <div className="max-w-5xl">
+    <div className="w-full ">
       <h1 className="text-xl font-semibold text-white mb-1">Audit log</h1>
       <p className="text-sm mb-4" style={muted}>Who changed logins and permissions, approval limits, companies, budget lines and productions, and every sign-in. Kept from 14 December 2026; sign-ins are kept 90 days.</p>
 

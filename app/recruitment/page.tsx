@@ -13,7 +13,7 @@ export default async function RecruitmentPage({ searchParams }: { searchParams: 
   const data = await serverApi<RecOverview>(`/api/recruitment/overview${code ? `?company=${code}` : ""}`);
   const ok = data && "counts" in data;
   return (
-    <div className="max-w-6xl mx-auto space-y-5">
+    <div className="w-full  mx-auto space-y-5">
       <RecHeader on="/recruitment" company={ok ? data.company : null} companies={ok ? data.companies : []} actions={ok && data.companies.length ? <BtnLink kind="primary" href={`/recruitment/jobs/new${code ? `?company=${code}` : ""}`}>+ New job</BtnLink> : undefined} />
       {ok ? <RecOverviewView data={data} /> : <p className="text-sm" style={{ color: "var(--psg-muted)" }}>Recruitment is for Hub staff.</p>}
     </div>

@@ -118,7 +118,7 @@ export default function DirectorView({ initial, forecast }: { initial: DirectorI
   if (role !== "admin") return null;
 
   return (
-    <div className="max-w-7xl space-y-0">
+    <div className="w-full  space-y-0">
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-white">Director Dashboard</h1>
         <p className="text-sm mt-0.5" style={{ color: "var(--psg-muted)" }}>

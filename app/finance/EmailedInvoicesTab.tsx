@@ -5,6 +5,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { confirmDialog } from "@/components/Dialogs";
 import { fmtDate, fmtMoney } from "@/lib/format";
+import { londonToday } from "@/lib/today";
 import InvoiceMatcher from "@/components/InvoiceMatcher";
 import NominalSelect from "@/components/NominalSelect";
 import { FILE_AS_LABEL, type FileAs, type MailboxKey, type PoPick, type PoOption } from "@/lib/invoiceInbox";
@@ -91,14 +92,21 @@ export default function EmailedInvoicesTab({ onFiled }: { onFiled?: () => void }
 
   // Which order (16 Dec 2026, Toby): oldest or newest first by when it came in (or was done), by the
   // invoice's own date or due date, by who it's from, or by amount
+  // Check by hand and Overdue (16 Dec 2026, Toby): waiting ones the Hub couldn't read properly, or past their due date
+  const [flag, setFlag] = useState<"all" | "check" | "overdue">("all");
+  const today = londonToday();
+  const isOverdue = useCallback((i: Inv) => !!i.dueDate && i.dueDate.slice(0, 10) < today, [today]);
+  const inBox = (list ?? []).filter(i => only === "all" || i.mailbox === only);
+  const nCheck = inBox.filter(i => i.readError).length;
+  const nOverdue = inBox.filter(isOverdue).length;
   const [sortPick, setSort] = useState<SortKey | null>(null);
   const sort: SortKey = sortPick ?? (view === "done" ? "in-new" : "in-old"); // as before until one's picked
   const shown = useMemo(() => {
-    const rows = (list ?? []).filter(i => only === "all" || i.mailbox === only);
+    const rows = (list ?? []).filter(i => (only === "all" || i.mailbox === only) && (view !== "waiting" || flag === "all" || (flag === "check" ? !!i.readError : isOverdue(i))));
     const at = (i: Inv) => (view === "waiting" ? i.receivedAt : i.doneAt ?? i.receivedAt);
     const by = SORTS[sort].by;
     return [...rows].sort((x, y) => by(x, y, at) || y.id - x.id);
-  }, [list, only, sort, view]);
+  }, [list, only, sort, view, flag, isOverdue]);
   const anyOn = boxes.some(b => b.on);
   const done = () => { setOpenId(null); void load(); onFiled?.(); };
   // Set several aside at once (6 Dec 2026): statements, junk, duplicates. Only what's showing counts.
@@ -180,6 +188,14 @@ export default function EmailedInvoicesTab({ onFiled }: { onFiled?: () => void }
             </button>
           ))}
         </div>
+        {view === "waiting" && (
+          <div className="flex gap-1 flex-wrap" role="group" aria-label="Show only">
+            {([["all", "All"], ["check", `Check by hand (${nCheck})`], ["overdue", `Overdue (${nOverdue})`]] as const).map(([k, l]) => (
+              <button key={k} onClick={() => setFlag(k)} aria-pressed={flag === k} className="px-3 py-1 rounded text-xs"
+                style={{ backgroundColor: flag === k ? "rgba(255,255,255,0.1)" : "transparent", color: flag === k ? "#fff" : k === "check" && nCheck ? "#fbbf24" : k === "overdue" && nOverdue ? "#f87171" : "var(--psg-muted)" }}>{l}</button>
+            ))}
+          </div>
+        )}
         <label className="flex items-center gap-1 text-xs" style={muted}>Order
           <select value={sort} onChange={e => setSort(e.target.value as SortKey)} className="rounded px-2 py-1 text-xs text-white border" style={{ backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" }}>
             {(Object.keys(SORTS) as SortKey[]).map(k => <option key={k} value={k}>{SORTS[k].label(view === "done")}</option>)}
@@ -196,7 +212,7 @@ export default function EmailedInvoicesTab({ onFiled }: { onFiled?: () => void }
       )}
       {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
       {!list && !error && <p className="text-sm" style={muted}>Loading…</p>}
-      {list && !shown.length && <p className="text-sm" style={muted}>{qNow ? `Nothing ${view === "waiting" ? "waiting" : "filed or set aside"} matches "${qNow}".` : view === "waiting" ? "Nothing waiting. Invoices emailed in arrive here within the hour." : "Nothing filed from email yet."}</p>}
+      {list && !shown.length && <p className="text-sm" style={muted}>{view === "waiting" && flag !== "all" ? (flag === "check" ? "Nothing waiting needs checking by hand." : "Nothing waiting is past its due date.") : qNow ? `Nothing ${view === "waiting" ? "waiting" : "filed or set aside"} matches "${qNow}".` : view === "waiting" ? "Nothing waiting. Invoices emailed in arrive here within the hour." : "Nothing filed from email yet."}</p>}
 
       {picked.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm" style={{ backgroundColor: "rgba(91,141,239,0.08)", borderColor: "var(--psg-card-border)" }} role="region" aria-label="Ticked emailed invoices">

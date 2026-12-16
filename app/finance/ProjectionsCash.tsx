@@ -33,7 +33,7 @@ type StaffKind = "wages" | "ni" | "pension";
 type RuleData = { amount: number; every: Every; from: number; to: number | null } | { of: number[]; pct: number; exVat: boolean } | { kind: StaffKind; who: "all" | "part"; later: boolean } | null;
 type Line = {
   id: number; section: Section; dir: string; nominalCode: string; nominalName: string | null; name: string; part: { id: number; name: string } | null; otherEntityId?: number | null; loanRate?: number | null; loanOwed?: number | null; loanCarry?: { rate: number; owed: number; from: string } | null;
-  vat: boolean; rule: "typed" | "repeat" | "percent" | "staff"; ruleData: RuleData; amounts: number[]; total: number; replaced: boolean;
+  note?: string | null; vat: boolean; rule: "typed" | "repeat" | "percent" | "staff"; ruleData: RuleData; amounts: number[]; total: number; replaced: boolean;
 };
 type Quarter = { end: string; due: string; owed: number; week: number | null };
 type Version = {
@@ -318,11 +318,12 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
                   return (
                     <tr key={l.id} className="border-t" style={{ ...border, opacity: l.replaced ? 0.45 : 1 }}>
                       <th scope="row" className={`${stickyL} px-3 py-1 text-left font-normal whitespace-nowrap max-w-[26rem] overflow-hidden text-ellipsis`} style={nameBg}
-                        title={`${l.name} · ${l.nominalCode}${l.nominalName ? ` ${l.nominalName}` : ""}${l.part ? ` · ${l.part.name}` : ""}`}>
+                        title={`${l.name} · ${l.nominalCode}${l.nominalName ? ` ${l.nominalName}` : ""}${l.part ? ` · ${l.part.name}` : ""}${l.note ? `\n\n${l.note}` : ""}`}>
                         {edit ? (
                           <button type="button" onClick={() => setEditing({ line: l, section: sec })} className="text-left text-white hover:underline">{l.name}</button>
                         ) : <span className="text-white">{l.name}</span>}
                         <span className="ml-1" style={muted}>{l.nominalCode}{v.parts.length > 1 && l.part ? ` · ${l.part.name}` : ""}</span>
+                        {l.note && <span className="ml-1 rounded px-1" style={{ backgroundColor: "rgba(251,191,36,0.15)", color: "#fbbf24" }} title={l.note}>{l.note.length > 40 ? `${l.note.slice(0, 40)}…` : l.note}</span>}
                         {rt && <span className="ml-1 rounded px-1" style={{ backgroundColor: "rgba(91,141,239,0.15)", color: "#93c5fd" }}>{rt}</span>}
                         {l.replaced && <span className="ml-1" style={muted}>(left out: VAT is worked out)</span>}
                         {edit && <button type="button" onClick={() => void delLine(l)} className="ml-2 text-red-400 hover:underline" aria-label={`Delete the line ${l.name}`} title="Delete this line">×</button>}
@@ -429,6 +430,7 @@ function LineEditor({ v, nominals, onNominal, line, section, onClose, onDone }: 
   const [part, setPart] = useState<number>(line?.part?.id ?? v.entityId);
   const [other, setOther] = useState<number | null>(line?.otherEntityId ?? null);
   const [vat, setVat] = useState<boolean | null>(line ? line.vat : null);
+  const [note, setNote] = useState(line?.note ?? "");
   const [loanRate, setLoanRate] = useState(line?.loanRate != null ? String(line.loanRate) : "");
   const [loanOwed, setLoanOwed] = useState(line?.loanOwed != null ? String(line.loanOwed) : "");
   const isLoan = section === "debt" && /^23\d\d$/.test(code);
@@ -459,12 +461,12 @@ function LineEditor({ v, nominals, onNominal, line, section, onClose, onDone }: 
     let lineId = line?.id;
     const base = `/api/finance/projections/versions/${v.id}/lines`;
     if (!lineId) {
-      const r = await send(base, "POST", { section, name, nominalCode: code, partEntityId: part, ...(vat == null ? {} : { vat }) });
+      const r = await send(base, "POST", { section, name, nominalCode: code, partEntityId: part, note, ...(vat == null ? {} : { vat }) });
       if (r.ok && other != null) await send(`${base}/${r.data.id}`, "PATCH", { otherEntityId: other });
       if (!r.ok) { setBusy(false); setErr(r.error); return; }
       lineId = Number(r.data.id);
     }
-    const body: Record<string, unknown> = line ? { name, nominalCode: code, partEntityId: part, vat, otherEntityId: other } : {};
+    const body: Record<string, unknown> = line ? { name, nominalCode: code, partEntityId: part, vat, otherEntityId: other, note } : {};
     // a loan repayment's rate and what's owed at the start (both blank: no split)
     const num = (s: string) => (s.trim() === "" ? null : Number(s.replace(/[£,%\s]/g, "")));
     if (isLoan) Object.assign(body, { loanRate: num(loanRate), loanOwed: num(loanOwed) });
@@ -512,6 +514,9 @@ function LineEditor({ v, nominals, onNominal, line, section, onClose, onDone }: 
           </label>
         )}
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="w-4 h-4" checked={vat ?? section !== "tax"} onChange={e => setVat(e.target.checked)} /> Figures include VAT at 20%</label>
+        <label className="flex flex-col gap-1 text-xs" style={muted}>Note (optional: what this money is, who from, how it was worked out)
+          <textarea className={inp} style={inpStyle} rows={3} maxLength={2000} value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. Jack and the Beanstalk PM fee: 3 stages, last on opening night" />
+        </label>
         {isLoan && (
           <div className="space-y-1">
             <div className="grid grid-cols-2 gap-2">

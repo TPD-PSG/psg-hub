@@ -35,7 +35,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   if (!f) return bad("That line isn't there any more", 404);
   const { v, line } = f;
   const b = await req.json().catch(() => ({})) as Record<string, unknown>;
-  const data: { name?: string; nominalCode?: string; partEntityId?: number | null; otherEntityId?: number | null; loanRate?: number | null; loanOwed?: number | null; vat?: boolean; amounts?: string; rule?: string; ruleData?: string | null } = {};
+  const data: { note?: string | null; name?: string; nominalCode?: string; partEntityId?: number | null; otherEntityId?: number | null; loanRate?: number | null; loanOwed?: number | null; vat?: boolean; amounts?: string; rule?: string; ruleData?: string | null } = {};
   const typed = ruleOf(line).rule === "typed";
 
   if (b.week !== undefined) {
@@ -60,6 +60,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     if (!name) return bad("Give the line a name");
     data.name = name;
   }
+  if (b.note !== undefined) data.note = String(b.note ?? "").trim().slice(0, 2000) || null;
   if (b.nominalCode !== undefined) {
     const c = await checkCode(line.section as Section, b.nominalCode, v.projection.entityId);
     if ("error" in c) return bad(c.error);

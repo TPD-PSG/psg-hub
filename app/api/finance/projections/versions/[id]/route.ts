@@ -67,7 +67,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
       const g = byLine.get(l.id)!;
       const r = ruleOf(l);
       return {
-        id: l.id, section: l.section, dir: l.dir, nominalCode: l.nominalCode, otherEntityId: l.otherEntityId, loanRate: l.loanRate, loanOwed: l.loanOwed, loanCarry: v.loanCarry?.[l.id] ?? null, nominalName: names.get(l.nominalCode) ?? null, name: l.name,
+        id: l.id, section: l.section, dir: l.dir, nominalCode: l.nominalCode, otherEntityId: l.otherEntityId, note: l.note, loanRate: l.loanRate, loanOwed: l.loanOwed, loanCarry: v.loanCarry?.[l.id] ?? null, nominalName: names.get(l.nominalCode) ?? null, name: l.name,
         part: l.part ? { id: l.part.id, name: l.part.shortName || l.part.name } : null, vat: l.vat,
         rule: r.rule, ruleData: r.data, amounts: g.amounts, total: g.total, replaced: g.replaced,
       };

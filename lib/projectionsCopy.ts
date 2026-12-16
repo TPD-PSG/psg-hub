@@ -42,7 +42,7 @@ export async function copyVersion(v: LoadedVersion, userId: number, want: string
     const map = new Map<number, number>();
     for (const l of v.lines) {
       const ch = opts.line?.(l) ?? {};
-      const n = await tx.projectionLine.create({ data: { versionId: nv.id, section: l.section, dir: l.dir, nominalCode: l.nominalCode, name: l.name, partEntityId: l.partEntityId, otherEntityId: l.otherEntityId, loanRate: l.loanRate, loanOwed: l.loanOwed, rule: ch.rule ?? l.rule, ruleData: ch.ruleData !== undefined ? ch.ruleData : l.ruleData, vat: l.vat, amounts: ch.amounts ?? l.amounts, sortOrder: l.sortOrder, hubSource: l.hubSource } });
+      const n = await tx.projectionLine.create({ data: { versionId: nv.id, section: l.section, dir: l.dir, nominalCode: l.nominalCode, name: l.name, note: l.note, partEntityId: l.partEntityId, otherEntityId: l.otherEntityId, loanRate: l.loanRate, loanOwed: l.loanOwed, rule: ch.rule ?? l.rule, ruleData: ch.ruleData !== undefined ? ch.ruleData : l.ruleData, vat: l.vat, amounts: ch.amounts ?? l.amounts, sortOrder: l.sortOrder, hubSource: l.hubSource } });
       map.set(l.id, n.id);
     }
     for (const l of v.lines) {

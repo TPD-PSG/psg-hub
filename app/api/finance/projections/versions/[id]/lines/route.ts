@@ -31,7 +31,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     data: {
       versionId: v.id, section, dir: dirOf(section), nominalCode: code.code, name, partEntityId: part.part ?? v.projection.entityId,
       vat: typeof b.vat === "boolean" ? b.vat : vatFor(section, code.code), amounts: JSON.stringify(Array(v.weeks).fill(0)),
-      sortOrder: (last._max.sortOrder ?? 0) + 1,
+      sortOrder: (last._max.sortOrder ?? 0) + 1, note: String(b.note ?? "").trim().slice(0, 2000) || null,
     },
   });
   return NextResponse.json({ id: line.id });

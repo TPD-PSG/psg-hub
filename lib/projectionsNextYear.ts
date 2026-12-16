@@ -62,7 +62,7 @@ export async function startNextYear(projectionId: number, userId: number) {
         data: {
           versionId: nv.id, section: l.section, dir: l.dir, nominalCode: l.nominalCode, name: l.name, partEntityId: l.partEntityId, otherEntityId: l.otherEntityId,
           // loans carry on from this year's end figures (rate and amount owed), so they aren't copied
-          loanRate: null, loanOwed: null, rule, ruleData, vat: l.vat, amounts: JSON.stringify(amounts), sortOrder: l.sortOrder, hubSource: l.hubSource,
+          loanRate: null, loanOwed: null, note: l.note, rule, ruleData, vat: l.vat, amounts: JSON.stringify(amounts), sortOrder: l.sortOrder, hubSource: l.hubSource,
         },
       });
       map.set(l.id, n.id);

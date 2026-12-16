@@ -4,7 +4,7 @@
 import { prisma } from "@/lib/prisma";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { DEV_APPS_SEED, WHITEBOARDS, columnLabel, describeChange, parseRoadmapImport, toRoadView, toView, type DevAppPatch, type DevAppView, type RoadColumn, type RoadmapPatch, type RoadmapImport, type RoadmapItemView, toWorkView, weeksTaken, workLabel, type WorkItemView, type WorkPatch, type WorkStatus, addDays, dayText, mondayOf, noticeTeamsText, rangeText, toNoticeView, weeksFrom, DEFAULT_EMERGENCIES, type BlockKind, type BlockView, type ClosedWeekView, type NoticePatch, type NoticeView } from "@/lib/devAppsCore";
+import { DEV_APPS_SEED, DEV_LINKS, WHITEBOARDS, columnLabel, describeChange, parseRoadmapImport, toRoadView, toView, type DevAppPatch, type DevAppView, type RoadColumn, type RoadmapPatch, type RoadmapImport, type RoadmapItemView, toWorkView, weeksTaken, workLabel, type WorkItemView, type WorkPatch, type WorkStatus, addDays, dayText, mondayOf, noticeTeamsText, rangeText, toNoticeView, weeksFrom, DEFAULT_EMERGENCIES, type BlockKind, type BlockView, type ClosedWeekView, type NoticePatch, type NoticeView } from "@/lib/devAppsCore";
 import { londonToday } from "@/lib/today";
 import { HOSTING, LAUNCH_CHECKLIST, PAYMENTS, costLine, costTotal, costsMissing, mergeDomains, type AppRevenueView, type CostLineView, type DomainPatch, type DomainView, type LaunchItemView, type LaunchPatch } from "@/lib/devAppsCore";
 import { SUPPORT_EMAILS, matchApp, releaseWhatsNew, reportKindLabel, reportOpen, reportStatusLabel, type ReleasePatch, type ReleaseView, type ReportKind, type ReportPatch, type ReportView } from "@/lib/devAppsCore";
@@ -25,6 +25,12 @@ export async function ensureDevApps(): Promise<void> {
         where: { key: s.key }, update: {},
         create: { ...rest, domains: JSON.stringify(domains ?? []), whiteboardUrl: WHITEBOARDS[s.key] ?? null, supportEmail: SUPPORT_EMAILS[s.key] ?? null, hosting: HOSTING[s.key] ?? null, payments: PAYMENTS[s.key] ?? null, ...SEED_EXTRA[s.key], sortOrder: (i + 1) * 10, stageChangedAt: new Date() } as Parameters<typeof prisma.devApp.create>[0]["data"],
       });
+    }
+    // Stage 10's starting links (its migration added them where the apps already existed)
+    const ids = new Map((await prisma.devApp.findMany({ select: { id: true, key: true } })).map(a => [a.key, a.id]));
+    for (const l of DEV_LINKS) {
+      const fromAppId = ids.get(l.from), toAppId = ids.get(l.to);
+      if (fromAppId && toAppId) await prisma.devAppLink.upsert({ where: { fromAppId_toAppId: { fromAppId, toAppId } }, update: {}, create: { fromAppId, toAppId, note: l.note } });
     }
     await prisma.devAppLog.create({ data: { action: "created", detail: `The ${DEV_APPS_SEED.length} starting apps added`, source: "hub" } });
   }

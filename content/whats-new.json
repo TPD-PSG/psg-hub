@@ -64,6 +64,14 @@
   "summary": "PSG Apps now has a Dev schedule: apps down the side and weeks across, showing who gets the development time each week. A solid block is planned and a dashed block is pencilled in. Click a square to book a week, drag a block to move it, or close a whole week (a holiday, say). All apps shows this week's dev focus and the next PSG Hub freeze. From the same page you can set up a PSG Hub notice, such as \"emergency fixes only, 4–17 Jan\", with what still counts as an emergency. It shows as a band on Hub Home and the help pages for everyone from its start date, and posts to the Teams channels on its first day."
  },
  {
+  "key": "projections-starts-from",
+  "shippedAt": "2026-12-19T03:05:00.000Z",
+  "area": "hub",
+  "link": "/finance?tab=projections",
+  "title": "Projections can start part-way through the year: 2026/27 starts on 1 December",
+  "summary": "A projection can now start on a day of your choosing (Projection starts on, on the Cash tab). Weeks before it count nothing in the cash, the P&L, the reports or the actuals, and the cash at the start is the bank balance on that day. Every company's 2026/27 projection now starts on 1 December 2026, so put each company's bank balance on 1 December in Cash on 1 Dec 2026. Clear the date (Start with the year) to go back to April."
+ },
+ {
   "key": "five-menu-fixes",
   "shippedAt": "2026-12-19T03:04:00.000Z",
   "area": "hub",

@@ -25,7 +25,9 @@ export type StaffWeeks = (line: CashLine, rule: StaffRule) => number[];
 export type CashLine = { id: number; section: Section; dir: "in" | "out"; nominalCode: string; vat: boolean; rule: string; ruleData: string | null; amounts: number[]; partEntityId?: number | null };
 /** actualWeeks (13 Dec 2026): the first weeks are real money (rolled in). VAT paid in those weeks is what was
  *  really paid (typed on 2202), so the worked-out VAT is only paid from then on. */
-export type CashSettings = { firstWeek: string; weeks: number; openingBalance: number; openingVat: number; vatWorked: boolean; vatStagger: number; actualWeeks?: number };
+/** startWeek (16 Dec 2026): the projection starts in this week (its "starts on" day); weeks before it count nothing
+ *  and the cash at the start is the balance going into it. */
+export type CashSettings = { firstWeek: string; weeks: number; openingBalance: number; openingVat: number; vatWorked: boolean; vatStagger: number; actualWeeks?: number; startWeek?: number };
 export type VatQuarter = { end: string; due: string; owed: number; week: number | null; actual?: boolean };
 export type Grid = {
   dates: string[];
@@ -164,7 +166,8 @@ export function vatPayments(lines: CashLine[], amounts: Map<number, number[]>, s
     const a = amounts.get(l.id) ?? [];
     a.forEach((x, i) => { if (x) add(quarterEnd(dates[i], s.vatStagger), (l.dir === "in" ? 1 : -1) * x / 6); });
   }
-  if (s.openingVat) add(quarterEnd(iso(new Date(utc(s.firstWeek).getTime() - DAY)), s.vatStagger), s.openingVat);
+  const startDay = dates[s.startWeek ?? 0] ?? s.firstWeek; // a later start: VAT owed then is for the quarter before it
+  if (s.openingVat) add(quarterEnd(iso(new Date(utc(startDay).getTime() - DAY)), s.vatStagger), s.openingVat);
   const out = dates.map(() => 0);
   const first = utc(dates[0]).getTime();
   let later = 0;
@@ -172,7 +175,8 @@ export function vatPayments(lines: CashLine[], amounts: Map<number, number[]>, s
     const due = vatDue(end);
     const w = Math.floor((utc(due).getTime() - first) / (7 * DAY));
     const v = p2(owed.get(end)!);
-    const week = w >= 0 && w < dates.length ? w : w < 0 ? 0 : null;
+    const from = Math.min(s.startWeek ?? 0, dates.length - 1);
+    const week = w >= from && w < dates.length ? w : w < from ? from : null;
     if (week == null) later += v; else out[week] += v;
     return { end, due, owed: v, week };
   });
@@ -183,6 +187,8 @@ export function vatPayments(lines: CashLine[], amounts: Map<number, number[]>, s
 export function cashGrid(s: CashSettings, lines: CashLine[], staff?: StaffWeeks): Grid {
   const dates = weekDates(s.firstWeek, s.weeks);
   const amounts = lineAmounts(lines, dates, staff);
+  const start = Math.max(0, Math.min(s.startWeek ?? 0, dates.length));
+  if (start) for (const [id, a] of amounts) amounts.set(id, a.map((x, i) => (i < start ? 0 : x)));
   const real = Math.max(0, Math.min(s.actualWeeks ?? 0, dates.length));
   const vatLine = (l: CashLine) => s.vatWorked && l.section === "tax" && l.nominalCode === VAT_CODE;
   // with real weeks rolled in, a typed VAT line counts for those weeks only (the real VAT paid)
@@ -211,7 +217,8 @@ export function cashGrid(s: CashSettings, lines: CashLine[], staff?: StaffWeeks)
   const opening: number[] = [], closing: number[] = [];
   let bal = p2(s.openingBalance);
   let lowest = { week: 0, amount: Infinity };
-  net.forEach((n, i) => { opening.push(bal); bal = p2(bal + n); closing.push(bal); if (bal < lowest.amount) lowest = { week: i, amount: bal }; });
+  net.forEach((n, i) => { opening.push(bal); bal = p2(bal + n); closing.push(bal); if (i >= start && bal < lowest.amount) lowest = { week: i, amount: bal }; });
+  if (lowest.amount === Infinity) lowest = { week: start, amount: p2(s.openingBalance) };
   if (!dates.length) lowest = { week: 0, amount: p2(s.openingBalance) };
   return {
     dates,

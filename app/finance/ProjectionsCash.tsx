@@ -38,7 +38,7 @@ type Line = {
 type Quarter = { end: string; due: string; owed: number; week: number | null };
 type Version = {
   id: number; label: string; source: string | null; createdAt: string; by: string | null; latest: boolean; main?: boolean; company: string; entityId: number; yearEnd: string;
-  settings: { openingBalance: number; openingVat: number; vatWorked: boolean; vatStagger: number };
+  settings: { openingBalance: number; openingVat: number; vatWorked: boolean; vatStagger: number; startsFrom: string | null; startWeek: number };
   follow?: Follow;
   groupCompanies?: { id: number; name: string }[];
   ct?: { switchOn: boolean; owed: number; due: string; typed: boolean; week: number | null };
@@ -202,7 +202,7 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
           </div>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
-          <div className="rounded border p-2" style={card}><div className="text-xs" style={muted}>Cash at the start</div><div className="text-white text-lg font-semibold">{fmtMoney(s.openingBalance, { whole: true })}</div></div>
+          <div className="rounded border p-2" style={card}><div className="text-xs" style={muted}>{s.startsFrom ? `Cash on ${fmtDate(s.startsFrom)}` : "Cash at the start"}</div><div className="text-white text-lg font-semibold">{fmtMoney(s.openingBalance, { whole: true })}</div></div>
           <div className="rounded border p-2" style={card}>
             <div className="text-xs" style={muted}>Lowest point</div>
             <div className="text-lg font-semibold" style={{ color: low.amount < 0 ? red : "#fff" }}>{fmtMoney(low.amount, { whole: true })}</div>
@@ -222,12 +222,19 @@ export function VersionView({ id, onSaved }: { id: number; onSaved: (newId: numb
           </div>
         )}
         {!v.signed && v.yearSigned && <p className="text-xs" style={muted}>{v.yearSigned} of this year is signed off, so the year&apos;s shared figures (last year end, staff rates, tax settings) are locked.</p>}
+        {s.startsFrom && <p className="text-xs" style={muted}>This projection starts on {fmtDate(s.startsFrom)}: the weeks before w/c {v.weeks[s.startWeek] ? fmtDate(v.weeks[s.startWeek]) : "–"} count nothing (in the cash, the P&amp;L and the reports), and the cash at the start is the bank balance on that day.</p>}
         {v.actual && <p className="text-xs" style={muted}>The weeks to w/c {v.actual.through ? fmtDate(v.actual.through) : "–"} are the real money{v.actual.from ? ` (rolled in from ${v.actual.from})` : ""}; the weeks after are the projection. VAT in those weeks is the VAT really paid (on 2202).</p>}
         {low.amount < 0 && <p className="text-sm" style={{ color: red }} role="alert">Cash goes below £0: lowest {fmtMoney(low.amount, { whole: true })} in w/c {fmtDate(v.weeks[low.week])}.</p>}
         {tab === "cash" && <>
         <FollowOn id={v.id} canEdit={edit} follow={v.follow} onChanged={load} />
         <div className="flex flex-wrap gap-4 items-end text-sm">
-          <MoneyField label="Cash at the start" value={s.openingBalance} disabled={!edit || !!v.follow?.on} onSave={n => void saveSetting({ openingBalance: n })} />
+          <label className="flex flex-col gap-1 text-xs" style={muted}>Projection starts on
+            <span className="flex gap-2 items-center">
+              <input type="date" className={inp} style={inpStyle} disabled={!edit} defaultValue={s.startsFrom ?? ""} key={s.startsFrom ?? "year"} onBlur={e => { if ((e.target.value || null) !== s.startsFrom) void saveSetting({ startsFrom: e.target.value || null }); }} />
+              {s.startsFrom && edit && <button type="button" className="underline" onClick={() => void saveSetting({ startsFrom: null })}>Start with the year</button>}
+            </span>
+          </label>
+          <MoneyField label={s.startsFrom ? `Cash on ${fmtDate(s.startsFrom)}` : "Cash at the start"} value={s.openingBalance} disabled={!edit || !!v.follow?.on} onSave={n => void saveSetting({ openingBalance: n })} />
           <label className="flex items-center gap-2 text-sm pb-1"><input type="checkbox" className="w-4 h-4" disabled={!edit} checked={s.vatWorked} onChange={e => void saveSetting({ vatWorked: e.target.checked })} /> Work out VAT each quarter</label>
           {s.vatWorked && <>
             <label className="flex flex-col gap-1 text-xs" style={muted}>VAT quarters end

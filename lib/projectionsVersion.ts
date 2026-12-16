@@ -15,7 +15,7 @@ async function loadRaw(id: number) {
   const v = await prisma.projectionVersion.findUnique({
     where: { id },
     include: {
-      projection: { select: { id: true, entityId: true, yearEnd: true, vatStagger: true, startBalances: true, startSource: true, associated: true, staffRates: true, eaClaim: true, sageActuals: true, mainVersionId: true, ctAuto: true, lossesBrought: true, alertDrift: true, entity: { select: { name: true } } } },
+      projection: { select: { id: true, entityId: true, yearEnd: true, vatStagger: true, startBalances: true, startSource: true, associated: true, staffRates: true, eaClaim: true, sageActuals: true, mainVersionId: true, ctAuto: true, lossesBrought: true, alertDrift: true, startsFrom: true, entity: { select: { name: true } } } },
       createdBy: { select: { name: true } },
       lines: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }], include: { part: { select: { id: true, name: true, shortName: true } } } },
       staff: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }] },
@@ -73,9 +73,18 @@ export async function loadVersion(id: number, depth = 0): Promise<LoadedVersion 
 export const cashLinesOf = (v: Pick<LoadedVersion, "lines">): CashLine[] =>
   v.lines.map(l => ({ id: l.id, section: l.section as Section, dir: l.dir === "in" ? "in" : "out", nominalCode: l.nominalCode, vat: l.vat, rule: l.rule, ruleData: l.ruleData, amounts: parseArr<number>(l.amounts, []), partEntityId: l.partEntityId }));
 
+/** The week a projection starts in (16 Dec 2026): the first week whose Friday is on or after its "starts on"
+ *  day (weeks go in the month their Friday is in); 0 when it starts with the year. */
+export function startWeekOf(firstWeek: string, weeks: number, startsFrom: Date | null | undefined) {
+  if (!startsFrom) return 0;
+  const from = startsFrom.toISOString().slice(0, 10);
+  const i = weekDates(firstWeek, weeks).findIndex(d => new Date(new Date(`${d}T00:00:00Z`).getTime() + 4 * 86400e3).toISOString().slice(0, 10) >= from);
+  return i < 0 ? weeks : i;
+}
 export const settingsOf = (v: Pick<LoadedVersion, "firstWeek" | "weeks" | "openingBalance" | "openingVat" | "vatWorked" | "projection"> & { actualWeeks?: number }) => ({
   firstWeek: v.firstWeek.toISOString().slice(0, 10), weeks: v.weeks, openingBalance: v.openingBalance, openingVat: v.openingVat,
   vatWorked: v.vatWorked, vatStagger: v.projection.vatStagger, actualWeeks: v.actualWeeks ?? 0,
+  startWeek: startWeekOf(v.firstWeek.toISOString().slice(0, 10), v.weeks, (v.projection as { startsFrom?: Date | null }).startsFrom),
 });
 
 // ── stage 4 (13 Dec 2026): the staff plan ──

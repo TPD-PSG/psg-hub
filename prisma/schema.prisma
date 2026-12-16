@@ -2177,6 +2177,10 @@ model Projection {
   ctAuto        Boolean         @default(true)
   lossesBrought Float           @default(0)
   alertDrift    Float           @default(10000)
+  // 16 Dec 2026 (Toby: "for the current 26/27 projections … only active from December"): the projection
+  // starts on this day (null = the start of the year). Weeks before it count nothing, and the cash at the
+  // start is the bank balance on this day.
+  startsFrom    DateTime?
   versions  ProjectionVersion[]
   reviews   ProjectionReview[]
 

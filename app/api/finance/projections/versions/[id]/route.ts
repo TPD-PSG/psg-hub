@@ -18,7 +18,7 @@ import { requireProjections } from "@/lib/projectionsAccess";
 import { lockCheck } from "@/lib/projectionsLock";
 import { bookOfEntity, nominalList } from "@/lib/nominalCodes";
 import { FOLLOW, projectionCompanies, yearBefore } from "@/lib/projectionsData";
-import { accountsOf, gridOf, loadVersion, parseArr, ruleOf, staffCalcOf, ctPayment } from "@/lib/projectionsVersion";
+import { accountsOf, gridOf, loadVersion, parseArr, ruleOf, settingsOf, staffCalcOf, ctPayment } from "@/lib/projectionsVersion";
 import { LOAN_INTEREST_CODE, LOAN_INTEREST_NAME, TYPED_GROUPS } from "@/lib/projectionsPL";
 import { guessStaffLines, ratesOf } from "@/lib/projectionsStaff";
 
@@ -52,7 +52,8 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   return NextResponse.json({
     id: v.id, label: v.label, number: v.number, source: v.source, createdAt: v.createdAt.toISOString(), by: v.createdBy?.name ?? null, latest: newest?.id === v.id, main: (v.projection.mainVersionId != null && (await prisma.projectionVersion.count({ where: { id: v.projection.mainVersionId, projectionId: v.projectionId } })) > 0 ? v.projection.mainVersionId : newest?.id) === v.id,
     company: v.projection.entity.name, entityId: v.projection.entityId, yearEnd: v.projection.yearEnd.toISOString().slice(0, 10),
-    settings: { openingBalance: v.openingBalance, openingVat: v.openingVat, vatWorked: v.vatWorked, vatStagger: v.projection.vatStagger },
+    settings: { openingBalance: v.openingBalance, openingVat: v.openingVat, vatWorked: v.vatWorked, vatStagger: v.projection.vatStagger,
+      startsFrom: v.projection.startsFrom ? v.projection.startsFrom.toISOString().slice(0, 10) : null, startWeek: settingsOf(v).startWeek },
     follow: { on: v.followsOn, missing: v.followMissing, can },
     signed: v.signedAt ? { at: v.signedAt.toISOString(), by: signer?.name ?? null, note: v.signedNote } : null,
     yearSigned: yearSigned?.label ?? null, admin: who.admin,
@@ -125,7 +126,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   // a signed-off version: only its name, the warning levels and main can change; the year's shared figures
   // are locked while any version of it is signed off
   const VERSION_KEYS = ["openingBalance", "openingVat", "vatWorked", "depYears", "depOpening", "aia", "yearEndTyped", "debtorDays", "creditorDays"];
-  const YEAR_KEYS = ["followOn", "vatStagger", "associated", "startBalances", "staffRates", "eaClaim", "ctAuto", "lossesBrought"];
+  const YEAR_KEYS = ["followOn", "startsFrom", "vatStagger", "associated", "startBalances", "staffRates", "eaClaim", "ctAuto", "lossesBrought"];
   if (VERSION_KEYS.some(k => b[k] !== undefined)) { const locked = await lockCheck(v.id); if (locked) return locked; }
   if (YEAR_KEYS.some(k => b[k] !== undefined)) { const locked = await lockCheck(v.id, true); if (locked) return locked; }
   // the year's main version (13 Dec 2026)
@@ -146,7 +147,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   if (v.projection.startSource === FOLLOW && (b.openingBalance !== undefined || b.openingVat !== undefined || b.startBalances !== undefined))
     return NextResponse.json({ error: "This year follows on from the year before, so its starting figures come from there. Choose \"Type my own\" first to change them." }, { status: 400 });
   const data: { label?: string; openingBalance?: number; openingVat?: number; vatWorked?: boolean; depYears?: number; depOpening?: number; aia?: boolean; debtorDays?: number | null; creditorDays?: number | null; yearEndTyped?: string; warnBelow?: number } = {};
-  const proj: { vatStagger?: number; associated?: number | null; startBalances?: string; startSource?: string; staffRates?: string; eaClaim?: boolean; ctAuto?: boolean; lossesBrought?: number; alertDrift?: number } = {};
+  const proj: { startsFrom?: Date | null; vatStagger?: number; associated?: number | null; startBalances?: string; startSource?: string; staffRates?: string; eaClaim?: boolean; ctAuto?: boolean; lossesBrought?: number; alertDrift?: number } = {};
   const bad = (error: string) => NextResponse.json({ error }, { status: 400 });
   const money = (x: unknown) => { const n = Number(x); return x !== null && x !== "" && Number.isFinite(n) && Math.abs(n) <= 1e10 ? Math.round(n * 100) / 100 : null; };
   if (b.label !== undefined) {
@@ -202,6 +203,17 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
       had[k] = n;
     }
     data.yearEndTyped = JSON.stringify(had);
+  }
+  // 16 Dec 2026: the projection starts part-way through the year (blank = with the year)
+  if (b.startsFrom !== undefined) {
+    if (b.startsFrom === null || b.startsFrom === "") proj.startsFrom = null;
+    else {
+      const d = String(b.startsFrom);
+      const ye = v.projection.yearEnd.toISOString().slice(0, 10);
+      const yStart = new Date(Date.UTC(v.projection.yearEnd.getUTCFullYear() - 1, v.projection.yearEnd.getUTCMonth(), v.projection.yearEnd.getUTCDate() + 1)).toISOString().slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(`${d}T00:00:00Z`)) || d < yStart || d > ye) return bad("Choose a start day inside the year");
+      proj.startsFrom = d === yStart ? null : new Date(`${d}T00:00:00Z`);
+    }
   }
   // 13 Dec 2026: pay last year's corporation tax automatically; trading losses brought forward
   if (b.ctAuto !== undefined) proj.ctAuto = b.ctAuto === true;

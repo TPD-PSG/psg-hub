@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { bookOfEntity } from "@/lib/nominalCodes";
 import { projectionCompanies } from "@/lib/projectionsData";
 import { actualsCompare, fromBank, pastMonths, splitByLines, type Movement, type ProjLine } from "@/lib/projectionsActualsCore";
-import type { LoadedVersion } from "@/lib/projectionsVersion";
+import { settingsOf, type LoadedVersion } from "@/lib/projectionsVersion";
 import { londonToday } from "@/lib/today";
 
 type Grid = { dates: string[]; moneyIn: number[]; moneyOut: number[]; net: number[]; opening: number[]; closing: number[]; lines: { id: number; amounts: number[]; replaced: boolean }[]; vat: { amounts: number[] } | null };
@@ -59,7 +59,10 @@ export async function movesFor(v: LoadedVersion, dates: string[], today = london
 
 export async function actualsFor(v: LoadedVersion, grid: Grid, today = londonToday()) {
   const dates = grid.dates;
-  const { moves, balances } = await movesFor(v, dates, today);
+  const got = await movesFor(v, dates, today);
+  // a projection that starts part-way through the year (16 Dec 2026): money before its first week isn't compared
+  const from = dates[settingsOf(v).startWeek] ?? null;
+  const moves = from ? got.moves.filter(m => m.date >= from) : got.moves, balances = got.balances;
 
   const lineOf = new Map(v.lines.map(l => [l.id, l]));
   const lines: ProjLine[] = grid.lines.filter(l => !l.replaced).map(l => {

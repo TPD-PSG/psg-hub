@@ -299,33 +299,46 @@ export function buildSalesQuotePDF(q0: QuoteForPdf, logo: LogoAsset | undefined,
   const letter = [q.entity?.name ?? "", ...(q.entity?.address ?? "").split(/\r?\n/).map(l => l.trim()).filter(Boolean), q.entity?.phone ? `Phone: ${q.entity.phone}` : ""].filter(Boolean);
   letter.forEach((t, i) => { if (i === 0) doc.setFont("helvetica", "bold"); else doc.setFont("helvetica", "normal"); doc.text(t, x, 13 + i * 4.2); });
 
-  // Document name, number and title on the right
-  const cx = W - M - 38;
+  // The build's project logo goes in the letterhead (16 Dec 2026, Toby: on its own row under the rule it
+  // left a big gap): between the address and the document name when there's room, else in the top-right
+  // corner with the document name moved left of it; only on its own row when neither fits
+  doc.setFontSize(9.5);
+  const letterRight = x + Math.max(0, ...letter.map((t, i) => { doc.setFont("helvetica", i === 0 ? "bold" : "normal"); return doc.getTextWidth(t); }));
+  let cx = W - M - 38, titleW = 76;
+  let place: "gap" | "corner" | "below" | null = null, corner = { w: 0, h: 0 };
+  if (project) {
+    const ratio = project.w / project.h;
+    if (cx - 42 - (letterRight + 8) >= 28) place = "gap";
+    else {
+      let h = 26, w = h * ratio;
+      if (w > 34) { w = 34; h = w / ratio; }
+      const left = letterRight + 6, right = W - M - w - 5;
+      doc.setFont("helvetica", "bold"); doc.setFontSize(21);
+      if (right - left >= doc.getTextWidth(kind) + 2) { place = "corner"; corner = { w, h }; cx = (left + right) / 2; titleW = right - left; }
+      else place = "below";
+    }
+  }
+  // Document name, number and title
   doc.setFont("helvetica", "bold"); doc.setFontSize(21); doc.text(kind, cx, 17, { align: "center" });
   doc.setFont("helvetica", "normal"); doc.setFontSize(10.5); doc.text(`Number: ${q.number}`, cx, 23, { align: "center" });
   doc.setFontSize(10);
-  const title = (doc.splitTextToSize(q.title, 76) as string[]).slice(0, 2);
+  const title = (doc.splitTextToSize(q.title, titleW) as string[]).slice(0, 2);
   doc.text(title, cx, 28.5, { align: "center" });
-  const headBottom = Math.max(13 + letter.length * 4.2, 28.5 + title.length * 4.2, 34) + 2;
+  const headBottom = Math.max(13 + letter.length * 4.2, 28.5 + title.length * 4.2, 34, place === "corner" ? 10 + corner.h + 2 : 0) + 2;
   // The company's own colour as a rule under the letterhead
   doc.setFillColor(...(brand.rule ?? brand.header)); doc.rect(M, headBottom, W - 2 * M, 1.2, "F");
 
   doc.setDrawColor(...line); doc.setLineWidth(0.25);
-  // Client / Ship to boxes (under the build's project logo, when it has one)
   let y = headBottom + 5;
-  if (project) {
-    // In the letterhead, between the company's address and the document name, when there's room;
-    // else on its own under the rule
-    doc.setFontSize(9.5);
-    const letterRight = x + Math.max(...letter.map((t, i) => { doc.setFont("helvetica", i === 0 ? "bold" : "normal"); return doc.getTextWidth(t); }));
+  if (project && place === "gap") {
     const gapLeft = letterRight + 8, gapRight = cx - 42, boxH = headBottom - 12;
-    if (gapRight - gapLeft >= 28) {
-      const ratio = project.w / project.h, h = Math.min(boxH, (gapRight - gapLeft) / ratio), w = h * ratio;
-      drawProjectLogo(doc, project, gapLeft + (gapRight - gapLeft + w) / 2, 10 + (boxH - h) / 2, w, h);
-    } else {
-      const ph = drawProjectLogo(doc, project, W - M, headBottom + 4, 60, 20);
-      y = headBottom + 4 + ph + 5;
-    }
+    const ratio = project.w / project.h, h = Math.min(boxH, (gapRight - gapLeft) / ratio), w = h * ratio;
+    drawProjectLogo(doc, project, gapLeft + (gapRight - gapLeft + w) / 2, 10 + (boxH - h) / 2, w, h);
+  } else if (project && place === "corner") {
+    drawProjectLogo(doc, project, W - M, 10 + (headBottom - 12 - corner.h) / 2, corner.w, corner.h);
+  } else if (project && place === "below") {
+    const ph = drawProjectLogo(doc, project, W - M, headBottom + 4, 60, 20);
+    y = headBottom + 4 + ph + 5;
   }
   const half = (W - 2 * M - 6) / 2;
   const client = q.client ? [q.client.billingName ?? q.client.name, q.client.billingAddress ?? q.client.address, q.client.billingEmail].filter(Boolean).join("\n") : "";

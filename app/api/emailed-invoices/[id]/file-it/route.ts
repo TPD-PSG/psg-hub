@@ -3,6 +3,8 @@
 //   po:       against a workshop purchase order; if the PO is for a job, its net goes on the job's costs
 //   job:      straight onto a job's costs (no PO)
 //   budget:   it's already been filed on a show budget's spend item (the matcher did that); record where
+//   split:    across several of overheads, jobs, POs and show budget lines (16 Dec 2026): parts [{ kind, net,
+//             jobId | purchaseOrderId | lineId, category }] adding up to the net; Finance approves paying it
 //   freelancer: against one of their bookings: a rentals hire ticks off their crew pay in Rentals & Crew;
 //             a show booking has already been filed on that show's budget by the matcher (expenseId)
 // Whichever it is, it also goes on Purchase invoices as something to pay, waiting for its budget owner
@@ -25,6 +27,9 @@ import { bookOfEntity, checkNominal, supplierNominal } from "@/lib/nominalCodes"
 import { askForApproval, ownerOfJob, ownerOfPo, ownerOfShow, type Owner } from "@/lib/purchaseApproval";
 import type { Prisma } from "@prisma/client";
 import { pushInvoiceExpenses, type ExpenseTarget } from "@/lib/invoiceExpenses";
+import { loadFile, saveFile } from "@/lib/storage";
+import { phaseFor } from "@/lib/invoiceMatchCore";
+import { afterBudgetChange } from "@/lib/budgetAlerts";
 
 type Ctx = { params: Promise<{ id: string }> };
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -109,6 +114,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   })).id;
   };
   let billId: number | null = null;
+  let budgetsTouched: number[] = [];
   // A freelancer's invoice: where its expense lines go once it's filed (11 Dec 2026)
   let expensesTo: ExpenseTarget | null = null;
 
@@ -150,6 +156,40 @@ export async function POST(req: NextRequest, ctx: Ctx) {
         const n = await tx.emailedInvoice.updateMany({ where: claim, data: { ...done, jobCostId: cost.id, companyInvoiceId: billId, filedNote: `Job ${job.number} costs · ${fmtMoney(net)} net` } });
         if (n.count !== 1) throw new Error("taken");
       });
+    } else if (as === "split") {
+      const parts = await readSplit(b.parts, net, vat, category);
+      if ("error" in parts) return NextResponse.json({ error: parts.error }, { status: 400 });
+      // each show budget part gets its own copy of the invoice, as the matcher files one
+      const budgetParts = parts.filter(x => x.kind === "budget");
+      const buf = budgetParts.length ? await loadFile(inv.fileKey, inv.file) : null;
+      const copies = buf ? await Promise.all(budgetParts.map(() => saveFile("spend-documents", inv.name, buf, inv.mime))) : [];
+      const said = parts.map(x => `${x.label} ${fmtMoney(x.net)}`).join(" · ");
+      await prisma.$transaction(async tx => {
+        billId = await bill(tx, { ...nobody, forWhat: `Split: ${said}` });
+        let copy = 0;
+        for (const x of parts) {
+          let jobCostId: number | null = null, expenseId: number | null = null;
+          if (x.jobId) jobCostId = (await tx.jobCost.create({ data: { ...costLine(x.jobId, x.poNumber ?? undefined), amount: x.net, category: x.category } })).id;
+          if (x.kind === "budget" && x.line) {
+            const gross = r2(x.net + x.vat);
+            const exp = await tx.expense.create({ data: {
+              budgetLineId: x.line.id, description: `${what}${inv.summary ? ` · ${inv.summary}` : ""} (part of a split invoice)`.slice(0, 300), supplier: inv.supplier, poNumber: inv.poNumber,
+              phase: phaseFor(inv.issueDate?.toISOString().slice(0, 10) ?? null, x.line.start, x.line.end), spent: gross, committed: x.net,
+              paymentDue: inv.dueDate,
+            } });
+            const c = copies[copy++];
+            await tx.spendDocument.create({ data: {
+              expenseId: exp.id, type: "invoice", name: inv.name, mime: inv.mime, file: c?.base64 ?? "", fileKey: c?.key ?? null,
+              invoiceDate: inv.dueDate, invoiceAmount: gross, invoiceNet: x.net, invoiceNumber: inv.invoiceNumber,
+            } });
+            expenseId = exp.id;
+          }
+          await tx.emailedInvoiceSplit.create({ data: { emailedInvoiceId: inv.id, kind: x.kind, net: x.net, vat: x.vat, label: x.label, jobId: x.jobId, purchaseOrderId: x.poId, jobCostId, expenseId } });
+        }
+        const n = await tx.emailedInvoice.updateMany({ where: claim, data: { ...done, companyInvoiceId: billId, filedNote: `Split: ${said}`.slice(0, 300) } });
+        if (n.count !== 1) throw new Error("taken");
+      });
+      budgetsTouched = [...new Set(budgetParts.map(x => x.line!.productionId))];
     } else if (as === "freelancer") {
       const crewId = intOf(b.crewId);
       const crew = crewId ? await prisma.crew.findUnique({ where: { id: crewId }, select: { id: true, name: true } }) : null;
@@ -207,6 +247,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     if (e instanceof Error && e.message === "taken") return NextResponse.json({ error: "Someone else has just dealt with it. Reload the list." }, { status: 409 });
     throw e;
   }
+  for (const pid of budgetsTouched) await afterBudgetChange(pid).catch(e => console.error("[file-it] budget", e instanceof Error ? e.message : e));
   // Their expense lines go to Crew expenses, to be checked there
   const pushed = expensesTo ? await pushInvoiceExpenses(inv.id, expensesTo, who.userId).catch(e => { console.error("[file-it] expenses", e instanceof Error ? e.message : e); return null; }) : null;
   if (pushed && (pushed.added || pushed.linked)) {
@@ -227,4 +268,46 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   if (billId) await askForApproval(billId).catch(e => console.error("[file-it] approval", e instanceof Error ? e.message : e));
   const out = await prisma.emailedInvoice.findUniqueOrThrow({ where: { id: inv.id }, select: INVOICE_SELECT });
   return NextResponse.json({ invoice: invoiceOut(out), addedSupplier: added, expenses: pushed }, { status: 201 });
+}
+
+type SplitPart = {
+  kind: "overhead" | "job" | "po" | "budget"; net: number; vat: number; label: string; category: string;
+  jobId: number | null; poId: number | null; poNumber: string | null;
+  line: { id: number; productionId: number; start: string | null; end: string | null } | null;
+};
+/** The parts of a split invoice, checked: each a real place with an amount, together the invoice's net. VAT is
+ *  shared in proportion (the last part takes the pennies). */
+async function readSplit(raw: unknown, net: number, vat: number, defaultCategory: string): Promise<SplitPart[] | { error: string }> {
+  const list = Array.isArray(raw) ? (raw as Record<string, unknown>[]).slice(0, 30) : [];
+  if (list.length < 2) return { error: "Split it into two parts or more" };
+  const out: SplitPart[] = [];
+  for (const [i, p] of list.entries()) {
+    const n = typeof p?.net === "number" ? r2(p.net) : typeof p?.net === "string" ? r2(Number(p.net.replace(/[£,\s]/g, ""))) : NaN;
+    if (!Number.isFinite(n) || n === 0) return { error: `Part ${i + 1} needs an amount` };
+    const category = typeof p.category === "string" && COST_CATEGORIES.includes(p.category) ? p.category : defaultCategory;
+    const base = { net: n, vat: 0, category, jobId: null, poId: null, poNumber: null, line: null };
+    if (p.kind === "overhead") out.push({ ...base, kind: "overhead", label: "Company overheads" });
+    else if (p.kind === "job") {
+      const id = intOf(p.jobId);
+      const job = id ? await prisma.job.findUnique({ where: { id }, select: { id: true, number: true } }) : null;
+      if (!job) return { error: `Pick the job for part ${i + 1}` };
+      out.push({ ...base, kind: "job", jobId: job.id, label: `Job ${job.number} costs` });
+    } else if (p.kind === "po") {
+      const id = intOf(p.purchaseOrderId);
+      const po = id ? await prisma.purchaseOrder.findUnique({ where: { id }, select: { id: true, number: true, status: true, jobId: true, job: { select: { number: true } } } }) : null;
+      if (!po) return { error: `Pick the purchase order for part ${i + 1}` };
+      if (po.status === "cancelled") return { error: `${po.number} was cancelled: pick another for part ${i + 1}` };
+      out.push({ ...base, kind: "po", poId: po.id, poNumber: po.number, jobId: po.jobId, label: `${po.number}${po.job ? ` · job ${po.job.number}` : ""}` });
+    } else if (p.kind === "budget") {
+      const id = intOf(p.lineId);
+      const line = id ? await prisma.budgetLine.findUnique({ where: { id }, select: { id: true, department: true, description: true, productionId: true, production: { select: { name: true, startDate: true, endDate: true } } } }) : null;
+      if (!line) return { error: `Pick the show budget line for part ${i + 1}` };
+      out.push({ ...base, kind: "budget", line: { id: line.id, productionId: line.productionId, start: line.production.startDate?.toISOString() ?? null, end: line.production.endDate?.toISOString() ?? null }, label: `${line.production.name} › ${line.department}: ${line.description}`.slice(0, 120) });
+    } else return { error: `Choose where part ${i + 1} goes` };
+  }
+  const sum = r2(out.reduce((a, x) => a + x.net, 0));
+  if (Math.abs(sum - net) > 0.005) return { error: `The parts come to ${fmtMoney(sum)}: they need to add up to the invoice's net, ${fmtMoney(net)}` };
+  let left = vat;
+  out.forEach((x, i) => { x.vat = i === out.length - 1 ? r2(left) : r2(vat * x.net / net); left = r2(left - x.vat); });
+  return out;
 }

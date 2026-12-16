@@ -25,6 +25,7 @@ export type PO = {
   supplierId: number | null; supplierName: string | null; supplier: (Opt & { email: string | null; phone: string | null }) | null;
   job: { id: number; number: string; title: string } | null; raisedBy: Opt | null; approvedBy: Opt | null; lines: Line[];
   emailedInvoices?: { id: number; invoiceNumber: string | null; net: number | null; gross: number | null }[];
+  invoiceSplits?: { id: number; net: number; emailedInvoice: { invoiceNumber: string | null } }[]; // its share of split invoices (16 Dec 2026)
 };
 export type MaterialsData = {
   space: SpaceTheme; limit: number; canApprove: boolean; isAdmin: boolean; me: number; canImport?: boolean; canPo?: boolean;
@@ -372,7 +373,7 @@ export default function Materials({ initial, start }: { initial: MaterialsData; 
                         </span>
                         <span className="flex items-center gap-2 shrink-0">
                           <span className="tabular-nums font-bold">{gbp(p.total)}</span>
-                          <span className="text-[11px] font-bold px-2 py-1" style={STATUS_TONE[p.status]}>{PO_STATUS[p.status] ?? p.status}{p.inSage ? " · in Sage" : ""}{p.emailedInvoices?.length ? " · invoiced" : ""}</span>
+                          <span className="text-[11px] font-bold px-2 py-1" style={STATUS_TONE[p.status]}>{PO_STATUS[p.status] ?? p.status}{p.inSage ? " · in Sage" : ""}{p.emailedInvoices?.length || p.invoiceSplits?.length ? " · invoiced" : ""}</span>
                         </span>
                       </button>
                       {isOpen && (
@@ -408,8 +409,8 @@ export default function Materials({ initial, start }: { initial: MaterialsData; 
                               : <span className="text-[13px]" style={{ color: "var(--tws-warn-ink)" }}>Waiting for {data.approverNames ?? "an admin or Finance"} to approve</span>)}
                             {p.status === "approved" && <button type="button" disabled={busy} onClick={() => act(p, "order")} style={{ ...btnSolid, padding: "6px 12px", fontSize: 13 }}>Mark ordered</button>}
                             {(p.status === "approved" || p.status === "ordered") && <button type="button" disabled={busy} onClick={() => act(p, "deliver")} style={{ ...btnLine, padding: "6px 12px", fontSize: 13 }}>Mark delivered</button>}
-                            {!!p.emailedInvoices?.length && (
-                              <span className="text-[13px]" style={muted}>Invoiced: {p.emailedInvoices.map(x => `${x.invoiceNumber ?? "no number"} (${x.net != null ? gbp(x.net) : "?"} net)`).join(", ")}</span>
+                            {!!(p.emailedInvoices?.length || p.invoiceSplits?.length) && (
+                              <span className="text-[13px]" style={muted}>Invoiced: {[...(p.emailedInvoices ?? []).map(x => `${x.invoiceNumber ?? "no number"} (${x.net != null ? gbp(x.net) : "?"} net)`), ...(p.invoiceSplits ?? []).map(x => `${x.emailedInvoice.invoiceNumber ?? "no number"} (${gbp(x.net)} net, part of a split)`)].join(", ")}</span>
                             )}
                             {p.status === "delivered" && canApprove && (
                               <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={p.inSage} onChange={e => act(p, "sage", { inSage: e.target.checked })} /> Entered in Sage</label>

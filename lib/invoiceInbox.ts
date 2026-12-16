@@ -5,14 +5,14 @@
 import { sameSupplier } from "./invoiceMatchCore.ts";
 
 export type MailboxKey = "finance" | "project" | "workshop";
-export type FileAs = "overhead" | "budget" | "po" | "job" | "freelancer";
+export type FileAs = "overhead" | "budget" | "po" | "job" | "freelancer" | "split";
 export const MAILBOXES: { key: MailboxKey; env: string; label: string; fileAs: FileAs }[] = [
   { key: "finance", env: "FINANCE_INVOICES_MAILBOX", label: "Overheads (finance@)", fileAs: "overhead" },
   // project.invoices@ gets show invoices, internal job invoices and freelancers' invoices: the kind is suggested
   { key: "project", env: "PROJECT_INVOICES_MAILBOX", label: "Projects (project.invoices@)", fileAs: "budget" },
   { key: "workshop", env: "WORKSHOP_INVOICES_MAILBOX", label: "Workshop (workshop.invoices@)", fileAs: "po" },
 ];
-export const FILE_AS_LABEL: Record<FileAs, string> = { overhead: "Company overhead", budget: "Show budget", po: "Purchase order", job: "Job costs", freelancer: "Freelancer" };
+export const FILE_AS_LABEL: Record<FileAs, string> = { overhead: "Company overhead", budget: "Show budget", po: "Purchase order", job: "Job costs", freelancer: "Freelancer", split: "Split it" };
 export const isMailbox = (s: unknown): s is MailboxKey => MAILBOXES.some(m => m.key === s);
 export const isFileAs = (s: unknown): s is FileAs => typeof s === "string" && s in FILE_AS_LABEL;
 export const defaultFileAs = (m: string): FileAs => MAILBOXES.find(x => x.key === m)?.fileAs ?? "overhead";

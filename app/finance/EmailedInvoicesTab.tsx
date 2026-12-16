@@ -22,7 +22,7 @@ type Inv = {
 type Box = { key: MailboxKey; label: string; on: boolean; waiting: number };
 type CrewOpt = { id: number; name: string; email: string | null };
 type Detail = {
-  invoice: Inv; suggestedAs: FileAs; suggestedJobId: number | null; supplierNominal?: string | null; supplierTwsNominal?: string | null; suggestedPos: PoPick[]; pos: PoOption[]; jobs: { id: number; number: string; title: string }[];
+  invoice: Inv; suggestedAs: FileAs; suggestedJobId: number | null; supplierNominal?: string | null; supplierTwsNominal?: string | null; suggestedPos: PoPick[]; pos: PoOption[]; jobs: { id: number; number: string; title: string }[]; lines?: { id: number; label: string }[];
   crew: CrewOpt | null; bookings: Booking[]; crewList: CrewOpt[];
   expenses: InvExpenses | null;
 };
@@ -30,7 +30,12 @@ type Detail = {
 type InvExpenseLine = { kind: "train" | "mileage" | "other"; description: string; date: string | null; miles: number | null; amount: number | null; pay: number | null; differs: number | null; addedId?: number | null };
 type InvExpenses = { read: boolean; canRead: boolean; mileRate: number; lines: InvExpenseLine[] };
 // Which choices each mailbox offers, most likely first
-const CHOICES: Record<MailboxKey, FileAs[]> = { finance: ["overhead", "po", "job", "budget"], project: ["budget", "job", "freelancer", "po", "overhead"], workshop: ["po", "job", "overhead", "budget"] };
+const CHOICES: Record<MailboxKey, FileAs[]> = { finance: ["overhead", "po", "job", "budget", "split"], project: ["budget", "job", "freelancer", "po", "overhead", "split"], workshop: ["po", "job", "overhead", "budget", "split"] };
+// Split it (16 Dec 2026, Toby): one invoice across several of these, each with its share of the net
+type SplitKind = "job" | "po" | "budget" | "overhead";
+type SplitRow = { kind: SplitKind; ref: string; net: string; category: string };
+const SPLIT_KINDS: [SplitKind, string][] = [["job", "Job costs"], ["po", "Purchase order"], ["budget", "Show budget"], ["overhead", "Company overhead"]];
+const newRow = (): SplitRow => ({ kind: "job", ref: "", net: "", category: "Materials" });
 type Fields = { supplier: string; invoiceNumber: string; poNumber: string; issueDate: string; dueDate: string; net: string; vat: string; gross: string; summary: string };
 
 const inp = "w-full rounded px-2.5 py-1.5 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
@@ -275,6 +280,8 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
   const [poSearch, setPoSearch] = useState("");
   const [matchFile, setMatchFile] = useState<File | null>(null);
   const [category, setCategory] = useState("Materials");
+  const [parts, setParts] = useState<SplitRow[]>(() => [newRow(), newRow()]);
+  const setPart = (i: number, p: Partial<SplitRow>) => setParts(l => l.map((x, j) => (j === i ? { ...x, ...p } : x)));
   const [nominalCode, setNominalCode] = useState<string | null>(null);
   const [crewId, setCrewId] = useState<number | null>(null);
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -324,6 +331,12 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
     return (d?.pos ?? []).filter(p => !sugg.has(p.id) && (!w.length || w.every(x => `${p.number} ${p.supplier ?? ""} ${p.jobLabel ?? ""} ${p.forLabel ?? ""}`.toLowerCase().includes(x)))).slice(0, 50);
   }, [d, poSearch]);
   const booking = bookings.find(x => x.key === bookingKey) ?? null;
+  // Split it: what's shared out so far against the invoice's net
+  const money = (v: string) => { const n = Number(v.replace(/[£,\s]/g, "")); return v.trim() && Number.isFinite(n) ? Math.round(n * 100) / 100 : null; };
+  const invNet = f ? money(f.net) ?? (money(f.gross) != null ? Math.round(((money(f.gross) ?? 0) - (money(f.vat) ?? 0)) * 100) / 100 : null) : null;
+  const shared = Math.round(parts.reduce((a, x) => a + (money(x.net) ?? 0), 0) * 100) / 100;
+  const splitLeft = invNet != null ? Math.round((invNet - shared) * 100) / 100 : null;
+  const splitReady = parts.length >= 2 && parts.every(x => money(x.net) && (x.kind === "overhead" || x.ref)) && splitLeft === 0;
   // Expense lines read from the invoice that aren't claims yet: they're part of what the invoice should come to
   const readExp = (d?.expenses?.lines ?? []).filter(l => !l.addedId).reduce((a, l) => a + (l.pay ?? 0), 0);
   async function pickCrew(id: number | null) {
@@ -347,7 +360,8 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
     setBusy("filing"); setError("");
     try {
       if (!(await save())) return;
-      const res = await fetch(`/api/emailed-invoices/${id}/file-it`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ as, purchaseOrderId: poId, jobId, category, crewId, booking: bookingKey, nominalCode, ...(as === "freelancer" ? {} : supplierChoice), entityId, ...extra, confirmDuplicate }) });
+      const res = await fetch(`/api/emailed-invoices/${id}/file-it`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ as, purchaseOrderId: poId, jobId, category,
+        ...(as === "split" ? { parts: parts.map(x => ({ kind: x.kind, net: money(x.net), category: x.category, ...(x.kind === "job" ? { jobId: Number(x.ref) } : x.kind === "po" ? { purchaseOrderId: Number(x.ref) } : x.kind === "budget" ? { lineId: Number(x.ref) } : {}) })) } : {}), crewId, booking: bookingKey, nominalCode, ...(as === "freelancer" ? {} : supplierChoice), entityId, ...extra, confirmDuplicate }) });
       const j = await res.json().catch(() => ({}));
       if (res.status === 409 && j.duplicate) {
         setBusy("");
@@ -547,11 +561,60 @@ function InvoicePanel({ id, onClose, onDone }: { id: number; onClose: () => void
                     blankLabel={entities.find(e => e.id === entityId)?.sageBook === "tws" ? (d?.supplierTwsNominal ? `The supplier's TWS code: ${d.supplierTwsNominal}` : "TWS Sage's purchase default") : d?.supplierNominal ? `The supplier's code: ${d.supplierNominal}` : "Sage's purchase default"} className={inp} style={inpStyle} />
                 </label>
                 {as === "budget" && <p className="text-xs" style={muted}>Reads it against every live show&apos;s budget and suggests the line and spend item.</p>}
+                {as === "split" && (
+                  <div className="space-y-2" role="group" aria-label="Split the invoice">
+                    <p className="text-xs" style={muted}>Share its net between jobs, POs, show budgets and overheads. VAT is shared in the same proportion. The supplier is still paid once, and Finance approves it.</p>
+                    {parts.map((x, i) => {
+                      const costType = x.kind === "job" || (x.kind === "po" && d.pos.find(p => String(p.id) === x.ref)?.jobId);
+                      return (
+                        <div key={i} className="rounded border p-2 space-y-1.5" style={{ borderColor: "var(--psg-card-border)" }}>
+                          <div className="flex flex-wrap gap-1.5 items-center">
+                            <select aria-label={`Part ${i + 1}: where it goes`} className={inp} style={{ ...inpStyle, width: "auto" }} value={x.kind} onChange={e => setPart(i, { kind: e.target.value as SplitKind, ref: "" })}>
+                              {SPLIT_KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                            </select>
+                            <input aria-label={`Part ${i + 1}: net amount`} inputMode="decimal" className={inp} style={{ ...inpStyle, width: 120 }} placeholder="Net £" value={x.net} onChange={e => setPart(i, { net: e.target.value })} />
+                            {splitLeft != null && splitLeft !== 0 && !money(x.net) && <button type="button" onClick={() => setPart(i, { net: splitLeft.toFixed(2) })} className="text-xs text-blue-400">Use the {fmtMoney(splitLeft)} left</button>}
+                            {parts.length > 2 && <button type="button" onClick={() => setParts(l => l.filter((_, j) => j !== i))} className="text-xs ml-auto" style={muted}>Remove</button>}
+                          </div>
+                          {x.kind === "job" && (
+                            <select aria-label={`Part ${i + 1}: job`} className={inp} style={inpStyle} value={x.ref} onChange={e => setPart(i, { ref: e.target.value })}>
+                              <option value="">Choose the job…</option>
+                              {d.jobs.map(j => <option key={j.id} value={j.id}>{j.number} {j.title}</option>)}
+                            </select>
+                          )}
+                          {x.kind === "po" && (
+                            <select aria-label={`Part ${i + 1}: purchase order`} className={inp} style={inpStyle} value={x.ref} onChange={e => setPart(i, { ref: e.target.value })}>
+                              <option value="">Choose the purchase order…</option>
+                              {d.pos.map(p => <option key={p.id} value={p.id}>{p.number}{p.forLabel ? ` · ${p.forLabel}` : ""} · {p.supplier ?? "no supplier"}</option>)}
+                            </select>
+                          )}
+                          {x.kind === "budget" && (
+                            <select aria-label={`Part ${i + 1}: show budget line`} className={inp} style={inpStyle} value={x.ref} onChange={e => setPart(i, { ref: e.target.value })}>
+                              <option value="">Choose the show and budget line…</option>
+                              {(d.lines ?? []).map(l => <option key={l.id} value={l.id}>{l.label}</option>)}
+                            </select>
+                          )}
+                          {costType && (
+                            <select aria-label={`Part ${i + 1}: cost type`} className={inp} style={{ ...inpStyle, width: "auto" }} value={x.category} onChange={e => setPart(i, { category: e.target.value })}>
+                              {COST_CATEGORIES.map(c => <option key={c}>{c}</option>)}
+                            </select>
+                          )}
+                        </div>
+                      );
+                    })}
+                    <div className="flex flex-wrap gap-3 items-center text-xs">
+                      <button type="button" onClick={() => setParts(l => [...l, newRow()])} className="text-blue-400">+ Add a part</button>
+                      <span style={{ color: splitLeft === 0 ? "rgb(74,222,128)" : "#fbbf24" }}>
+                        {invNet == null ? "Fill in the invoice's net first" : `${fmtMoney(shared)} of ${fmtMoney(invNet)} shared out${splitLeft ? ` · ${fmtMoney(Math.abs(splitLeft))} ${splitLeft > 0 ? "left" : "too much"}` : ""}`}
+                      </span>
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex flex-wrap gap-2 items-center">
                   {as === "budget" || (as === "freelancer" && booking?.kind === "show")
                     ? <button type="button" disabled={!!busy || !entityId || (as === "freelancer" && !booking)} onClick={startMatch} className="text-white px-4 py-2 rounded text-sm font-medium disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{busy ? "Loading…" : as === "freelancer" && booking ? `Match to ${booking.label}'s budget` : "Match to a show budget"}</button>
-                    : <button type="button" disabled={!!busy || !entityId || (as === "po" && !poId) || (as === "job" && !jobId) || (as === "freelancer" && !booking)} onClick={() => fileIt()} className="text-white px-4 py-2 rounded text-sm font-medium disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{busy === "filing" ? "Filing…" : "File it"}</button>}
+                    : <button type="button" disabled={!!busy || !entityId || (as === "po" && !poId) || (as === "job" && !jobId) || (as === "freelancer" && !booking) || (as === "split" && !splitReady)} onClick={() => fileIt()} className="text-white px-4 py-2 rounded text-sm font-medium disabled:opacity-50" style={{ backgroundColor: "var(--psg-blue)" }}>{busy === "filing" ? "Filing…" : "File it"}</button>}
                   {dirty && <button type="button" onClick={() => void save()} className="text-xs px-3 py-1.5 rounded border text-white" style={{ borderColor: "var(--psg-card-border)" }}>Save details</button>}
                   {aside == null
                     ? <button type="button" onClick={() => setAside("")} className="text-xs ml-auto" style={muted}>Set aside…</button>

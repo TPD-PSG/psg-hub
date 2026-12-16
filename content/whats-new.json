@@ -80,6 +80,14 @@
   "summary": "PSG Apps now has a Dev schedule: apps down the side and weeks across, showing who gets the development time each week. A solid block is planned and a dashed block is pencilled in. Click a square to book a week, drag a block to move it, or close a whole week (a holiday, say). All apps shows this week's dev focus and the next PSG Hub freeze. From the same page you can set up a PSG Hub notice, such as \"emergency fixes only, 4–17 Jan\", with what still counts as an emergency. It shows as a band on Hub Home and the help pages for everyone from its start date, and posts to the Teams channels on its first day."
  },
  {
+  "key": "emailed-invoice-split",
+  "shippedAt": "2026-12-19T03:41:00.000Z",
+  "area": "hub",
+  "link": "/finance",
+  "title": "Split an emailed-in invoice",
+  "summary": "On Finance, Emailed in, choose Split it to share one invoice between jobs, purchase orders, show budget lines and company overheads, each with its own net amount. VAT is shared the same way. Each job gets its share as a cost, each show budget a spend item with the invoice attached, and each PO counts only its share as invoiced. The supplier is still paid once, and Finance approves it."
+ },
+ {
   "key": "job-cost-labour",
   "shippedAt": "2026-12-19T03:39:00.000Z",
   "area": "hub",

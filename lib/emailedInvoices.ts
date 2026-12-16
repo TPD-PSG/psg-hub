@@ -50,6 +50,8 @@ export async function poOptions(): Promise<PoOption[]> {
       job: { select: { number: true, title: true } }, production: { select: { name: true } }, lines: { select: { quantity: true, unitCost: true } },
       // the expense part (crew expense claims paid on it) isn't on the PO: labour only (11 Dec 2026)
       emailedInvoices: { where: { status: "filed" }, orderBy: { id: "asc" }, select: { id: true, invoiceNumber: true, issueDate: true, receivedAt: true, net: true, gross: true, vat: true, crewExpenses: { select: { amount: true } } } },
+      // its share of invoices split across several things (16 Dec 2026)
+      invoiceSplits: { where: { emailedInvoice: { status: "filed" } }, orderBy: { id: "asc" }, select: { net: true, emailedInvoice: { select: { id: true, invoiceNumber: true, issueDate: true, receivedAt: true } } } },
     },
     orderBy: { id: "desc" }, take: 1500,
   });
@@ -62,11 +64,11 @@ export async function poOptions(): Promise<PoOption[]> {
     id: p.id, number: p.number, status: p.status, jobId: p.jobId, jobLabel: p.job ? `${p.job.number} ${p.job.title}` : null, forLabel: forLabel(p),
     supplier: p.supplier?.name ?? p.supplierName ?? null,
     total: r2(p.lines.reduce((a, l) => a + l.quantity * l.unitCost, 0)),
-    invoiced: r2(p.emailedInvoices.reduce((a, i) => a + (i.net ?? (i.gross != null ? i.gross - (i.vat ?? 0) : 0)) - i.crewExpenses.reduce((x, c) => x + c.amount, 0), 0)),
-    allocations: p.emailedInvoices.map(i => {
+    invoiced: r2(p.emailedInvoices.reduce((a, i) => a + (i.net ?? (i.gross != null ? i.gross - (i.vat ?? 0) : 0)) - i.crewExpenses.reduce((x, c) => x + c.amount, 0), 0) + p.invoiceSplits.reduce((a, s) => a + s.net, 0)),
+    allocations: [...p.emailedInvoices.map(i => {
       const net = r2(i.net ?? (i.gross != null ? i.gross - (i.vat ?? 0) : 0)), expenses = r2(i.crewExpenses.reduce((x, c) => x + c.amount, 0));
       return { id: i.id, invoiceNumber: i.invoiceNumber, date: (i.issueDate ?? i.receivedAt).toISOString().slice(0, 10), net, expenses, onPo: r2(net - expenses) };
-    }),
+    }), ...p.invoiceSplits.map(s => ({ id: s.emailedInvoice.id, invoiceNumber: s.emailedInvoice.invoiceNumber, date: (s.emailedInvoice.issueDate ?? s.emailedInvoice.receivedAt).toISOString().slice(0, 10), net: r2(s.net), expenses: 0, onPo: r2(s.net) }))],
   }));
 }
 

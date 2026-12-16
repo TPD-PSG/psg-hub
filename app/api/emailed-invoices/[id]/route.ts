@@ -20,7 +20,7 @@ export async function GET(_: NextRequest, ctx: Ctx) {
   const inv = id ? await prisma.emailedInvoice.findUnique({ where: { id }, select: INVOICE_SELECT }) : null;
   if (!inv) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const extra = await prisma.emailedInvoice.findUniqueOrThrow({ where: { id: inv.id }, select: { crewId: true, expenseLines: true } });
-  const [pos, jobs, crewList, matched] = await Promise.all([
+  const [pos, jobs, crewList, matched, budgetLines] = await Promise.all([
     poOptions(),
     prisma.job.findMany({ where: { status: "active" }, select: { id: true, number: true, title: true }, orderBy: { id: "desc" }, take: 400 }),
     // Freelancers: only project.invoices@ invoices are offered the crew list
@@ -28,6 +28,12 @@ export async function GET(_: NextRequest, ctx: Ctx) {
     inv.mailbox !== "project" ? null
       : extra.crewId ? prisma.crew.findUnique({ where: { id: extra.crewId }, select: { id: true, name: true, email: true, company: true } })
       : findCrew(inv.fromAddress, inv.supplier, inv.fromName),
+    // Split it (16 Dec 2026): the budget lines of shows still running, for a part on a show budget
+    prisma.budgetLine.findMany({
+      where: { production: { archived: false, status: { not: "closed" } } },
+      select: { id: true, department: true, description: true, production: { select: { name: true } } },
+      orderBy: [{ productionId: "desc" }, { department: "asc" }, { id: "asc" }], take: 3000,
+    }),
   ]);
   // The supplier's default nominal code, if the name matches one supplier
   const party = inv.supplier ? await resolveParty("purchase", inv.supplier) : null;
@@ -50,6 +56,7 @@ export async function GET(_: NextRequest, ctx: Ctx) {
     // Only POs with something left to invoice (11 Dec 2026)
     pos: pos.filter(p => p.status !== "cancelled" && hasRoom(p)).slice(0, 600),
     jobs,
+    lines: budgetLines.map(l => ({ id: l.id, label: `${l.production.name} › ${l.department}: ${l.description}` })),
   });
 }
 

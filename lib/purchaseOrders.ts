@@ -100,6 +100,8 @@ export const PO_INCLUDE = {
   approvedBy: { select: { id: true, name: true } },
   // Supplier invoices filed against it from the workshop invoice mailbox (5 Dec 2026)
   emailedInvoices: { where: { status: "filed" }, select: { id: true, invoiceNumber: true, net: true, gross: true }, orderBy: { id: "asc" as const } },
+  // its share of invoices split across several things (16 Dec 2026)
+  invoiceSplits: { where: { emailedInvoice: { status: "filed" } }, select: { id: true, net: true, emailedInvoice: { select: { invoiceNumber: true } } }, orderBy: { id: "asc" as const } },
 };
 
 /**

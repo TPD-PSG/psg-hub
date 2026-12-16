@@ -154,6 +154,30 @@ export default () => run("emailed-invoices", async ({ db, users, login, results 
     d = await json(r);
     ok(r.status === 201 && d.invoice.filedNote.startsWith("EI test show › LX: Hire › Moving lights"), "it records which show, line and item it went on");
 
+    // Split it (16 Dec 2026): one invoice across a job, a PO, a show budget line and overheads
+    const sp = await mk({ mailbox: "workshop", supplier: "EI Test Split Co", invoiceNumber: "SP-1", net: 300, vat: 60, gross: 360 });
+    made.inv.push(sp.id);
+    const spParts = [{ kind: "job", jobId: made.job.id, net: 100, category: "Labour" }, { kind: "po", purchaseOrderId: made.po.id, net: 50 }, { kind: "budget", lineId: line.id, net: 120 }, { kind: "overhead", net: 30 }];
+    ok((await send(a, `/api/emailed-invoices/${sp.id}/file-it`, "POST", { entityId: ENT, as: "split", parts: [spParts[0]] })).status === 400, "a split needs two parts or more");
+    r = await send(a, `/api/emailed-invoices/${sp.id}/file-it`, "POST", { entityId: ENT, as: "split", parts: spParts.map((x, i) => (i === 3 ? { ...x, net: 29 } : x)) });
+    ok(r.status === 400 && /add up/.test((await json(r)).error), "the parts have to add up to the net");
+    ok((await send(a, `/api/emailed-invoices/${sp.id}/file-it`, "POST", { entityId: ENT, as: "split", parts: spParts.map((x, i) => (i === 0 ? { ...x, jobId: null } : x)) })).status === 400, "each part has to say where it goes");
+    await db.purchaseOrderLine.updateMany({ where: { poId: made.po.id }, data: { unitCost: 100 } }); // room left on it, so it's offered
+    const poBefore = (await json(await a(`/api/emailed-invoices/${sp.id}`))).pos.find(p => p.id === made.po.id)?.invoiced;
+    r = await send(a, `/api/emailed-invoices/${sp.id}/file-it`, "POST", { entityId: ENT, as: "split", parts: spParts });
+    d = await json(r);
+    const splits = await db.emailedInvoiceSplit.findMany({ where: { emailedInvoiceId: sp.id }, orderBy: { id: "asc" } });
+    ok(r.status === 201 && d.invoice.filedAs === "split" && splits.length === 4 && Math.abs(splits.reduce((x, y) => x + y.vat, 0) - 60) < 0.001 && splits[0].vat === 20, "it's filed in four parts, VAT shared the same way");
+    const spCosts = await db.jobCost.findMany({ where: { id: { in: splits.map(x => x.jobCostId).filter(Boolean) } } });
+    ok(spCosts.length === 2 && spCosts.some(c => c.amount === 100 && c.category === "Labour") && spCosts.some(c => c.amount === 50), "the job and the PO's job each get their share as a cost");
+    const spExp = await db.expense.findUnique({ where: { id: splits[2].expenseId }, include: { documents: true } });
+    ok(spExp?.budgetLineId === line.id && spExp.spent === 144 && spExp.committed === 120 && spExp.documents.length === 1, "the show budget gets a spend item for its share, with the invoice attached");
+    const spBill = await db.companyInvoice.findUnique({ where: { id: d.invoice.companyInvoiceId ?? (await db.emailedInvoice.findUnique({ where: { id: sp.id } })).companyInvoiceId } });
+    ok(spBill?.netAmount === 300 && spBill.approverId == null && !spBill.jobId, "the supplier is paid once, for the whole invoice, with Finance approving");
+    const poAfter = (await json(await a(`/api/emailed-invoices/${sp.id}`))).pos.find(p => p.id === made.po.id)?.invoiced ?? 0;
+    ok(poBefore != null && Math.abs(poAfter - poBefore - 50) < 0.001, "the PO counts only its share as invoiced");
+    await db.purchaseOrderLine.updateMany({ where: { poId: made.po.id }, data: { unitCost: 40 } });
+
     // Freelancers (project.invoices@): matched to the crew list, filed against a booking
     made.crew = await db.crew.create({ data: { name: "EI Test Freelancer", discipline: "LX", email: "ei-freelancer@example.test" } });
     made.hire = await db.rentalHire.create({ data: { number: "H-2099-951", title: "EI test gig", entityId: made.entity.id, outDate: new Date(), returnDate: new Date() } });

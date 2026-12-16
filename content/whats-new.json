@@ -80,6 +80,14 @@
   "summary": "PSG Apps now has a Dev schedule: apps down the side and weeks across, showing who gets the development time each week. A solid block is planned and a dashed block is pencilled in. Click a square to book a week, drag a block to move it, or close a whole week (a holiday, say). All apps shows this week's dev focus and the next PSG Hub freeze. From the same page you can set up a PSG Hub notice, such as \"emergency fixes only, 4–17 Jan\", with what still counts as an emergency. It shows as a band on Hub Home and the help pages for everyone from its start date, and posts to the Teams channels on its first day."
  },
  {
+  "key": "nominal-scroll-phone",
+  "shippedAt": "2026-12-19T03:29:00.000Z",
+  "area": "hub",
+  "link": "/finance",
+  "title": "Emailed-in invoices work on a phone, and the Help Desk board fills the window",
+  "summary": "On a phone, an emailed-in invoice now opens at the width of the screen, so the nominal code and the rest of its form are no longer off the edge. The Sage nominal codes list also scrolls with the page on a phone, and the Help Desk board's five columns stretch across the whole window."
+ },
+ {
   "key": "more-pages-full-width",
   "shippedAt": "2026-12-19T03:28:00.000Z",
   "area": "hub",

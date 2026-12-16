@@ -182,15 +182,15 @@ export default function EmailedInvoicesTab({ onFiled }: { onFiled?: () => void }
 
       {shown.length > 0 && (
         <div className="rounded-lg border overflow-x-auto" style={card}>
-          <table className="w-full text-sm min-w-[720px]">
+          <table className="w-full text-sm sm:min-w-[720px]">{/* fits a phone: the opened invoice's form was off the edge (16 Dec 2026, help desk #7) */}
             <thead>
               <tr className="text-left text-xs" style={muted}>
                 {view === "waiting" && <th className="pl-3 py-2 w-8"><input type="checkbox" aria-label="Tick all showing" checked={shown.length > 0 && shown.every(i => ticked.has(i.id))} onChange={e => setTicked(e.target.checked ? new Set(shown.map(i => i.id)) : new Set())} /></th>}
-                <th className="px-3 py-2 font-medium">{view === "waiting" ? "Received" : "Done"}</th>
+                <th className="hidden sm:table-cell px-3 py-2 font-medium">{view === "waiting" ? "Received" : "Done"}</th>
                 <th className="px-3 py-2 font-medium">From</th>
                 <th className="px-3 py-2 font-medium">Invoice</th>
                 <th className="px-3 py-2 font-medium text-right">Gross</th>
-                <th className="px-3 py-2 font-medium">{view === "waiting" ? "Mailbox" : "Went to"}</th>
+                <th className="hidden sm:table-cell px-3 py-2 font-medium">{view === "waiting" ? "Mailbox" : "Went to"}</th>
               </tr>
             </thead>
             <tbody>
@@ -199,16 +199,16 @@ export default function EmailedInvoicesTab({ onFiled }: { onFiled?: () => void }
                 <tr ref={openId === i.id ? scrollTo : undefined} className="border-t cursor-pointer hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", backgroundColor: openId === i.id ? "rgba(91,141,239,0.1)" : undefined }}
                   onClick={() => setOpenId(openId === i.id ? null : i.id)}>
                   {view === "waiting" && <td className="pl-3 py-2" onClick={e => e.stopPropagation()}><input type="checkbox" aria-label={`Tick ${i.supplier ?? i.fromName ?? "invoice"} ${i.invoiceNumber ?? ""}`} checked={ticked.has(i.id)} onChange={() => tick(i.id)} /></td>}
-                  <td className="px-3 py-2 whitespace-nowrap" style={muted}>{day(view === "waiting" ? i.receivedAt : i.doneAt)}</td>
+                  <td className="hidden sm:table-cell px-3 py-2 whitespace-nowrap" style={muted}>{day(view === "waiting" ? i.receivedAt : i.doneAt)}</td>
                   <td className="px-3 py-2"><button type="button" className="text-left text-white hover:underline" aria-expanded={openId === i.id}>{i.supplier ?? i.fromName ?? i.fromAddress ?? "Unknown"}</button>
                     {i.readError && view === "waiting" && <span className="block text-xs" style={{ color: "#fbbf24" }}>Check by hand</span>}</td>
                   <td className="px-3 py-2"><span className="text-white">{i.invoiceNumber ?? "—"}</span>{i.poNumber && <span className="text-xs" style={muted}> · {i.poNumber}</span>}</td>
                   <td className="px-3 py-2 text-right tabular-nums text-white">{money(i.gross)}</td>
-                  <td className="px-3 py-2 text-xs" style={muted}>{view === "waiting" ? BOX_SHORT[i.mailbox] : i.status === "set_aside" ? `Set aside: ${i.setAsideReason}` : i.filedNote}{view === "done" && i.doneBy ? ` · ${i.doneBy}` : ""}</td>
+                  <td className="hidden sm:table-cell px-3 py-2 text-xs" style={muted}>{view === "waiting" ? BOX_SHORT[i.mailbox] : i.status === "set_aside" ? `Set aside: ${i.setAsideReason}` : i.filedNote}{view === "done" && i.doneBy ? ` · ${i.doneBy}` : ""}</td>
                 </tr>
                 {/* its details open just below it (7 Dec 2026) */}
                 {openId === i.id && (
-                  <tr style={{ backgroundColor: "rgba(91,141,239,0.04)" }}><td colSpan={view === "waiting" ? 6 : 5} className="px-3 pb-3 pt-1"><InvoicePanel key={i.id} id={i.id} onClose={() => setOpenId(null)} onDone={done} /></td></tr>
+                  <tr style={{ backgroundColor: "rgba(91,141,239,0.04)" }}><td colSpan={view === "waiting" ? 6 : 5} className="px-2 sm:px-3 pb-3 pt-1"><InvoicePanel key={i.id} id={i.id} onClose={() => setOpenId(null)} onDone={done} /></td></tr>
                 )}
                 </Fragment>
               ))}

@@ -116,7 +116,9 @@ export default function NominalSettings({ book: fixed }: { book?: Book } = {}) {
             <button type="submit" disabled={!adding.code.trim() || !adding.name.trim()} className="px-3 py-1 rounded text-sm font-medium text-white disabled:opacity-40" style={{ backgroundColor: "var(--psg-blue)" }}>Add a code</button>
           </form>
         )}
-        <div className="max-h-96 overflow-y-auto rounded border" style={{ borderColor: "var(--psg-card-border)" }}>
+        {/* On a phone the list runs down the page (a box that scrolls inside the page couldn't be scrolled
+            there: help desk #7, 16 Dec 2026); on bigger screens it's a box of its own */}
+        <div className="sm:max-h-96 sm:overflow-y-auto overscroll-contain rounded border" style={{ borderColor: "var(--psg-card-border)" }}>
           <table className="w-full text-sm">
             <tbody>
               {shown.map(n => (

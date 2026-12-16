@@ -213,7 +213,7 @@ export default function HelpdeskView({ initial, isAdmin }: { initial: HelpdeskIn
           No tickets yet — submit one above.
         </div>
       ) : (
-        <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
+        <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
           {COLUMNS.map(col => {
             const colTickets = tickets.filter(t => t.status === col.key);
             return (

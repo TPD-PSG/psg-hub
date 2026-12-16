@@ -1,4 +1,4 @@
-// Assets (15 Dec 2026): add one asset; it gets the next number (A-0001…).
+// Assets (15 Dec 2026): add one asset; it gets the next number (A-1628 on, 16 Dec 2026).
 import NewAsset from "./NewAsset";
 
 export const metadata = { title: "Add an asset · PSG Hub" };

@@ -1,6 +1,6 @@
 import { run, BASE } from "./lib.mjs";
 
-// Assets, stage 1 (15 Dec 2026): the register. Any staff login adds and edits; numbers A-0001 on,
+// Assets, stage 1 (15 Dec 2026): the register. Any staff login adds and edits; numbers A-1628 on (16 Dec 2026; A-0001 on before),
 // never the same as a kit barcode; the QR label (/k/<number>) opens the asset; search finds it from a
 // scanned label; photos and receipts; history; book value for Finance and directors only; bulk import.
 // Done when: every PSG and TWS asset is in, labelled and findable by scanning.
@@ -10,7 +10,7 @@ export default () => run("assets-register", async ({ db, users, login, results }
   const made = { psg: null, tws: null, other: null, settings: null };
   try {
     const core = await import("../lib/assetsCore.ts");
-    ok(core.nextAssetNumbers(["A-0001", "A-0003", "RC000437"])[0] === "A-0004" && core.nextAssetNumbers([], 2).join() === "A-0001,A-0002", "numbers run A-0001 on, after the highest used");
+    ok(core.nextAssetNumbers(["A-0001", "A-0003", "RC000437"])[0] === "A-1628" && core.nextAssetNumbers([], 2).join() === "A-1628,A-1629" && core.nextAssetNumbers(["A-1700"])[0] === "A-1701", "numbers start at A-1628, then run on after the highest used");
     ok(core.typeFrom("Laptops") === "it" && core.typeFrom("", "Makita drill") === "power_tool" && core.typeFrom("Van") === "vehicle" && core.typeFrom("Workshop machine") === "machine" && core.typeFrom("") === "other", "a type from what a sheet says, or a guess from the name");
     ok(core.statusFrom("Broken") === "repair" && core.statusFrom("") === "in_use" && core.statusFrom("Sold") === "disposed", "a status from what a sheet says");
     const cos = [{ id: 1, name: "Production Solutions Group Ltd", shortName: "PSG" }, { id: 2, name: "The Workshop Stoke", shortName: "TWS" }];

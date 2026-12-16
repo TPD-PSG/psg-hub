@@ -87,7 +87,7 @@ async function checkSupplier(data: Partial<AssetIn>) {
   data.supplierName = s.name;
 }
 
-/** A new asset. Its number is the next A-0001… unless an old tag is kept (`number`). */
+/** A new asset. Its number is the next from A-1628 unless an old tag is kept (`number`). */
 export async function createAsset(body: Record<string, unknown>, v: AssetViewer, opts: { number?: string | null; event?: string } = {}) {
   const data = parseAsset(body) as AssetIn;
   await checkCompany(data.entityId);

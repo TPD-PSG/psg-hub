@@ -80,6 +80,14 @@
   "summary": "PSG Apps now has a Dev schedule: apps down the side and weeks across, showing who gets the development time each week. A solid block is planned and a dashed block is pencilled in. Click a square to book a week, drag a block to move it, or close a whole week (a holiday, say). All apps shows this week's dev focus and the next PSG Hub freeze. From the same page you can set up a PSG Hub notice, such as \"emergency fixes only, 4–17 Jan\", with what still counts as an emergency. It shows as a band on Hub Home and the help pages for everyone from its start date, and posts to the Teams channels on its first day."
  },
  {
+  "key": "asset-numbers-1628",
+  "shippedAt": "2026-12-19T03:35:00.000Z",
+  "area": "hub",
+  "link": "/bd/quotes",
+  "title": "Asset numbers start at A-1628",
+  "summary": "New assets are now numbered from A-1628 up. Assets that already had an A- number have moved up to A-1628 on, in the same order, and each one's history says what its old number was. Print new labels for them. Old tags kept from before, and assets moved to Kit and stock, keep their numbers."
+ },
+ {
   "key": "asset-delete",
   "shippedAt": "2026-12-19T03:34:00.000Z",
   "area": "hub",

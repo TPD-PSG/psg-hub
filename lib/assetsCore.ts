@@ -45,9 +45,11 @@ export const MAX_IMPORT_ROWS = 1000;
 export class AssetInputError extends Error {}
 
 /** A-0001, A-0002… the next free number, skipping any already on an asset or a kit label. */
+/** Asset numbers start at A-1628 (16 Dec 2026, Toby), then run on after the highest used. */
+export const FIRST_ASSET_NUMBER = 1628;
 export function nextAssetNumbers(taken: Iterable<string>, count = 1): string[] {
   const used = new Set<string>();
-  let max = 0;
+  let max = FIRST_ASSET_NUMBER - 1;
   for (const t of taken) {
     const u = t.toUpperCase();
     used.add(u);

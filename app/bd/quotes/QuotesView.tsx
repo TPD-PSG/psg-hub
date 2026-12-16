@@ -58,7 +58,7 @@ export default function QuotesView({ initial }: { initial: { quotes: QuoteRow[];
   const open = quotes.filter(q => q.status === "sent");
 
   return (
-    <div className="space-y-6 max-w-6xl">
+    <div className="space-y-6 w-full">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold text-white">Quotes</h1>

@@ -115,15 +115,22 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
   const [preview, setPreview] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Saves by itself 2 seconds after the last change (16 Dec 2026, Toby: "make it auto save"). Every change
+  // counts up, so a change made while a save is on its way still gets saved after it.
+  const [edits, setEdits] = useState(0);
+  const changes = useRef(0), failedAt = useRef(-1);
+  useEffect(() => { changes.current = edits; }, [edits]);
+  const [saveErr, setSaveErr] = useState("");
+  const markDirty = () => { setEdits(n => n + 1); setDirty(true); };
 
-  const setH = (patch: Partial<typeof head>) => { setHead(h => ({ ...h, ...patch })); setDirty(true); };
-  const setRow = (i: number, patch: Partial<Row>) => { setRows(rs => rs.map((r, j) => (j === i ? { ...r, ...patch } : r))); setDirty(true); };
+  const setH = (patch: Partial<typeof head>) => { setHead(h => ({ ...h, ...patch })); markDirty(); };
+  const setRow = (i: number, patch: Partial<Row>) => { setRows(rs => rs.map((r, j) => (j === i ? { ...r, ...patch } : r))); markDirty(); };
   const move = (i: number, d: -1 | 1) => {
     const j = i + d;
     if (j < 0 || j >= rows.length) return;
     const c = [...rows];
     [c[i], c[j]] = [c[j], c[i]];
-    setRowsRaw(c); setDirty(true);
+    setRowsRaw(c); markDirty();
   };
 
   const liveLines = rows.filter(r => r.description.trim()).map(r => ({ quantity: num(r.quantity), unitCost: num(r.unitCost), unitPrice: num(r.unitPrice), leaveOut: r.leaveOut }));
@@ -139,7 +146,7 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
     const m = Number(markup) || 0;
     if (!(await confirmDialog(`Re-price ${offMarkup} line${offMarkup === 1 ? "" : "s"} at cost + ${m}%? Lines with no cost stay as they are. Nothing is kept until you press Save.`, { confirmLabel: "Re-price" }))) return;
     setRows(rs => rs.map(r => (r.description.trim() && num(r.unitCost) > 0 ? { ...r, unitPrice: String(priced(num(r.unitCost))) } : r)));
-    setDirty(true);
+    markDirty();
   };
 
   // Quote items: each section is an item (a subtotal wrapper) with its lines nested under it.
@@ -153,9 +160,9 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
   const renameItem = (g: { name: string; idx: number[] }, name: string) => {
     const from = Object.keys(renamed.current).find(k => renamed.current[k] === g.name) ?? g.name;
     if (from.trim()) renamed.current[from] = name;
-    setRowsRaw(rs => rs.map((r, j) => (g.idx.includes(j) ? { ...r, section: name } : r))); setDirty(true);
+    setRowsRaw(rs => rs.map((r, j) => (g.idx.includes(j) ? { ...r, section: name } : r))); markDirty();
   };
-  const setItem = (g: { idx: number[] }, patch: Partial<Row>) => { setRows(rs => rs.map((r, j) => (g.idx.includes(j) ? { ...r, ...patch } : r))); setDirty(true); };
+  const setItem = (g: { idx: number[] }, patch: Partial<Row>) => { setRows(rs => rs.map((r, j) => (g.idx.includes(j) ? { ...r, ...patch } : r))); markDirty(); };
   // Set an item's price: a hidden "Item price adjustment" line in the item makes up the difference,
   // so the item totals exactly what's typed and the lines keep their own prices (28 Nov 2026)
   const setItemPrice = (g: { name: string; idx: number[] }, raw: string) => {
@@ -171,7 +178,7 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
       const adj: Row = { ...BLANK_ROW, section: g.name, description: ADJUSTMENT, quantity: "1", unit: "each", unitCost: "0", unitPrice: String(delta), kind: "misc", hideLine: true, leaveOut: rs.some(r => inItem(r) && r.leaveOut) };
       return [...without.slice(0, lastAt + 1), adj, ...without.slice(lastAt + 1)];
     });
-    setDirty(true);
+    markDirty();
   };
   // Move a line to another place, taking on that item (drag and drop, 28 Nov 2026). `before` is the
   // row it lands in front of; null = the end of the item.
@@ -184,7 +191,7 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
       if (before == null && at === 0) at = rest.length; // an item with no lines left: put it at the end
       return [...rest.slice(0, at), line, ...rest.slice(at)];
     });
-    setInsertAt(null); setDirty(true);
+    setInsertAt(null); markDirty();
   };
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null); // "row:3" or "item:Coffin Refit", for the highlight
@@ -246,7 +253,7 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
     };
     setRows(rs => (insertAt == null ? [...rs, row] : [...rs.slice(0, insertAt + 1), row, ...rs.slice(insertAt + 1)]));
     if (insertAt != null) setInsertAt(insertAt + 1); // keep adding below the line just added
-    setDirty(true);
+    markDirty();
     setEntry({ ...BLANK_ROW, section: entry.section }); // clear the boxes, keep the section
     setInStock(null); setFound(null); setSearching(false); setToStock(false);
     descRef.current?.focus();
@@ -259,7 +266,7 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
     expandItem(entry.section);
     setRows(rs => (insertAt == null ? [...rs, ...add] : [...rs.slice(0, insertAt + 1), ...add, ...rs.slice(insertAt + 1)]));
     if (insertAt != null) setInsertAt(insertAt + add.length);
-    setDirty(true);
+    markDirty();
   }
   async function showPreview() {
     const saved = dirty ? await put() : q;
@@ -267,7 +274,8 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
   }
   function closePreview() { if (preview) URL.revokeObjectURL(preview); setPreview(null); }
 
-  async function put(extra: Record<string, unknown> = {}) {
+  async function put(extra: Record<string, unknown> = {}, opts: { quiet?: boolean } = {}) {
+    const at = changes.current;
     setSaving(true);
     let res: Response;
     try {
@@ -277,16 +285,39 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
       });
     } catch {
       setSaving(false);
-      await alertDialog("Couldn't reach the Hub. Check your connection and try again.");
+      if (opts.quiet) { failedAt.current = at; setSaveErr("Couldn't reach the Hub, so the last changes aren't saved yet. Press Save to try again."); }
+      else await alertDialog("Couldn't reach the Hub. Check your connection and try again.");
       return null;
     }
     if (res.ok) renamed.current = {};
     setSaving(false);
     const body = await res.json().catch(() => ({}));
-    if (!res.ok) { await alertDialog(body.error ?? "Couldn't save the quote"); return null; }
-    setQ(body); setDirty(false);
+    if (!res.ok) {
+      if (opts.quiet) { failedAt.current = at; setSaveErr(`Not saved: ${body.error ?? "couldn't save the quote"}`); }
+      else await alertDialog(body.error ?? "Couldn't save the quote");
+      return null;
+    }
+    setSaveErr(""); failedAt.current = -1;
+    setQ(body);
+    if (changes.current === at) setDirty(false); // else something changed while saving: the next save gets it
     return body as QuoteDetail;
   }
+
+  // auto-save: 2 seconds after the last change, one save at a time; after a failed save it waits for the
+  // next change (or Save) rather than trying again and again
+  useEffect(() => {
+    if (!dirty || saving || edits === failedAt.current) return;
+    const t = setTimeout(() => { void put({}, { quiet: true }); }, 2000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dirty, saving, edits]);
+  // leaving with changes not saved yet: the browser asks first
+  useEffect(() => {
+    if (!dirty && !saving) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty, saving]);
 
   // A quote that isn't a build yet: open one (at the Quote stage) and link it, so its items become parts
   async function startBuild() {
@@ -338,7 +369,8 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
             {q.job && <> · job <Link href={`${jobsBase}/${q.job.id}`} className="text-blue-400">{q.job.number}</Link></>}
           </p>
         </div>
-        <div className="flex gap-2 flex-wrap">
+        <div className="flex gap-2 flex-wrap items-center">
+          {saveErr && <span role="alert" className="text-xs max-w-xs" style={{ color: "#f87171" }}>{saveErr}</span>}
           <button type="button" onClick={() => put()} disabled={saving || !dirty} className="text-white px-4 py-2 rounded text-sm font-medium disabled:opacity-40" style={{ backgroundColor: "var(--psg-blue)" }}>{saving ? "Saving…" : dirty ? "Save" : "Saved"}</button>
           <button type="button" onClick={showPreview} className="border px-3 py-2 rounded text-sm hover:bg-white/5 text-white" style={{ borderColor: "var(--psg-card-border)" }}>Preview</button>
           <button type="button" onClick={pdf} className="border px-3 py-2 rounded text-sm hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>PDF for client</button>
@@ -429,7 +461,7 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
           {stockCompany && (
             <VoiceDraft quoteId={q.id} markup={markup} onAdd={lines => {
               setRows(rs => [...rs.filter(r => r.description.trim()), ...lines.map(l => toRow({ section: l.section, description: l.description, quantity: l.quantity, unit: l.unit || null, unitCost: l.unitCost, unitPrice: l.unitPrice, kind: l.kind }))]);
-              setDirty(true);
+              markDirty();
               void alertDialog(`Added ${lines.length} line${lines.length === 1 ? "" : "s"}. Check them, then Save.`);
             }} />
           )}
@@ -532,7 +564,7 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
                         <button type="button" aria-label="Move up" onClick={() => moveInItem(g, i, -1)} style={{ color: "var(--psg-muted)" }}>↑</button>
                         <button type="button" aria-label="Move down" onClick={() => moveInItem(g, i, 1)} className="ml-1" style={{ color: "var(--psg-muted)" }}>↓</button>
                         <button type="button" aria-label="Add a line below this one" title="Add the next line below this one" onClick={() => { setInsertAt(insertAt === i ? null : i); setEntry(en => ({ ...en, section: r.section })); descRef.current?.focus(); }} className="ml-2" style={{ color: insertAt === i ? "#5b8def" : "var(--psg-muted)" }}>＋</button>
-                        <button type="button" aria-label="Remove line" onClick={() => { setRows(rs => rs.filter((_, j) => j !== i)); setInsertAt(null); setDirty(true); }} className="ml-2 text-red-400">×</button>
+                        <button type="button" aria-label="Remove line" onClick={() => { setRows(rs => rs.filter((_, j) => j !== i)); setInsertAt(null); markDirty(); }} className="ml-2 text-red-400">×</button>
                       </td>
                     </tr>
                   );

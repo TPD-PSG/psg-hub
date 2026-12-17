@@ -1,5 +1,6 @@
 // A build's workshop details: its client, its project manager, stage (the old one-at-a-time move; see /stages for several at once), due-out date, collection or delivery, notes, and the show
-// it's for. Any PSG staff can change these (no money involved).
+// it's for, and closing the whole job once it's delivered (complete: true / false). Any PSG staff can change
+// these (no money involved).
 import { denyOutOfScope } from "@/lib/companyScope";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -14,7 +15,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const v = await requireJobViewer();
   if ("error" in v) return v.error;
   const id = parseInt((await params).id);
-  const job = await prisma.job.findUnique({ where: { id }, select: { stage: true } });
+  const job = await prisma.job.findUnique({ where: { id }, select: { stage: true, status: true, stageRows: { where: { stage: "delivery" }, select: { status: true } } } });
   if (!job) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const body = await req.json().catch(() => ({}));
   const has = (k: string) => Object.prototype.hasOwnProperty.call(body, k);
@@ -56,6 +57,17 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   } else if (moveStage === null && job.stage) {
     await prisma.jobStage.deleteMany({ where: { jobId: id } });
     data.stage = null; data.stageChangedAt = new Date();
+  }
+  // The whole job done (17 Dec 2026, Rich: "no way to mark Jobs as complete once delivery has been
+  // confirmed"). Only once Delivery is marked complete; it then leaves the build board. Reopen puts it back.
+  if (has("complete")) {
+    if (body.complete === true) {
+      if (job.status === "cancelled") return NextResponse.json({ error: "This job is cancelled" }, { status: 400 });
+      if (job.stage && !job.stageRows.some(r => r.status === "done")) return NextResponse.json({ error: "Mark Delivery as complete first" }, { status: 400 });
+      data.status = "complete";
+    } else if (body.complete === false) {
+      if (job.status === "complete") data.status = "active";
+    } else return NextResponse.json({ error: "Complete is true or false" }, { status: 400 });
   }
   if (Object.keys(data).length) await prisma.job.update({ where: { id }, data });
   return NextResponse.json({ seeMoney: v.seeMoney, job: await loadJob(id, v) });

@@ -3,10 +3,11 @@
 // Builds by stage, in the space's own look. A build shows in every stage it's in (several can
 // run at once); a build between stages shows under the last one it completed. Each card shows
 // when it goes out and how, and Mark complete closes that stage (staff). The title opens the
-// stage's page, where stages are started.
+// stage's page, where stages are started. Once Delivery is complete, Mark job complete closes the job
+// and it leaves the board (17 Dec 2026).
 import { useState } from "react";
 import Link from "next/link";
-import { alertDialog } from "@/components/Dialogs";
+import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { BUILD_STAGES, usesBuildStages, openStagesOf, normStage, buildStageLabel } from "@/lib/buildStages";
 import { caps, muted, pageHeader, dayChip } from "@/lib/twsUi";
 import type { SpaceData } from "../SpaceHome";
@@ -31,6 +32,19 @@ export default function BuildBoard({ initial, slug }: { initial: SpaceData; slug
     }
     const fresh = await fetch(`/api/spaces/${slug}`).then(r => (r.ok ? r.json() : null)).catch(() => null);
     if (fresh?.space) setData(fresh);
+    setBusy(null);
+  }
+
+  async function closeJob(jobId: number, title: string) {
+    if (!(await confirmDialog(`Mark ${title} as complete? It comes off the build board and shows under Complete in Build jobs (you can reopen it from the job).`, { confirmLabel: "Mark job complete" }))) return;
+    setBusy(jobId);
+    const res = await fetch(`/api/jobs/${jobId}/build`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ complete: true }) });
+    if (!res.ok) {
+      setBusy(null);
+      const d = await res.json().catch(() => ({}));
+      return alertDialog(d.error ?? "Couldn't mark the job complete");
+    }
+    setData(d => ({ ...d, jobs: d.jobs.filter(j => j.id !== jobId) }));
     setBusy(null);
   }
 
@@ -75,7 +89,18 @@ export default function BuildBoard({ initial, slug }: { initial: SpaceData; slug
                           {j.deliveryMethod ? ` · ${j.deliveryMethod === "delivery" ? "delivery" : "collection"}` : ""}
                         </span>
                         {others.length > 0 && <span className="text-[11px]" style={muted}>Also in {others.map(s => buildStageLabel(s)).join(", ")}</span>}
-                        {col.key && !isOpen && <span className="text-[11px] font-semibold" style={{ color: "var(--tws-accent-ink)" }}>✓ Complete: start the next stages</span>}
+                        {col.key && !isOpen && col.key !== "delivery" && <span className="text-[11px] font-semibold" style={{ color: "var(--tws-accent-ink)" }}>✓ Complete: start the next stages</span>}
+                        {col.key === "delivery" && !isOpen && (j.stageRows ?? []).some(r => r.stage === "delivery" && r.status === "done") && (
+                          <>
+                            <span className="text-[11px] font-semibold" style={{ color: "var(--tws-accent-ink)" }}>✓ Delivered</span>
+                            {canEdit && (
+                              <div className="flex justify-end mt-1.5">
+                                <button type="button" disabled={busy !== null} onClick={() => closeJob(j.id, j.title)} aria-label={`Mark the job ${j.title} complete`}
+                                  className="text-xs px-2 py-1.5 font-bold disabled:opacity-40" style={{ background: "var(--tws-char)", color: "var(--tws-on-char, #fff)", border: "1px solid var(--tws-char)" }}>✓ Mark job complete</button>
+                              </div>
+                            )}
+                          </>
+                        )}
                         {canEdit && col.key && isOpen && (
                           <div className="flex justify-end mt-1.5">
                             <button type="button" disabled={busy !== null} onClick={() => complete(j.id, col.key)} aria-label={`Mark ${col.label} complete for ${j.title}`}

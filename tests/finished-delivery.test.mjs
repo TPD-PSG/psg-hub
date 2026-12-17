@@ -96,6 +96,18 @@ export default () => run("finished-delivery", async ({ db, users, login, results
     d = await json(await post(m, `/api/delivery-crew/${d.crew.find(x => x.name === "Jo Agency").id}`, undefined, "DELETE"));
     ok(d.crew.length === 1, "a crew member can be removed");
 
+    // ── Closing the job (17 Dec 2026, Rich) ─────────────────────────────────
+    const B = `/api/jobs/${job.id}/build`;
+    ok((await post(m, B, { complete: true }, "PATCH")).status === 400 && (await db.job.findUnique({ where: { id: job.id } })).status === "active", "the job can't be marked complete before Delivery is");
+    await db.jobStage.upsert({ where: { jobId_stage: { jobId: job.id, stage: "delivery" } }, create: { jobId: job.id, stage: "delivery", status: "done" }, update: { status: "done" } });
+    r = await post(m, B, { complete: true }, "PATCH");
+    ok(r.status === 200 && (await db.job.findUnique({ where: { id: job.id } })).status === "complete", "once delivered, staff can mark the job complete");
+    const sp = await json(await m(`/api/spaces/${made.entity.slug}`));
+    ok(!sp.jobs.some(j => j.id === job.id), "…and it comes off the build board");
+    await post(m, B, { complete: false }, "PATCH");
+    ok((await db.job.findUnique({ where: { id: job.id } })).status === "active", "it can be reopened");
+    ok((await post(c, B, { complete: true }, "PATCH")).status >= 400, "clients can't close a job");
+
     // Pages
     const fp = await (await m(`/spaces/${made.entity.slug}/jobs/${job.id}/stage/finished`, { headers: { accept: "text/html" } })).text();
     const dp = await (await m(`/spaces/${made.entity.slug}/jobs/${job.id}/stage/delivery`, { headers: { accept: "text/html" } })).text();

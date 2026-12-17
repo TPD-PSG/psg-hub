@@ -7,7 +7,7 @@ import { addClient } from "@/components/QuickAdd";
 import type { SpaceTheme } from "@/lib/spaces";
 import type { JobDetail } from "@/app/jobs/[id]/JobView";
 import { BUILD_STAGES, stageIndex, type BuildStage } from "@/lib/buildStages";
-import { alertDialog } from "@/components/Dialogs";
+import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import type { StageRow } from "@/lib/jobStages";
 import { jobTypeLabel } from "@/lib/quotes";
 import type { JobContactRow } from "@/components/BuildDesign";
@@ -45,6 +45,12 @@ export default function JobHeader({ space, base, job, setJob, blockers, initialC
       const list = await fetch("/api/clients").then(r => (r.ok ? r.json() : [])).catch(() => []);
       setClients(Array.isArray(list) ? list.map((c: { id: number; name: string }) => ({ id: c.id, name: c.name })) : []);
     }
+  }
+  // Close the whole job once Delivery is complete, or reopen it (17 Dec 2026, Rich)
+  const delivered = stages.some(s => s.stage === "delivery" && s.status === "done");
+  async function setComplete(done: boolean) {
+    const ask = done ? `Mark ${job.title} as complete? It comes off the build board and shows under Complete in Build jobs.` : `Reopen ${job.title}? It goes back on the build board.`;
+    if (await confirmDialog(ask, { confirmLabel: done ? "Mark job complete" : "Reopen job" })) await patch({ complete: done });
   }
   const outLabel = job.deliveryMethod === "delivery" ? "Delivery" : "Collection";
   const notBuilding = !stages.some(s => s.status !== "todo" && stageIndex(s.stage) >= stageIndex("build"));
@@ -87,6 +93,8 @@ export default function JobHeader({ space, base, job, setJob, blockers, initialC
         <div className="flex gap-x-6 gap-y-3 flex-wrap items-start">
         <ProjectLogo jobId={job.id} />
         <div className="flex gap-3 flex-wrap">
+          {job.status === "active" && delivered && <button type="button" onClick={() => setComplete(true)} style={btnSolid}>✓ Mark job complete</button>}
+          {job.status === "complete" && <button type="button" onClick={() => setComplete(false)} style={btnLine}>Reopen job</button>}
           <a href="#log-days" style={btnLine}>Log days</a>
           <Link href={`${base}/materials?new=1&job=${job.id}`} style={btnLine}>Raise PO</Link>
           <Link href={`${base}/planner`} style={btnSolid}>Open in planner</Link>

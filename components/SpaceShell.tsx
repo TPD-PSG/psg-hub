@@ -4,12 +4,13 @@
 // the company's logo, a dark sidebar of the space's own tools, and "Shared with PSG" links.
 import Link from "next/link";
 import Image from "next/image";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import LessonBanner from "@/components/LessonBanner";
 import NotificationBell from "@/components/NotificationBell";
 import HelpLink from "@/components/HelpLink";
 import UserNav from "@/components/UserNav";
+import SpaceNavIcon from "@/components/SpaceNavIcon";
 import type { SpaceTheme } from "@/lib/spaces";
 import { appsDevNav, appsSpaceNav } from "@/lib/appsSpaceNav";
 import { APPS } from "@/lib/appsFeedCore";
@@ -44,27 +45,9 @@ export default function SpaceShell({ space, staff = true, appsManage = false, ma
     { href: `${base}/noticeboard`, label: "Noticeboard" },
     { href: `${base}/fun`, label: "Fun Corner" },
   ] : staff ? [
+    // A workshop space's staff menu (TWS menu regroup, 17 Dec 2026): Home and My work on top, the rest in groups below
     { href: base, label: "Home" },
     { href: `${base}/my-work`, label: "My work" },
-    { href: `${base}/board`, label: "Build board" },
-    { href: `${base}/jobs`, label: "Build jobs" },
-    { href: `${base}/planner`, label: "Planner" },
-    { href: `${base}/calendar`, label: "Workshop calendar" },
-    { href: `${base}/staff`, label: "Staff" },
-    { href: `${base}/workshop-crew`, label: "Who's in" },
-    { href: `${base}/tws-invoices`, label: "Freelancer invoices" },
-    { href: `${base}/samples`, label: "Samples" },
-    { href: `${base}/lessons`, label: "Lessons" },
-    { href: `${base}/quotes`, label: "Quotes" },
-    { href: `${base}/materials`, label: "Materials & kit" },
-    { href: `${base}/storage`, label: "Storage" },
-    { href: `${base}/aftercare`, label: "Aftercare" },
-    { href: `${base}/safety`, label: "Safety" },
-    { href: `${base}/assets`, label: "Assets" }, // Assets stage 5 (15 Dec 2026): tool cage and company kit
-    { href: `${base}/tablet`, label: "Tablet mode" },
-    { href: `${base}/noticeboard`, label: "Noticeboard" },
-    { href: `${base}/fun`, label: "Fun Corner" },
-    { href: `${base}/roadmap`, label: "Roadmap" },
   ] : [
     { href: `${base}/my-work`, label: "My work" },
     ...(materials && space.kind !== "rentals" ? [{ href: `${base}/materials`, label: "Materials & kit" }] : []),
@@ -82,7 +65,31 @@ export default function SpaceShell({ space, staff = true, appsManage = false, ma
   ] : [];
   // Apps development (15 Dec 2026): All apps, the four groups and pinned apps, under their own headings
   const dev = space.kind === "apps" ? appsDevNav(base, appsPinned) : { dev: [], pinned: [] };
-  const sections: [string, { href: string; label: string }[]][] = [["CREWING", crewing], ["DEVELOPMENT", dev.dev], ["PINNED", dev.pinned]];
+  // A workshop space (TWS menu regroup, 17 Dec 2026): its 21 pages in groups that fold, so the menu fits a laptop
+  const workshop = space.kind !== "apps" && space.kind !== "rentals";
+  const groups: [string, { href: string; label: string }[]][] = workshop && staff ? [
+    ["BUILDS", [
+      { href: `${base}/board`, label: "Build board" }, { href: `${base}/jobs`, label: "Build jobs" },
+      { href: `${base}/quotes`, label: "Quotes" }, { href: `${base}/planner`, label: "Planner" },
+      { href: `${base}/calendar`, label: "Workshop calendar" },
+    ]],
+    ["WORKSHOP", [
+      { href: `${base}/workshop-crew`, label: "Who's in" }, { href: `${base}/tablet`, label: "Tablet mode" },
+      { href: `${base}/materials`, label: "Materials & kit" },
+      { href: `${base}/assets`, label: "Assets" }, // Assets stage 5 (15 Dec 2026): tool cage and company kit
+      { href: `${base}/samples`, label: "Samples" }, { href: `${base}/safety`, label: "Safety" },
+    ]],
+    ["AFTER THE BUILD", [
+      { href: `${base}/storage`, label: "Storage" }, { href: `${base}/aftercare`, label: "Aftercare" },
+      { href: `${base}/lessons`, label: "Lessons" },
+    ]],
+    ["PEOPLE & MONEY", [{ href: `${base}/staff`, label: "Staff" }, { href: `${base}/tws-invoices`, label: "Freelancer invoices" }]],
+    ["TEAM", [
+      { href: `${base}/noticeboard`, label: "Noticeboard" }, { href: `${base}/fun`, label: "Fun Corner" },
+      { href: `${base}/roadmap`, label: "Roadmap" },
+    ]],
+  ] : [];
+  const sections: [string, { href: string; label: string }[]][] = [...groups, ["CREWING", crewing], ["DEVELOPMENT", dev.dev], ["PINNED", dev.pinned]];
   const shared = [
     { href: "/tasks", label: "My tasks" }, { href: "/calendar", label: "Calendar" },
     { href: "/help", label: "Guides" }, { href: "/helpdesk", label: "Help desk" },
@@ -90,44 +97,89 @@ export default function SpaceShell({ space, staff = true, appsManage = false, ma
   const active = (href: string) => (href === base ? pathname === base : pathname.startsWith(href));
   const name = space.name.toUpperCase();
 
-  // PSG's own look (Apps, Rentals & Crew, 16 Dec 2026): tighter, like the Hub's main menu, with readable headings
+  // PSG's own look (Apps, Rentals & Crew, 16 Dec 2026): tighter, like the Hub's main menu, with readable headings.
+  // A workshop space has the same tight rows since the regroup (17 Dec 2026), plus icons, folding groups and a search box.
   const psgLook = space.kind === "apps" || space.kind === "rentals";
-  const itemPad = psgLook ? "py-1.5" : "py-2.5";
+  const itemPad = "py-1.5";
+  // Folded groups, remembered per space in this browser; Shared with PSG starts folded in a workshop space
+  const [shut, setShut] = useState<Record<string, boolean>>(workshop ? { "SHARED WITH PSG": true } : {});
+  const [q, setQ] = useState("");
+  const shutKey = `space-nav-shut:${space.slug}`;
+  useEffect(() => {
+    if (!workshop) return;
+    try {
+      const saved = localStorage.getItem(shutKey);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is only readable after mount (keeps server and client render the same)
+      if (saved) setShut(JSON.parse(saved));
+    } catch {}
+  }, [workshop, shutKey]);
+  const toggle = (title: string) => setShut(prev => {
+    const next = { ...prev, [title]: !prev[title] };
+    try { localStorage.setItem(shutKey, JSON.stringify(next)); } catch {}
+    return next;
+  });
+  const search = workshop && staff;
+  const needle = q.trim().toLowerCase();
+  const match = (i: { label: string }) => !needle || i.label.toLowerCase().includes(needle);
+  const iconName = (href: string) => href === base ? "home" : (href.split("?")[0].split("/").pop() ?? "");
+  const head = { fontFamily: capsFont, fontSize: 11, letterSpacing: "0.3em", color: "var(--tws-nav-head, var(--tws-accent))" };
+  const row = (i: { href: string; label: string }, on: boolean, onClick?: () => void) => (
+    <Link key={i.href} href={i.href} onClick={onClick} aria-current={on ? "page" : undefined}
+      className={`px-6 ${itemPad} text-sm no-underline flex items-center gap-2.5`} style={on
+        ? { color: "var(--tws-bar-ink, #fff)", fontWeight: 700, background: "var(--tws-char-hi)", borderLeft: "4px solid var(--tws-accent)", paddingLeft: 20 }
+        : { color: "var(--tws-nav-ink)" }}>
+      {workshop && <SpaceNavIcon name={iconName(i.href)} color={on ? "var(--tws-accent-light)" : "var(--tws-night-muted)"} />}
+      <span>{i.label}</span>
+    </Link>
+  );
+  // A heading: a fold button in a workshop space, plain text elsewhere
+  const heading = (title: string) => workshop ? (
+    <button type="button" onClick={() => toggle(title)} aria-expanded={needle ? true : !shut[title]}
+      className={`px-6 py-1 flex items-center justify-between text-left`} style={head}>
+      <span>{title}</span>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"
+        style={{ transform: needle || !shut[title] ? undefined : "rotate(-90deg)" }}><path d="M6 9l6 6 6-6" /></svg>
+    </button>
+  ) : <span className={`px-6 ${psgLook ? "pb-1" : "pb-2"}`} style={head}>{title}</span>;
+  const isOpen = (title: string) => !workshop || !!needle || !shut[title];
+  const ownShown = own.filter(match);
+  const sectionsShown = sections.map(([title, items]) => [title, items.filter(match)] as [string, { href: string; label: string }[]]);
+  const sharedShown = shared.filter(match);
+  const nothing = !!needle && ownShown.length === 0 && sharedShown.length === 0 && sectionsShown.every(([, items]) => items.length === 0);
   const nav = (
-    <nav aria-label={space.name} className={`flex flex-col ${psgLook ? "gap-4" : "gap-6"} py-5 h-full`}>
+    <nav aria-label={space.name} className={`flex flex-col ${workshop ? "gap-3.5" : "gap-4"} py-5 h-full`}>
       <span className="px-6 text-[15px] font-extrabold text-white">{space.name}</span>
-      <div className="flex flex-col">
-        {own.map(i => {
-          const on = active(i.href);
-          return (
-            <Link key={i.href} href={i.href} onClick={() => setMenu(false)} aria-current={on ? "page" : undefined}
-              className={`px-6 ${itemPad} text-sm no-underline`} style={on
-                ? { color: "var(--tws-bar-ink, #fff)", fontWeight: 700, background: "var(--tws-char-hi)", borderLeft: "4px solid var(--tws-accent)", paddingLeft: 20 }
-                : { color: "var(--tws-nav-ink)" }}>{i.label}</Link>
-          );
-        })}
-      </div>
-      {sections.map(([title, items]) => items.length > 0 && (
+      {search && (
+        <label className="mx-4 flex items-center gap-2 rounded-md px-2.5 h-9" style={{ background: "var(--tws-char)" }}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--tws-night-muted)" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+          <span className="sr-only">Find a page</span>
+          <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Find a page"
+            className="flex-1 min-w-0 bg-transparent border-0 outline-none text-[13px] text-white placeholder:text-[var(--tws-night-muted)]" />
+        </label>
+      )}
+      {ownShown.length > 0 && (
+        <div className="flex flex-col">
+          {ownShown.map(i => row(i, active(i.href), () => setMenu(false)))}
+        </div>
+      )}
+      {sectionsShown.map(([title, items]) => items.length > 0 && (
         <div key={title} className="flex flex-col">
-          <span className={`px-6 ${psgLook ? "pb-1" : "pb-2"}`} style={{ fontFamily: capsFont, fontSize: 11, letterSpacing: "0.3em", color: "var(--tws-nav-head, var(--tws-accent))" }}>{title}</span>
-          {items.map(i => {
+          {heading(title)}
+          {isOpen(title) && items.map(i => {
             // The most specific match lights up (the grid, not Bookings; the directory, not Sign-ups)
             const path = i.href.split("?")[0];
             const best = items.map(x => x.href.split("?")[0]).filter(x => pathname === x || pathname.startsWith(`${x}/`)).sort((a, b) => b.length - a.length)[0];
-            const on = path === best && !i.href.includes("?");
-            return (
-              <Link key={i.href} href={i.href} onClick={() => setMenu(false)} aria-current={on ? "page" : undefined}
-                className={`px-6 ${itemPad} text-sm no-underline`} style={on
-                  ? { color: "var(--tws-bar-ink, #fff)", fontWeight: 700, background: "var(--tws-char-hi)", borderLeft: "4px solid var(--tws-accent)", paddingLeft: 20 }
-                  : { color: "var(--tws-nav-ink)" }}>{i.label}</Link>
-            );
+            return row(i, path === best && !i.href.includes("?"), () => setMenu(false));
           })}
         </div>
       ))}
-      <div className="flex flex-col">
-        <span className={`px-6 ${psgLook ? "pb-1" : "pb-2"}`} style={{ fontFamily: capsFont, fontSize: 11, letterSpacing: "0.3em", color: "var(--tws-nav-head, var(--tws-accent))" }}>SHARED WITH PSG</span>
-        {shared.map(i => <Link key={i.href} href={i.href} className={`px-6 ${itemPad} text-sm`} style={{ color: "var(--tws-nav-ink)" }}>{i.label}</Link>)}
-      </div>
+      {sharedShown.length > 0 && (
+        <div className="flex flex-col">
+          {heading("SHARED WITH PSG")}
+          {isOpen("SHARED WITH PSG") && sharedShown.map(i => row(i, false))}
+        </div>
+      )}
+      {nothing && <span className="px-6 text-[13px]" style={{ color: "var(--tws-night-muted)" }}>No page called that</span>}
       <Link href="/?all=1" className="mt-auto px-6 pt-4 flex items-center gap-2.5 text-[13px]" style={{ borderTop: "1px solid var(--tws-char-hi)", color: "var(--tws-nav-ink)" }}>
         <span aria-hidden="true">←</span>
         <span className="bg-white px-1 py-0.5 flex"><Image src="/psg-logo.png" alt="" width={34} height={22} className="object-contain" /></span>
@@ -174,7 +226,7 @@ export default function SpaceShell({ space, staff = true, appsManage = false, ma
 
       <div className="flex flex-1 min-h-0">
         <aside className={`${pathname === `${base}/tablet` ? "hidden" : "hidden md:block"} w-[240px] shrink-0`} style={{ background: "var(--tws-night)" }}>
-          <div className="sticky top-16">{nav}</div>
+          <div className="sticky top-16 h-[calc(100dvh-4rem)] overflow-y-auto">{nav}</div>{/* the menu scrolls on its own (17 Dec 2026) */}
         </aside>
         {menu && (
           <div className="md:hidden fixed inset-0 z-50 flex" role="dialog" aria-modal="true" aria-label="Menu">

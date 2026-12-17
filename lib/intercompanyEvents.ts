@@ -3,8 +3,8 @@
 import { prisma } from "@/lib/prisma";
 import { CO_SHORT, readPartner } from "@/lib/intercompanyCore";
 
-export async function logEvent(monthId: number, text: string, by: { id?: number | null; name?: string | null } = {}) {
-  await prisma.icEvent.create({ data: { monthId, text, byId: by.id ?? null, byName: by.name ?? null } });
+export async function logEvent(monthId: number, text: string, by: { id?: number | null; name?: string | null } = {}, comment = false) {
+  await prisma.icEvent.create({ data: { monthId, text, byId: by.id ?? null, byName: by.name ?? null, comment } });
 }
 
 /** Call after any change to a draft month's lines. what = the change, in words. */

@@ -17,7 +17,7 @@ export type MonthView = { month: string; partner: Partner; current: string; mont
   | {
     drafted: true; id: number; status: string; draftedAt: string; draftedBy: string | null; editable: boolean; lines: IcLine[]; totals: Totals;
     approvals: Partial<Record<Co, Approval>>; approvedAt: string | null; dueDate: string | null; approvers: Partial<Record<Co, string[]>>;
-    events: { id: number; at: string; by: string | null; text: string }[];
+    events: { id: number; at: string; by: string | null; text: string; comment?: boolean }[];
     finance: {
       sentAt: string | null; sentBy: string | null; taskId: number | null; numbers: Numbers;
       invoicedAt: string | null; invoicedBy: string | null; paidAt: string | null; paidBy: string | null; paidNote: string | null; late: boolean;
@@ -57,6 +57,7 @@ export default function IntercompanyMonth({ month, setMonth, onRules, partner = 
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [comment, setComment] = useState("");
   const [uploaded, setUploaded] = useState<{ added: number; already: number; skipped: number; unmatched: { line: number; supplier: string; reference: string | null; net: number }[] } | null>(null);
   const load = useCallback(() => {
     fetch(monthUrl(month, partner)).then(async r => { if (!r.ok) setErr(await errOf(r)); else { setErr(""); setV(await r.json()); } }).catch(() => setErr("Couldn't load the month"));
@@ -195,11 +196,16 @@ export default function IntercompanyMonth({ month, setMonth, onRules, partner = 
           </section>
           <Steps v={v} busy={busy} act={act} month={month} />
           <section className="rounded-lg border p-4" style={card} aria-labelledby="ic-history">
-            <h3 id="ic-history" className="font-semibold text-white mb-2">History</h3>
+            <h3 id="ic-history" className="font-semibold text-white mb-2">Comments and history</h3>
+            <form className="flex flex-col gap-2 mb-3" onSubmit={async e => { e.preventDefault(); if (!comment.trim()) return; if (await act(`/api/intercompany/months/${month}`, { method: "POST", body: JSON.stringify({ action: "comment", text: comment }) })) setComment(""); }}>
+              <textarea className={inp} style={inpStyle} rows={2} maxLength={2000} value={comment} onChange={e => setComment(e.target.value)}
+                aria-label="Add a comment" placeholder="Ask about a charge or leave a note. Finance and both companies' approvers are told." />
+              <div className="flex justify-end"><button type="submit" className={btn} style={primary} disabled={busy || !comment.trim()}>Add comment</button></div>
+            </form>
             <ul className="space-y-2 text-sm max-h-72 overflow-y-auto">
               {v.events.map(e => (
                 <li key={e.id} className="border-t pt-2" style={bd}>
-                  <span className="text-white">{e.text}</span>
+                  {e.comment ? <span className="text-white whitespace-pre-wrap break-words"><span className="text-xs font-semibold mr-1.5" style={{ color: "var(--psg-blue)" }}>Comment</span>{e.text}</span> : <span className="text-white">{e.text}</span>}
                   <span className="block text-xs" style={muted}>{fmtDateTime(e.at)}{e.by ? ` · ${e.by}` : ""}</span>
                 </li>
               ))}

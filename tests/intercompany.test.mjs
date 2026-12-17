@@ -257,6 +257,17 @@ export default () => run("intercompany", async ({ db, users, login, results }) =
     ok((await fin({ action: "paid" })).status === 409 && (await fin({ action: "invoiced", ...nums })).status === 409, "a paid month is finished");
     ok(["Drafted", "Approved for PSG", "Approved for TWS", "Approved by both", "Sent to finance", "Invoiced", "Net paid"].every(t => d.events.some(e => e.text.startsWith(t) || (t === "Net paid" && e.text.startsWith("Settled")))) && d.events.some(e => e.text.includes("(late)")), "every step from draft to paid is recorded");
 
+    // ── Comments (17 Dec 2026, Rich) ─────────────────────────────────────────
+    const COMMENT_URL = `/api/intercompany/months/${AM}`;
+    ok((await send(m, COMMENT_URL, "POST", { action: "comment", text: "  " })).status === 400, "an empty comment isn't added");
+    ok((await send(f, COMMENT_URL, "POST", { action: "comment", text: "Hello" })).status === 403, "a freelancer can't comment");
+    const before = await db.notification.count({ where: { userId: admin.id } });
+    r = await send(m, COMMENT_URL, "POST", { action: "comment", text: "Why is the paint on here twice?" });
+    d = await view(a, AM);
+    ok(r.status === 200 && d.events.some(e => e.comment && e.text === "Why is the paint on here twice?" && e.by), "an approver comments, even on a paid month, and it's in the history with their name");
+    ok(d.status === "paid" && d.events.filter(e => e.comment).length === 1, "a comment changes nothing else");
+    ok((await db.notification.count({ where: { userId: admin.id } })) > before, "the other approvers are told");
+
     // ── Stage 6: past months ─────────────────────────────────────────────────
     ok((await f("/api/intercompany/history")).status === 403, "a freelancer can't see past months");
     d = await json(await m("/api/intercompany/history"));

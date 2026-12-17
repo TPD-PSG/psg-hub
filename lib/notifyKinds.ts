@@ -72,6 +72,7 @@ export const NOTIFY_KINDS = [
   { key: "marketing_switch", label: "Direct posting has had a clean month, so SocialPilot can be cancelled (admins)", area: "Business", audience: "staff", needs: { module: "marketing" } },
   { key: "venue_suggestion", label: "A venue change or new venue suggested from x-over, Night Run or Stagecycle, waiting on Venues › Suggestions (admins)", area: "Productions", audience: "staff", needs: { module: "venues" } },
   { key: "marketing_ads", label: "Google Ads are paused for a brand you approve (cap reached, or cost per click too high)", area: "Business", audience: "staff", needs: { module: "marketing" } },
+  { key: "intercompany_comment", label: "A comment on an inter-company month you approve or invoice", area: "Business", audience: "staff" },
   { key: "invoice_due", label: "An invoice is due", area: "Business", audience: "staff", needs: { module: "finance" } },
   { key: "recurring_invoice", label: "A repeating invoice's draft is ready to check and send", area: "Business", audience: "staff", needs: { module: "finance" } },
   { key: "projections_alert", label: "Projections: Monday warning when the cash goes below a version's warning level, or the real money drifts from the projection", area: "Business", audience: "staff", needs: { module: "finance" }, email: true },

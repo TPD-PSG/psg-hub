@@ -1,0 +1,1 @@
+ALTER TABLE "IcEvent" ADD COLUMN "comment" BOOLEAN NOT NULL DEFAULT false;

@@ -179,7 +179,7 @@ export async function monthView(month: string, partner: Partner = "TWS") {
       late: isLate(m),
     },
     approvers: await approverNames(partner),
-    events: m.events.map(e => ({ id: e.id, at: e.at, by: e.byName, text: e.text })),
+    events: m.events.map(e => ({ id: e.id, at: e.at, by: e.byName, text: e.text, comment: e.comment })),
   };
 }
 
@@ -244,6 +244,22 @@ export async function icViewer(userId: number, role: string, financeLevel: "full
   const approverFor = (["PSG", "TWS", "TKN"] as Co[]).filter(c => approversFor(s, c).includes(userId));
   if (!financeLevel && !approverFor.length) return null;
   return { userId, canEdit: financeLevel === "full", approverFor, admin: role === "admin" };
+}
+
+/** A comment on a month (17 Dec 2026, Rich: a way to query the charges). Anyone who can see the month,
+ *  at any status. It goes in the History, and Finance and both companies' approvers are told (not the writer). */
+export async function addComment(month: string, text: unknown, userId: number, partner: Partner = "TWS") {
+  const t = typeof text === "string" ? text.trim().slice(0, 2000) : "";
+  if (!t) return { error: "Write the comment first", status: 400 };
+  const m = await prisma.icMonth.findUnique({ where: mp(month, partner), select: { id: true, month: true } });
+  if (!m) return { error: "This month hasn't been drafted yet", status: 404 };
+  const name = await personName(userId);
+  await logEvent(m.id, t, { id: userId, name }, true);
+  const s = await icSettings();
+  const pair = partner === "TWS" ? "" : ` (PSG ↔ ${CO_SHORT[partner]})`;
+  await notify([s.financeUserId, ...approversFor(s, "PSG"), ...approversFor(s, partner)].filter(id => id && id !== userId),
+    { title: `${name} commented on inter-company ${monthName(month)}${pair}`, body: t.length > 200 ? `${t.slice(0, 197)}…` : t, link: icLink(month, partner), kind: "intercompany_comment" });
+  return { ok: true };
 }
 
 /** The two companies' details for the statement. */

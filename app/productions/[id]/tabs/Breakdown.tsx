@@ -128,6 +128,12 @@ export default function Breakdowns({ productionId, productionName, logoUrl }: { 
             <span className="flex-1" />
             <span className="text-xs" style={muted} role="status">{dirty ? "Changes not saved" : "Saved"}</span>
             <button type="button" onClick={save} disabled={!dirty || busy} className="text-xs px-3 py-1.5 rounded text-white disabled:opacity-40" style={{ backgroundColor: "var(--psg-blue)" }}>Save</button>
+            <button type="button" onClick={() => {
+              const w = window.open("", "_blank");
+              if (!w) { setError("Your browser blocked the print tab. Allow pop-ups for the Hub, or use Export PDF and print that."); return; }
+              w.document.title = `Printing ${draft.name}…`;
+              exportBreakdownPDF(productionName, draft, logoUrl, w).catch(() => { w.close(); setError("That didn't print. Try Export PDF instead."); });
+            }} className="text-xs px-3 py-1.5 rounded border hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>Print</button>
             <ExportMenu actions={[
               { label: "Export PDF", onClick: () => exportBreakdownPDF(productionName, draft, logoUrl) },
               { label: "Export Excel", onClick: () => void exportBreakdownXLSX(productionName, draft) },

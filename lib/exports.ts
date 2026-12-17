@@ -243,7 +243,8 @@ export async function exportScheduleXLSX(productionName: string, events: Schedul
 type BreakdownForExport = { name: string; overnight: boolean; rows: BreakdownRow[] };
 const breakdownFile = (productionName: string, b: BreakdownForExport) => `${productionName} ${b.name}`.replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
 
-export async function exportBreakdownPDF(productionName: string, b: BreakdownForExport, productionLogoUrl?: string | null) {
+/** print (17 Dec 2026, "add a print button"): a tab opened in the click (so it isn't blocked) shows the PDF and opens the print dialog */
+export async function exportBreakdownPDF(productionName: string, b: BreakdownForExport, productionLogoUrl?: string | null, print?: Window | null) {
   const [logo, prodLogo] = await Promise.all([fetchLogoAsset(), productionLogoUrl ? fetchLogoAsset(productionLogoUrl) : Promise.resolve(null)]);
   const doc = basePDF(`${b.name} — ${productionName}`, `Exported ${fmtDate(new Date().toISOString())}`, logo, prodLogo ?? undefined);
   const cols = b.overnight ? SESSIONS : SESSIONS.filter(x => x !== "overnight");
@@ -262,6 +263,11 @@ export async function exportBreakdownPDF(productionName: string, b: BreakdownFor
     margin: { left: 10, right: 10 },
   });
   addFooters(doc);
+  if (print) {
+    doc.autoPrint();
+    print.location.href = String(doc.output("bloburl"));
+    return;
+  }
   doc.save(`${breakdownFile(productionName, b)}.pdf`);
 }
 

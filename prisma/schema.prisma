@@ -3028,6 +3028,7 @@ model Quote {
   internalNotes  String? // never on the PDF
   showSubtotals  Boolean      @default(false) // a subtotal after each section on the PDF
   pdfDetail      String       @default("lines") // lines: full breakdown | items: one price per section (item)
+  sectionTypes   String? // JSON { item name: its Type on the PDF, e.g. "Build", "Set Electrics" } (17 Dec 2026)
   // Sales-quote boxes on a space's PDF (TWS layout, 27 Nov 2026)
   customerPo     String?
   paymentTerms   String? // e.g. "50 / 30 / 20"

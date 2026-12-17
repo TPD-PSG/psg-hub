@@ -3,7 +3,7 @@
 // Shows what we charge, never our costs or internal notes.
 import jsPDF from "jspdf";
 import { autoTable, drawPsgLogo, fetchLogoAsset, pdfSafe, type LogoAsset } from "@/lib/exports";
-import { quoteTotals } from "@/lib/quotes";
+import { quoteTotals, readSectionTypes } from "@/lib/quotes";
 import { fmtDate } from "@/lib/format";
 import { spaceTokens } from "@/lib/spaceTheme";
 import { isTermsHeading } from "@/lib/rentalTermsText";
@@ -33,6 +33,7 @@ const qty = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).repla
 export type QuoteForPdf = {
   number: string; title: string; vatRate: number; showSubtotals?: boolean;
   pdfDetail?: string; // "items": one price per section (the client sees what each item costs, not how)
+  sectionTypes?: string | Record<string, string> | null; // each item's Type on the PDF in "items" (e.g. Build, Set Electrics)
   kind?: string; // what the document is called (default "Quote"; a variation says "Variation")
   extraLines?: string[]; // small lines under the dates, e.g. "Approved by …"
   validUntil: string | null; terms: string | null; createdAt: string; sentAt: string | null;
@@ -459,13 +460,15 @@ export function buildSalesQuotePDF(q0: QuoteForPdf, logo: LogoAsset | undefined,
   const timed = q.lines.some(l => l.time), cols = timed ? 7 : 6;
   const sectionTotal = (sec: string) => q.lines.filter(l => (l.section ?? "") === sec).reduce((a, l) => a + l.quantity * l.unitPrice, 0);
   if (q.pdfDetail === "items") {
-    // One price per item: each section is one line at its total (the breakdown stays in the Hub)
+    // One price per item: each section is one line at its total (the breakdown stays in the Hub),
+    // with the Type picked for it on the quote (Build, Set Electrics…), else worked out as before
+    const itemTypes = readSectionTypes(q.sectionTypes);
     for (const sec of sections) {
       const ls = q.lines.filter(l => (l.section ?? "") === sec);
       const items: [string, number][] = sec ? [[sec, sectionTotal(sec)]] : ls.filter(l => !l.hideLine).map(l => [l.description, l.quantity * l.unitPrice]);
       for (const [name, v] of items) {
         body.push([{ content: name, colSpan: cols, styles: { fontStyle: "bold", textColor: brand.accentInk } }]);
-        body.push([resourceType(sec || null), "1", name, ...(timed ? [""] : []), "Each", R(money(v)), R(money(v))]);
+        body.push([(sec && itemTypes?.[sec.trim().toLowerCase()]) || resourceType(sec || null), "1", name, ...(timed ? [""] : []), "Each", R(money(v)), R(money(v))]);
         body.push([{ content: `${name} Total`, colSpan: cols - 1, styles: { halign: "right", fontStyle: "bold" } }, R(`£${money(v)}`, true)]);
       }
     }

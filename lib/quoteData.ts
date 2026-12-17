@@ -2,7 +2,7 @@
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { NextResponse } from "next/server";
-import { nextNumber, nextRefFor, refPrefixOf, type RefKind, JOB_TYPES, QUOTE_STATUSES } from "@/lib/quotes";
+import { nextNumber, nextRefFor, refPrefixOf, type RefKind, JOB_TYPES, QUOTE_STATUSES, readSectionTypes } from "@/lib/quotes";
 import { refPrefix } from "@/lib/numberStart";
 
 import { PROJECT_LOGO_SELECT } from "@/lib/projectLogo";
@@ -77,6 +77,7 @@ export function quoteFields(body: Record<string, unknown>) {
   if (has("leaveOutTerms")) d.leaveOutTerms = !!body.leaveOutTerms;
   if (has("titleNote")) d.titleNote = typeof body.titleNote === "string" && body.titleNote.trim() ? body.titleNote.trim().slice(0, 1500) : null;
   if (has("pdfDetail") && (body.pdfDetail === "lines" || body.pdfDetail === "items")) d.pdfDetail = body.pdfDetail;
+  if (has("sectionTypes")) { const t = readSectionTypes(body.sectionTypes); d.sectionTypes = t ? JSON.stringify(t) : null; }
   // Sales-quote boxes (a space's PDF layout)
   for (const k of ["customerPo", "paymentTerms", "shippingMethod", "shipTo"] as const) if (has(k)) d[k] = text(body[k]);
   if (has("dueDate")) { const t = typeof body.dueDate === "string" && body.dueDate ? new Date(body.dueDate) : null; d.dueDate = t && !isNaN(t.getTime()) ? t : null; }

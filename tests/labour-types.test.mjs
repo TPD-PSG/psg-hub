@@ -52,6 +52,12 @@ export default () => run("labour-types", async ({ db, users, login, results }) =
     ok(q.pdfDetail === "items", "quotes drafted by part show one price per item");
     q = await json(await a(`/api/quotes/${d.id}`, { method: "PUT", body: JSON.stringify({ pdfDetail: "lines" }) }));
     ok(q.pdfDetail === "lines", "and can be switched to the full breakdown");
+    // Each item's Type on the PDF (17 Dec 2026, Toby: not "Misc")
+    q = await json(await a(`/api/quotes/${d.id}`, { method: "PUT", body: JSON.stringify({ sectionTypes: { " Cactus ": "Build", "Cactus - Set Electrics": "Set Electrics", "Blank": "  ", "Long": "x".repeat(60) } }) }));
+    const types = JSON.parse(q.sectionTypes ?? "{}");
+    ok(types.cactus === "Build" && types["cactus - set electrics"] === "Set Electrics" && !("blank" in types) && types.long.length === 40, "each item's Type is saved, tidied (blanks dropped, kept short)");
+    q = await json(await a(`/api/quotes/${d.id}`, { method: "PUT", body: JSON.stringify({ sectionTypes: {} }) }));
+    ok(q.sectionTypes === null, "and can be cleared");
 
     // Templates keep the labour type
     await post(a, `/api/jobs/${j.id}/build-template`, { name: "LT flat", unitName: "flat", units: 2 });

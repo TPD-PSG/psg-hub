@@ -14,8 +14,8 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
-import { JOB_TYPES, LINE_KINDS, defaultKind, quoteTotals } from "@/lib/quotes";
-import { TITLE_NOTE_DEFAULT, downloadQuotePDF, quotePdfUrl } from "@/lib/quotePdf";
+import { ITEM_TYPES, JOB_TYPES, LINE_KINDS, defaultKind, quoteTotals, readSectionTypes } from "@/lib/quotes";
+import { TITLE_NOTE_DEFAULT, downloadQuotePDF, quotePdfUrl, resourceType } from "@/lib/quotePdf";
 import { QUOTE_SECTIONS, unitsFor } from "@/lib/quoteUnits";
 import { fmtDate } from "@/lib/format";
 import { STATUS_STYLE } from "../QuotesView";
@@ -28,7 +28,7 @@ export type Option = { id: number; name: string; hasSpace?: boolean };
 type Line = { section: string | null; description: string; quantity: number; unit: string | null; unitCost: number; unitPrice: number; kind?: string | null; hideLine?: boolean; hidePrice?: boolean; leaveOut?: boolean };
 export type QuoteDetail = {
   id: number; number: string; title: string; jobType: string; status: string; vatRate: number;
-  validUntil: string | null; terms: string | null; internalNotes: string | null; showSubtotals?: boolean; leaveOutTerms?: boolean; titlePage?: boolean; titleNote?: string | null; pdfDetail?: string; createdAt: string; sentAt: string | null; decidedAt: string | null;
+  validUntil: string | null; terms: string | null; internalNotes: string | null; showSubtotals?: boolean; leaveOutTerms?: boolean; titlePage?: boolean; titleNote?: string | null; pdfDetail?: string; sectionTypes?: string | null; createdAt: string; sentAt: string | null; decidedAt: string | null;
   entity: (Option & { quoteTerms?: string | null }) | null; client: (Option & { billingName: string | null; billingAddress: string | null; billingEmail: string | null; address: string | null }) | null;
   opportunity: { id: number; title: string; stage: string } | null; job: { id: number; number: string; title: string; endDate?: string | null; deliveryMethod?: string | null; deliveryNotes?: string | null } | null;
   customerPo?: string | null; paymentTerms?: string | null; dueDate?: string | null; shippingMethod?: string | null; shipTo?: string | null;
@@ -85,6 +85,7 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
     opportunityId: initial.opportunity ? String(initial.opportunity.id) : "", vatRate: String(initial.vatRate),
     validUntil: initial.validUntil?.slice(0, 10) ?? "", terms: initial.terms ?? "", internalNotes: initial.internalNotes ?? "",
     showSubtotals: !!initial.showSubtotals, titlePage: !!initial.titlePage, leaveOutTerms: !!initial.leaveOutTerms, titleNote: initial.titleNote ?? "", pdfDetail: initial.pdfDetail === "items" ? "items" : "lines",
+    sectionTypes: (readSectionTypes(initial.sectionTypes) ?? {}) as Record<string, string>, // each item's Type on the PDF
     customerPo: initial.customerPo ?? "", paymentTerms: initial.paymentTerms ?? "", dueDate: initial.dueDate?.slice(0, 10) ?? "",
     shippingMethod: initial.shippingMethod ?? "", shipTo: initial.shipTo ?? "",
   });
@@ -160,6 +161,9 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
   const renameItem = (g: { name: string; idx: number[] }, name: string) => {
     const from = Object.keys(renamed.current).find(k => renamed.current[k] === g.name) ?? g.name;
     if (from.trim()) renamed.current[from] = name;
+    // the item's Type follows it to its new name
+    const was = g.name.trim().toLowerCase(), now = name.trim().toLowerCase();
+    if (was && now && was !== now && head.sectionTypes[was]) setHead(h => { const t = { ...h.sectionTypes, [now]: h.sectionTypes[was] }; delete t[was]; return { ...h, sectionTypes: t }; });
     setRowsRaw(rs => rs.map((r, j) => (g.idx.includes(j) ? { ...r, section: name } : r))); markDirty();
   };
   const setItem = (g: { idx: number[] }, patch: Partial<Row>) => { setRows(rs => rs.map((r, j) => (g.idx.includes(j) ? { ...r, ...patch } : r))); markDirty(); };
@@ -504,7 +508,16 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
                       ) : <span className="text-xs font-semibold" style={{ color: "var(--psg-muted)" }}>Lines not in an item</span>}
                       </div>
                     </td>
-                    <td colSpan={2} className="px-2 py-1.5 text-xs" style={{ color: "var(--psg-muted)" }}>{g.idx.length} line{g.idx.length === 1 ? "" : "s"}</td>
+                    <td colSpan={2} className="px-2 py-1.5 text-xs" style={{ color: "var(--psg-muted)" }}>
+                      {named && head.pdfDetail === "items" && !!q.entity?.hasSpace && (
+                        // One price per item: what the Type column says for it on the PDF (17 Dec 2026, Toby)
+                        <input aria-label={`Type on the PDF for ${g.name}`} title="What the Type column says for this item on the client's PDF. Pick one or type your own."
+                          list="q-item-types" placeholder={resourceType(g.name)} className={`${inp} mb-1`} style={inpStyle} maxLength={40}
+                          value={head.sectionTypes[g.name.trim().toLowerCase()] ?? ""}
+                          onChange={e => { const k = g.name.trim().toLowerCase(), v = e.target.value; setH({ sectionTypes: (() => { const t = { ...head.sectionTypes }; if (v.trim()) t[k] = v; else delete t[k]; return t; })() }); }} />
+                      )}
+                      {g.idx.length} line{g.idx.length === 1 ? "" : "s"}
+                    </td>
                     <td className="px-2 py-1.5 text-xs tabular-nums" style={{ color: "var(--psg-muted)" }} title="Our cost for this item">{gbp(sub.cost)}</td><td />
                     <td className="px-2 py-1.5">
                       {/* The item's price: type a figure to set it (the difference goes on a hidden adjustment line) */}
@@ -574,6 +587,7 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
           })}
         </table>
         </div>
+        <datalist id="q-item-types">{ITEM_TYPES.map(t => <option key={t} value={t} />)}</datalist>
         <datalist id="q-sections">{[...new Set([...rows.map(r => r.section).filter(Boolean), ...QUOTE_SECTIONS])].map(s => <option key={s} value={s} />)}</datalist>
         {rows.length === 0 && <p className="px-3 py-4 text-sm" style={{ color: "var(--psg-muted)" }}>No lines yet. Add the first one below.</p>}
 

@@ -15,6 +15,21 @@ export type LineInput = { section: string | null; description: string; quantity:
 export type LineDisplay = { kind: string | null; hideLine: boolean; hidePrice: boolean; leaveOut: boolean };
 type LineLike = { quantity: number; unitCost: number; unitPrice: number; leaveOut?: boolean };
 
+/** Types to pick for a whole item on the PDF (one price per item); any other wording can be typed (17 Dec 2026, Toby). */
+export const ITEM_TYPES = ["Build", "Set Electrics", "Service", "Design", "Paint & finish", "Installation", "Labour", "Materials", "Transport", "Hire", "Misc"] as const;
+/** The saved item types: a tidy { item name: type } or nothing. */
+export function readSectionTypes(v: unknown): Record<string, string> | null {
+  let o: unknown = v;
+  if (typeof v === "string") { try { o = JSON.parse(v); } catch { return null; } }
+  if (!o || typeof o !== "object" || Array.isArray(o)) return null;
+  const out: Record<string, string> = {};
+  for (const [k, t] of Object.entries(o as Record<string, unknown>).slice(0, 200)) {
+    const name = k.trim(), type = typeof t === "string" ? t.trim().slice(0, 40) : "";
+    if (name && type) out[name.toLowerCase()] = type;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 export const LINE_KINDS = [
   { key: "material", label: "Material" },
   { key: "labour", label: "Labour" },

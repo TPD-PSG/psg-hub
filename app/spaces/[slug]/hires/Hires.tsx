@@ -82,9 +82,10 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
     chargeDays: "", chargeWeeks: "", rateBasis: "week", discountPct: "", vatRate: "20", paymentTerms: "", customerPo: "", feesFirst: "", flexNumber: "", delivery: "", deliveryTo: "", validUntil: addDays(todayIso(), quoteValidDays(kind)), terms: "", charges: kind === "crew" ? [blankCrewLine(null, todayIso())] : [],
     sections: event ? [blankSection("Main")] : [], pdfDetail: "lines" });
   const [form, setForm] = useState<Form | null>(startNew ? fresh(startEvent, startCrew ? "crew" : "hire") : null);
-  // Crew jobs: venues from the Venues directory to pick from (8 Dec 2026), loaded once a crew job is open
+  // Venues from the Venues directory to pick from (crew jobs 8 Dec 2026; kit hires too, 17 Dec 2026), loaded once a quote is open
   const [venues, setVenues] = useState<{ id: number; name: string; city: string | null; address: string | null; postcode: string | null }[] | null>(null);
-  useEffect(() => { if (form?.kind === "crew" && !venues) fetch("/api/venues?list=1").then(r => (r.ok ? r.json() : [])).then(v => setVenues(Array.isArray(v) ? v : [])).catch(() => setVenues([])); }, [form?.kind]);
+  const formOpen = !!form;
+  useEffect(() => { if (formOpen && !venues) fetch("/api/venues?list=1").then(r => (r.ok ? r.json() : [])).then(v => setVenues(Array.isArray(v) ? v : [])).catch(() => setVenues([])); }, [formOpen, venues]);
   const [picking, setPicking] = useState(startPick); // "+ New quote" asks which kind (opened straight away from the home page's button)
   const [shorts, setShorts] = useState<Short[]>([]);
   const [free, setFree] = useState<Map<number, number> | null>(null);
@@ -419,7 +420,8 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
               <div><label style={lbl} htmlFor="h-out">Goes out</label><input id="h-out" type="date" style={input} required {...set("outDate")} /></div>
               <div><label style={lbl} htmlFor="h-back">Comes back</label><input id="h-back" type="date" style={input} required min={form.outDate} {...set("returnDate")} /></div>
               </>)}
-              {form.kind === "crew" && <div className="sm:col-span-2 flex flex-col gap-1.5"><label style={lbl} htmlFor="h-to">Venue / site <span className="font-normal">(on the quote)</span></label>
+              {/* Venue / site: every quote (kit hires too, 17 Dec 2026, Toby: "no option to put a venue on for kit rental quote") */}
+              <div className="sm:col-span-2 flex flex-col gap-1.5"><label style={lbl} htmlFor="h-to">Venue / site <span className="font-normal">(on the quote)</span></label>
                 {venues?.length !== 0 && <VenuePicker ariaLabel="Pick a venue from Venues" style={input} venues={venues ?? []} value={null} placeholder={venues ? "Pick from Venues: type a name or town" : "Loading venues…"} addLabel="new venue" onAdd={async t => {
                   const nv = await addVenue(t); if (!nv) return;
                   setVenues(vs => [...(vs ?? []), nv]);
@@ -430,7 +432,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
                   const full: VenueAddr | null = await fetch(`/api/venues/${v.id}`).then(r => (r.ok ? r.json() : null)).catch(() => null);
                   setForm(f => (f ? { ...f, deliveryTo: venueText(full ?? v) } : f));
                 }} />}
-                <textarea id="h-to" style={input} rows={Math.min(7, Math.max(2, (form.deliveryTo || "").split("\n").length))} maxLength={500} {...set("deliveryTo")} placeholder="Where the crew work, or pick one above" /></div>}
+                <textarea id="h-to" style={input} rows={Math.min(7, Math.max(2, (form.deliveryTo || "").split("\n").length))} maxLength={500} {...set("deliveryTo")} placeholder={form.kind === "crew" ? "Where the crew work, or pick one above" : "Where the kit is going, or pick one above"} /></div>
               <div className="sm:col-span-2"><label style={lbl} htmlFor="h-prod">For a PSG production (optional)</label>
                 <select id="h-prod" style={input} {...set("productionId")}><option value="">None: outside hire</option>{productions.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
             </div>
@@ -580,7 +582,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
                 {form.kind === "crew" ? null : <>
                 <div><label style={lbl} htmlFor="h-del">Delivery</label>
                   <select id="h-del" style={input} {...set("delivery")}><option value="">Not set</option><option value="collection">Client collects</option><option value="delivery">We deliver</option></select></div>
-                {form.delivery === "delivery" && <div><label style={lbl} htmlFor="h-to">Deliver to</label><textarea id="h-to" style={input} rows={2} maxLength={500} {...set("deliveryTo")} /></div>}</>}
+                {/* "Deliver to" is the Venue / site box near the top (17 Dec 2026) */}</>}
                 <div className="sm:col-span-2"><label style={lbl} htmlFor="h-terms">Terms on the PDF</label><textarea id="h-terms" style={input} rows={3} maxLength={4000} {...set("terms")} placeholder="e.g. Kit is the hirer's responsibility from collection until it's back with us. Damage and losses are charged at replacement cost." /></div>
               </div>
             </details>

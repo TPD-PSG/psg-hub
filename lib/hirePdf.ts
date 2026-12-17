@@ -146,7 +146,9 @@ export function hireToQuote(h: HireForPdf): QuoteForPdf {
     entity: h.entity,
     customerPo: h.customerPo, paymentTerms: h.paymentTerms, dueDate: null, // the hire's dates are in the line under the totals
     shippingMethod: h.delivery === "delivery" ? "Delivered by us" : h.delivery === "collection" ? "Client collection" : null,
-    shipTo: h.delivery === "delivery" ? h.deliveryTo : h.delivery === "collection" ? `Collect from ${h.entity?.name ?? "our warehouse"}` : null,
+    // The venue / site when there is one (kit hires have one since 17 Dec 2026), else where to collect from
+    shipTo: h.deliveryTo ?? (h.delivery === "collection" ? `Collect from ${h.entity?.name ?? "our warehouse"}` : null),
+    shipToLabel: h.deliveryTo ? "Venue / Site" : null,
     createdBy: h.createdBy,
     client: h.clientName ? { name: h.clientName, billingName: null, billingAddress: h.clientAddress ?? null, address: null, billingEmail: h.clientEmail } : null,
     lines,

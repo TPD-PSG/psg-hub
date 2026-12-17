@@ -88,6 +88,14 @@
   "summary": "PSG Apps now has a Dev schedule: apps down the side and weeks across, showing who gets the development time each week. A solid block is planned and a dashed block is pencilled in. Click a square to book a week, drag a block to move it, or close a whole week (a holiday, say). All apps shows this week's dev focus and the next PSG Hub freeze. From the same page you can set up a PSG Hub notice, such as \"emergency fixes only, 4–17 Jan\", with what still counts as an emergency. It shows as a band on Hub Home and the help pages for everyone from its start date, and posts to the Teams channels on its first day."
  },
  {
+  "key": "hire-venue",
+  "shippedAt": "2026-12-19T03:47:00.000Z",
+  "area": "hub",
+  "link": "/spaces/psg-rentals-crewing/hires",
+  "title": "Kit hire quotes: pick the venue",
+  "summary": "Kit hire quotes now have a Venue / site box, like crew jobs: pick a venue from Venues (or add a new one) and its address fills in. It shows as Venue / Site on the quote PDF, whether we deliver or the client collects."
+ },
+ {
   "key": "tws-menu-groups",
   "shippedAt": "2026-12-19T03:46:00.000Z",
   "area": "hub",

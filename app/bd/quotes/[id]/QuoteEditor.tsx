@@ -718,6 +718,7 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
           <div className="flex items-center justify-between gap-3 mb-2">
             <span className="text-white font-semibold">Preview: {q.number}, as the client will see it</span>
             <div className="flex gap-2">
+              <a href={preview} target="_blank" rel="noopener" className="px-3 py-1.5 rounded text-sm border text-white" style={{ borderColor: "rgba(255,255,255,0.4)" }}>Open in a new tab</a>
               <button type="button" onClick={pdf} className="text-white px-3 py-1.5 rounded text-sm" style={{ backgroundColor: "var(--psg-blue)" }}>Download PDF</button>
               <button type="button" autoFocus onClick={closePreview} className="px-3 py-1.5 rounded text-sm border text-white" style={{ borderColor: "rgba(255,255,255,0.4)" }}>Close</button>
             </div>

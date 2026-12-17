@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
 
 const securityHeaders = [
-  { key: "X-Frame-Options", value: "DENY" },
+  // SAMEORIGIN, not DENY (17 Dec 2026): newer Chrome PDF viewers blocked the Hub's own PDF previews.
+  // Other sites still can't put the Hub in a frame.
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   // Microphone for the Hub's own pages only: live transcription when recording a production meeting.
@@ -28,7 +30,9 @@ const securityHeaders = [
       // …and the browser's PDF viewer counts as a plugin, so it needs this too, or the preview shows
       // "This content is blocked" (roadmap, 30 Nov). Still only our own pages and their own blobs.
       "object-src 'self' blob:",
-      "frame-ancestors 'none'",
+      // 'self', not 'none' (17 Dec 2026): the preview frames inherit this, and Chrome's newer PDF viewer
+      // then refused to show the quote (Rich, TWS quote preview). Only the Hub's own pages may frame it.
+      "frame-ancestors 'self'",
     ].join("; "),
   },
 ];

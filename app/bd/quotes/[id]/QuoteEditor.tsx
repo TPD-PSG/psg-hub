@@ -499,6 +499,24 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
                 {(named || items.length > 1) && (
                   <tr className="border-t-2" {...dropProps(`item:${g.name}`, from => moveLine(from, g.name, null))}
                     style={{ borderColor: "var(--psg-card-border)", backgroundColor: dropOn === `item:${g.name}` ? "rgba(91,141,239,0.3)" : "rgba(91,141,239,0.08)" }}>
+                    {/* One price per item: the item's Type on the PDF sits in the Type column, in line with its name (17 Dec 2026, Toby) */}
+                    {named && head.pdfDetail === "items" && !!q.entity?.hasSpace ? (
+                      <>
+                        <td className="px-2 py-1.5">
+                          <div className="flex items-center gap-1.5">
+                            <button type="button" onClick={() => toggleItem(g.name)} aria-expanded={!isCollapsed(g.name)} aria-label={`${isCollapsed(g.name) ? "Open" : "Collapse"} ${g.name}`}
+                              className="w-6 shrink-0 text-sm" style={{ color: "var(--psg-muted)" }}>{isCollapsed(g.name) ? "▸" : "▾"}</button>
+                            <input aria-label={`Type on the PDF for ${g.name}`} title="What the Type column says for this item on the client's PDF. Pick one or type your own."
+                              list="q-item-types" placeholder={resourceType(g.name)} className={`${inp} min-w-0`} style={inpStyle} maxLength={40}
+                              value={head.sectionTypes[g.name.trim().toLowerCase()] ?? ""}
+                              onChange={e => { const k = g.name.trim().toLowerCase(), v = e.target.value; setH({ sectionTypes: (() => { const t = { ...head.sectionTypes }; if (v.trim()) t[k] = v; else delete t[k]; return t; })() }); }} />
+                          </div>
+                        </td>
+                        <td className="px-2 py-1.5">
+                          <input aria-label={`Item name: ${g.name}`} className={`${inp} font-semibold`} style={inpStyle} value={g.name} onChange={e => renameItem(g, e.target.value)} />
+                        </td>
+                      </>
+                    ) : (
                     <td colSpan={2} className="px-2 py-1.5">
                       <div className="flex items-center gap-1.5">
                       <button type="button" onClick={() => toggleItem(g.name)} aria-expanded={!isCollapsed(g.name)} aria-label={`${isCollapsed(g.name) ? "Open" : "Collapse"} ${g.name || "these lines"}`}
@@ -508,16 +526,8 @@ export default function QuoteEditor({ initial, entities, clients, deals, listHre
                       ) : <span className="text-xs font-semibold" style={{ color: "var(--psg-muted)" }}>Lines not in an item</span>}
                       </div>
                     </td>
-                    <td colSpan={2} className="px-2 py-1.5 text-xs" style={{ color: "var(--psg-muted)" }}>
-                      {named && head.pdfDetail === "items" && !!q.entity?.hasSpace && (
-                        // One price per item: what the Type column says for it on the PDF (17 Dec 2026, Toby)
-                        <input aria-label={`Type on the PDF for ${g.name}`} title="What the Type column says for this item on the client's PDF. Pick one or type your own."
-                          list="q-item-types" placeholder={resourceType(g.name)} className={`${inp} mb-1`} style={inpStyle} maxLength={40}
-                          value={head.sectionTypes[g.name.trim().toLowerCase()] ?? ""}
-                          onChange={e => { const k = g.name.trim().toLowerCase(), v = e.target.value; setH({ sectionTypes: (() => { const t = { ...head.sectionTypes }; if (v.trim()) t[k] = v; else delete t[k]; return t; })() }); }} />
-                      )}
-                      {g.idx.length} line{g.idx.length === 1 ? "" : "s"}
-                    </td>
+                    )}
+                    <td colSpan={2} className="px-2 py-1.5 text-xs" style={{ color: "var(--psg-muted)" }}>{g.idx.length} line{g.idx.length === 1 ? "" : "s"}</td>
                     <td className="px-2 py-1.5 text-xs tabular-nums" style={{ color: "var(--psg-muted)" }} title="Our cost for this item">{gbp(sub.cost)}</td><td />
                     <td className="px-2 py-1.5">
                       {/* The item's price: type a figure to set it (the difference goes on a hidden adjustment line) */}

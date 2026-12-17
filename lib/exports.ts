@@ -3,6 +3,7 @@ import rawAutoTable from "jspdf-autotable";
 import ExcelJS from "exceljs";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import { londonToday } from "./today";
+import { SESSIONS, SESSION_LABEL, rowHeading, type BreakdownRow } from "@/lib/scheduleBreakdown";
 
 // jspdf-autotable records where the last table ended on the doc, but its types don't declare it
 type WithAutoTable = jsPDF & { lastAutoTable: { finalY: number } };
@@ -234,6 +235,59 @@ export async function exportScheduleXLSX(productionName: string, events: Schedul
     ]),
   ]);
   await saveXlsx(wb, `schedule-${productionName.replace(/\s+/g, "-").toLowerCase()}.xlsx`);
+}
+
+// ── Schedule breakdown (17 Dec 2026) ───────────────────────────────────────
+// Days down the side, Morning / Afternoon / Evening (/ Overnight) across, centred like the Excel ones PMs keep
+
+type BreakdownForExport = { name: string; overnight: boolean; rows: BreakdownRow[] };
+const breakdownFile = (productionName: string, b: BreakdownForExport) => `${productionName} ${b.name}`.replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
+
+export async function exportBreakdownPDF(productionName: string, b: BreakdownForExport, productionLogoUrl?: string | null) {
+  const [logo, prodLogo] = await Promise.all([fetchLogoAsset(), productionLogoUrl ? fetchLogoAsset(productionLogoUrl) : Promise.resolve(null)]);
+  const doc = basePDF(`${b.name} — ${productionName}`, `Exported ${fmtDate(new Date().toISOString())}`, logo, prodLogo ?? undefined);
+  const cols = b.overnight ? SESSIONS : SESSIONS.filter(x => x !== "overnight");
+  autoTable(doc, {
+    startY: 32,
+    head: [["", ...cols.map(c => SESSION_LABEL[c].toUpperCase())]],
+    body: b.rows.map(r => {
+      if (r.spacer) return [{ content: "", colSpan: cols.length + 1, styles: { minCellHeight: 3, cellPadding: 0 } }];
+      const head = { content: rowHeading(r), styles: { fontStyle: "normal" as const } };
+      if (r.allDay) return [head, { content: r.allDay, colSpan: 3, styles: { fontStyle: "italic" as const } }, ...(b.overnight ? [r.overnight ?? ""] : [])];
+      return [head, ...cols.map(c => r[c] ?? "")];
+    }),
+    styles: { fontSize: 8, cellPadding: 2, halign: "center", valign: "middle", lineColor: [200, 200, 200], lineWidth: 0.1 },
+    headStyles: { fillColor: [10, 25, 65], halign: "center" },
+    columnStyles: { 0: { cellWidth: 48 } },
+    margin: { left: 10, right: 10 },
+  });
+  addFooters(doc);
+  doc.save(`${breakdownFile(productionName, b)}.pdf`);
+}
+
+export async function exportBreakdownXLSX(productionName: string, b: BreakdownForExport) {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet((b.name || "Breakdown").replace(/[\\/?*[\]:]/g, " ").slice(0, 31));
+  const cols = b.overnight ? SESSIONS : SESSIONS.filter(x => x !== "overnight");
+  ws.columns = [{ width: 30 }, ...cols.map(() => ({ width: 36 }))];
+  const head = ws.addRow(["", ...cols.map(c => SESSION_LABEL[c].toUpperCase())]);
+  head.font = { name: "Arial", bold: true, color: { argb: "FFFFFFFF" } };
+  head.eachCell(c => { c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0A1941" } }; });
+  for (const r of b.rows) {
+    if (r.spacer) { ws.addRow([]).height = 8; continue; }
+    const values = r.allDay ? [rowHeading(r), r.allDay, "", "", ...(b.overnight ? [r.overnight ?? ""] : [])] : [rowHeading(r), ...cols.map(c => r[c] ?? "")];
+    const row = ws.addRow(values);
+    if (r.allDay) { ws.mergeCells(row.number, 2, row.number, 4); row.getCell(2).font = { name: "Arial", italic: true }; }
+    const lines = Math.max(1, ...values.map(v => String(v).split("\n").length));
+    row.height = Math.max(20, lines * 14 + 6);
+  }
+  ws.eachRow(row => row.eachCell({ includeEmpty: true }, c => {
+    c.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+    if (!c.font?.bold && !c.font?.italic) c.font = { name: "Arial", size: 10 };
+    c.border = { top: { style: "thin", color: { argb: "FFD0D0D0" } }, bottom: { style: "thin", color: { argb: "FFD0D0D0" } }, left: { style: "thin", color: { argb: "FFD0D0D0" } }, right: { style: "thin", color: { argb: "FFD0D0D0" } } };
+  }));
+  ws.views = [{ state: "frozen", ySplit: 1 }];
+  await saveXlsx(wb, `${breakdownFile(productionName, b)}.xlsx`);
 }
 
 // ── Crew ─────────────────────────────────────────────────────────────────────

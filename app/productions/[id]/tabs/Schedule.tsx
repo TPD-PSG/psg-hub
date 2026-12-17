@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import ExportMenu from "@/components/ExportMenu";
+import Breakdowns from "./Breakdown";
 import { exportSchedulePDF, exportScheduleXLSX } from "@/lib/exports";
 import { alertDialog, confirmDialog } from "@/components/Dialogs";
 import { dayBit, indexOverrides, parseTimes, showsOn, showsText, weeklyShows, SHOW_KINDS, SHOW_LABEL, SHOW_SHORT, type Sched, type Show, type ShowKind, type Times } from "@/lib/performanceCore";
@@ -176,6 +177,9 @@ export default function ScheduleTab({ prod, reload }: TabProps) {
             ))}
           </div>
         </div>
+
+        {/* ── Breakdown (17 Dec 2026): days × Morning / Afternoon / Evening / Overnight ── */}
+        <Breakdowns productionId={prod.id} productionName={prod.name} logoUrl={prod.logoUrl} />
 
         {/* ── Performance Schedule ── */}
         {!prod.isTour && (

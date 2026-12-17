@@ -291,6 +291,7 @@ model Production {
   haulageMovements     HaulageMovement[]
   callSheets           CallSheet[]
   productionSchedules  ProductionSchedule[]
+  scheduleBreakdowns   ScheduleBreakdown[] // simple days × sessions breakdowns (17 Dec 2026)
   tasks                Task[]
   taskLists            TaskList[]
   team                 ProductionTeam[]
@@ -10063,4 +10064,20 @@ model DevAppLog {
   createdAt DateTime @default(now())
 
   @@index([appId, createdAt])
+}
+
+// A simple schedule breakdown (17 Dec 2026, Toby): days down the side, Morning / Afternoon / Evening /
+// Overnight across, free text in each cell (lib/scheduleBreakdown.ts has the row shape)
+model ScheduleBreakdown {
+  id           Int        @id @default(autoincrement())
+  productionId Int
+  production   Production @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  name         String
+  overnight    Boolean    @default(true) // show the Overnight column
+  rows         String     @default("[]") // JSON: BreakdownRow[]
+  updatedById  Int?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([productionId])
 }

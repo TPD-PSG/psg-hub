@@ -37,7 +37,7 @@ export default () => run("roadmap-helpdesk-fixes", async ({ db, users, login, an
 
     // ── PDF preview and sign-in ──────────────────────────────────────────────
     const csp = (await anon("/login")).headers.get("content-security-policy") ?? "";
-    ok(/object-src 'self' blob:/.test(csp) && /frame-ancestors 'none'/.test(csp), "the page rules let the PDF viewer show the page's own previews (and still stop other sites framing the Hub)");
+    ok(/object-src 'self' blob:/.test(csp) && /frame-ancestors 'self'/.test(csp) && !/frame-ancestors[^;]*\*/.test(csp), "the page rules let the PDF viewer show the page's own previews (and still stop other sites framing the Hub)");
     r = await a("/login");
     ok(r.status === 307 && new URL(r.headers.get("location"), "http://x").pathname === "/", "opening the sign-in page when already signed in goes to the Hub");
     r = await a("/login?callbackUrl=%2Ftasks");

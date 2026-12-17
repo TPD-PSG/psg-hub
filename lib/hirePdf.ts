@@ -14,7 +14,7 @@ import { hoursBetween } from "@/lib/crewLines";
 
 export type HireForPdf = {
   number: string; title: string; status: string; clientName: string | null; clientEmail: string | null; clientAddress?: string | null;
-  outDate: string; returnDate: string; chargeDays: number | null; chargeWeeks?: number | null; rateBasis?: string | null; discountPct: number | null; vatRate: number;
+  outDate: string; returnDate: string; chargeDays: number | null; chargeWeeks?: number | null; rateBasis?: string | null; discountPct: number | null; dealPrice?: number | null; vatRate: number;
   paymentTerms: string | null; customerPo: string | null; delivery: string | null; deliveryTo: string | null;
   validUntil: string | null; terms: string | null; quoteSentAt: string | null; createdAt: string;
   createdBy: { name: string } | null; production: { name: string } | null;
@@ -88,6 +88,11 @@ function crewDescription(h: HireForPdf, c: PdfCharge) {
   return `${c.description}\n${callLine(c, first, last)}`;
 }
 
+/** A deal price (17 Dec 2026): the difference from the worked-out price, last on the quote, so the total is the deal */
+function dealLine(t: ReturnType<typeof hireTotals>): QuoteForPdf["lines"] {
+  return t.deal ? [{ section: null, description: "Deal price for the whole hire", quantity: 1, unit: "each", unitCost: 0, unitPrice: t.deal, kind: "discount" }] : [];
+}
+
 export function hireToQuote(h: HireForPdf): QuoteForPdf {
   if (h.kind === "crew") return crewJobToQuote(h);
   const t = hireTotals(h);
@@ -134,6 +139,7 @@ export function hireToQuote(h: HireForPdf): QuoteForPdf {
     const transport = /transport|deliver|collect|van|truck/i.test(c.description);
     lines.push({ section: transport ? "Transport" : "Other charges", description: c.description, quantity: c.quantity, unit: "each", unitCost: 0, unitPrice: c.unitPrice, kind: transport ? "transport" : "charge" });
   }
+  lines.push(...dealLine(t));
   const confirmed = !["quote", "cancelled"].includes(h.status);
   return {
     kind: confirmed ? "Hire Confirmation" : "Hire Quote",
@@ -168,7 +174,7 @@ function crewJobToQuote(h: HireForPdf): QuoteForPdf {
     entity: h.entity, customerPo: h.customerPo, paymentTerms: h.paymentTerms, dueDate: null, shippingMethod: null, shipTo: h.deliveryTo, shipToLabel: "Venue / Site",
     createdBy: h.createdBy,
     client: h.clientName ? { name: h.clientName, billingName: null, billingAddress: h.clientAddress ?? null, address: null, billingEmail: h.clientEmail } : null,
-    lines: crewJobLines(h),
+    lines: [...crewJobLines(h), ...dealLine(hireTotals(h))],
   };
 }
 

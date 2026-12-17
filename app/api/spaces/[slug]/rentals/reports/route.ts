@@ -20,7 +20,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
     prisma.rentalHire.findMany({
       where: { entityId, OR: [{ status: { in: [...COUNTED, "quote"] }, outDate: { gte: from, lte: to } }, { status: { in: COUNTED }, outDate: { lte: to }, returnDate: { gte: from } }] },
       select: {
-        id: true, number: true, title: true, status: true, clientName: true, outDate: true, returnDate: true, chargeDays: true, chargeWeeks: true, rateBasis: true, discountPct: true, vatRate: true,
+        id: true, number: true, title: true, status: true, clientName: true, outDate: true, returnDate: true, chargeDays: true, chargeWeeks: true, rateBasis: true, discountPct: true, dealPrice: true, vatRate: true,
         lines: { select: { productId: true, quantity: true, dayRate: true, weekRate: true, unitPrice: true, discountPct: true, sectionId: true, rateBasis: true } },
         charges: { select: { quantity: true, unitPrice: true, unitCost: true, sectionId: true, crewJobId: true } },
         sections: { select: { id: true, name: true, outDate: true, returnDate: true, chargeDays: true, chargeWeeks: true } },

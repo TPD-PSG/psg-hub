@@ -45,6 +45,7 @@ export default function HireQuoteView({ token, initial }: { token: string; initi
         </div>
         {q.totals && (
           <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "1fr auto", gap: "4px 16px", justifySelf: "end", alignSelf: "flex-end", minWidth: 240 }}>
+            {!!q.totals.deal && <><dt>Deal price</dt><dd style={{ margin: 0, textAlign: "right" }}>{gbp(q.totals.deal)}</dd></>}
             <dt>Total ex VAT</dt><dd style={{ margin: 0, textAlign: "right" }}>{gbp(q.totals.net)}</dd>
             <dt>VAT</dt><dd style={{ margin: 0, textAlign: "right" }}>{gbp(q.totals.vat)}</dd>
             <dt style={{ fontWeight: 700 }}>Total</dt><dd style={{ margin: 0, textAlign: "right", fontWeight: 700 }}>{gbp(q.totals.gross)}</dd>

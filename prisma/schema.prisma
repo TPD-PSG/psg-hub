@@ -4748,6 +4748,7 @@ model RentalHire {
   rateBasis       String? // week | day: how its kit is charged (6 Dec 2026); null = older hires: full weeks then days
   chargeWeeks     Float? // weeks charged on the week rate; null = its days ÷ 7 rounded up (at least 1)
   discountPct     Float? // off the kit, for the whole hire
+  dealPrice       Float? // a deal: the price before VAT for the whole hire, in place of the worked-out total (17 Dec 2026)
   vatRate         Float                @default(20)
   paymentTerms    String?
   feesFirst       Boolean? // crew job: invoice the fees before the job (null = as the client's credit terms), 12 Dec 2026

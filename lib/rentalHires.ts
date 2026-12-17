@@ -95,6 +95,11 @@ export async function hireFields(b: HireBody, entityId: number, creating: boolea
     if (!isFinite(n) || n < 0 || n > max) return { error: msg };
     data[k] = Math.round(n * 100) / 100;
   }
+  // A deal price (17 Dec 2026): before VAT, for the whole hire; blank takes it off
+  if ("dealPrice" in b) {
+    if (b.dealPrice === null || b.dealPrice === "") data.dealPrice = null;
+    else { const n = Number(b.dealPrice); if (!isFinite(n) || n < 0 || n > 1e7) return { error: "The deal price is £0 or more" }; data.dealPrice = Math.round(n * 100) / 100; }
+  }
   // Charged on the week rate or the day rate (6 Dec 2026), and weeks charged if not its days in whole weeks
   if ("rateBasis" in b) {
     if (b.rateBasis != null && b.rateBasis !== "" && b.rateBasis !== "week" && b.rateBasis !== "day") return { error: "Charge by the week rate or the day rate" };

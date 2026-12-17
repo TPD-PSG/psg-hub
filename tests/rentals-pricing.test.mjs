@@ -62,6 +62,13 @@ export default () => run("rentals-pricing", async ({ db, users, login, results }
     ok(gala.totals.days === 8 && gala.totals.kit === 1410 && gala.totals.hireDiscount === 141 && gala.totals.net === 1449 && gala.totals.gross === 1738.8, `the hire's totals come back with it (net £${gala.totals.net})`);
     let list = await json(await m(S));
     ok(list.hires.find(h => h.id === gala.id)?.net === 1449, "the hire list carries each hire's value");
+    // A deal price (17 Dec 2026): the whole hire for a set price before VAT, the difference shown as "deal"
+    ok((await send(m, `/api/rentals/hires/${gala.id}`, "PATCH", { dealPrice: -5 })).status === 400, "a deal price can't be below £0");
+    let dg = await json(await send(m, `/api/rentals/hires/${gala.id}`, "PATCH", { dealPrice: 1200 }));
+    ok(dg.dealPrice === 1200 && dg.totals.net === 1200 && dg.totals.listNet === 1449 && dg.totals.deal === -249 && dg.totals.gross === 1440, `a deal price replaces the worked-out total (net £${dg.totals.net}, deal £${dg.totals.deal})`);
+    ok((await json(await m(S))).hires.find(h => h.id === gala.id)?.net === 1200, "the hire list shows the deal price");
+    dg = await json(await send(m, `/api/rentals/hires/${gala.id}`, "PATCH", { dealPrice: "" }));
+    ok(dg.dealPrice === null && dg.totals.net === 1449 && dg.totals.deal === 0, "clearing it goes back to the worked-out price");
     // New hires charge by the week rate; weeks charged can be set
     ok((await send(m, `${S}/hires`, "POST", { title: "X", outDate: "2027-04-01", returnDate: "2027-04-02", rateBasis: "month" })).status === 400, "charging is by the week or the day");
     ok((await send(m, `${S}/hires`, "POST", { title: "X", outDate: "2027-04-01", returnDate: "2027-04-02", lines: [{ productId: mega.id, quantity: 1, rateBasis: "hour" }] })).status === 400, "and so is a line's");

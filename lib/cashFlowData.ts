@@ -29,7 +29,7 @@ export async function cashFlowLines(opts: { to: string; today?: Date }): Promise
     prisma.rentalHire.findMany({
       where: { invoiceId: null, status: { in: ["confirmed", "out", "returned"] }, returnDate: { gte: recent } },
       select: {
-        id: true, number: true, title: true, clientName: true, entityId: true, outDate: true, returnDate: true, chargeDays: true, chargeWeeks: true, rateBasis: true, discountPct: true, vatRate: true,
+        id: true, number: true, title: true, clientName: true, entityId: true, outDate: true, returnDate: true, chargeDays: true, chargeWeeks: true, rateBasis: true, discountPct: true, dealPrice: true, vatRate: true,
         entity: { select: { slug: true } },
         lines: { select: { quantity: true, dayRate: true, weekRate: true, unitPrice: true, discountPct: true, sectionId: true, rateBasis: true } },
         charges: { select: { quantity: true, unitPrice: true, sectionId: true } },

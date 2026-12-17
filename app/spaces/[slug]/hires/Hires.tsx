@@ -51,7 +51,7 @@ const SUB_STATUS: Record<string, string> = { needed: "Needed", ordered: "Ordered
 type Charge = ChargeForm;
 type Kind = "hire" | "crew";
 type Form = { id?: number; kind: Kind; status: string; title: string; clientId: string; clientName: string; clientEmail: string; clientAddress: string; productionId: string; outDate: string; returnDate: string; notes: string; lines: SecLine[];
-  chargeDays: string; chargeWeeks: string; rateBasis: string; discountPct: string; vatRate: string; paymentTerms: string; customerPo: string; feesFirst: string; flexNumber: string; delivery: string; deliveryTo: string; validUntil: string; terms: string; charges: Charge[];
+  chargeDays: string; chargeWeeks: string; rateBasis: string; discountPct: string; dealPrice: string; vatRate: string; paymentTerms: string; customerPo: string; feesFirst: string; flexNumber: string; delivery: string; deliveryTo: string; validUntil: string; terms: string; charges: Charge[];
   sections: SecForm[]; pdfDetail: string };
 const str = (n: number | null | undefined) => (n == null ? "" : String(n));
 // Back (or done) and not yet sent to Finance to invoice; a crew job whose fees went first only if more was added since (12 Dec 2026)
@@ -79,7 +79,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
   const S = `/api/spaces/${space.slug}/rentals`;
   // A new quote: a kit hire (its kit, and crew if it needs it), an event quote in sections, or a crew-only job (8 Dec 2026)
   const fresh = (event = false, kind: Kind = "hire"): Form => ({ kind, status: "quote", title: "", clientId: "", clientName: "", clientEmail: "", clientAddress: "", productionId: "", outDate: todayIso(), returnDate: addDays(todayIso(), 2), notes: "", lines: [],
-    chargeDays: "", chargeWeeks: "", rateBasis: "week", discountPct: "", vatRate: "20", paymentTerms: "", customerPo: "", feesFirst: "", flexNumber: "", delivery: "", deliveryTo: "", validUntil: addDays(todayIso(), quoteValidDays(kind)), terms: "", charges: kind === "crew" ? [blankCrewLine(null, todayIso())] : [],
+    chargeDays: "", chargeWeeks: "", rateBasis: "week", discountPct: "", dealPrice: "", vatRate: "20", paymentTerms: "", customerPo: "", feesFirst: "", flexNumber: "", delivery: "", deliveryTo: "", validUntil: addDays(todayIso(), quoteValidDays(kind)), terms: "", charges: kind === "crew" ? [blankCrewLine(null, todayIso())] : [],
     sections: event ? [blankSection("Main")] : [], pdfDetail: "lines" });
   const [form, setForm] = useState<Form | null>(startNew ? fresh(startEvent, startCrew ? "crew" : "hire") : null);
   // Venues from the Venues directory to pick from (crew jobs 8 Dec 2026; kit hires too, 17 Dec 2026), loaded once a quote is open
@@ -115,7 +115,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
     const at = (sid: number | null | undefined) => { const i = sid == null ? -1 : h.sections.findIndex(x => x.id === sid); return i < 0 ? null : i; };
     return { id: h.id, kind: h.kind === "crew" ? "crew" : "hire", status: h.status, title: h.title, clientId: h.clientId ? String(h.clientId) : "", clientName: h.clientName ?? "", clientEmail: h.clientEmail ?? "", clientAddress: h.clientAddress ?? "", productionId: h.productionId ? String(h.productionId) : "", outDate: h.outDate.slice(0, 10), returnDate: h.returnDate.slice(0, 10), notes: h.notes ?? "",
       lines: h.lines.map(l => ({ productId: l.productId, accessoryOf: l.accessoryOf ?? null, quantity: l.quantity, dayRate: l.dayRate, weekRate: l.weekRate ?? null, unitPrice: l.unitPrice ?? null, discountPct: l.discountPct ?? null, rateBasis: l.rateBasis ?? null, note: l.note, section: at(l.sectionId) })),
-      chargeDays: str(h.chargeDays), chargeWeeks: str(h.chargeWeeks), rateBasis: h.rateBasis ?? "", discountPct: str(h.discountPct), vatRate: str(h.vatRate), paymentTerms: h.paymentTerms ?? "", customerPo: h.customerPo ?? "", feesFirst: h.feesFirst == null ? "" : h.feesFirst ? "yes" : "no", flexNumber: h.flexNumber ?? "", delivery: h.delivery ?? "", deliveryTo: h.deliveryTo ?? "",
+      chargeDays: str(h.chargeDays), chargeWeeks: str(h.chargeWeeks), rateBasis: h.rateBasis ?? "", discountPct: str(h.discountPct), dealPrice: str(h.dealPrice), vatRate: str(h.vatRate), paymentTerms: h.paymentTerms ?? "", customerPo: h.customerPo ?? "", feesFirst: h.feesFirst == null ? "" : h.feesFirst ? "yes" : "no", flexNumber: h.flexNumber ?? "", delivery: h.delivery ?? "", deliveryTo: h.deliveryTo ?? "",
       validUntil: h.validUntil?.slice(0, 10) ?? "", terms: h.terms ?? "",
       charges: h.charges.filter(c => !c.crewJobId && !c.costId).map(c => ({ description: c.description, quantity: String(c.quantity), unitPrice: String(c.unitPrice), unitCost: str(c.unitCost ?? null), section: at(c.sectionId),
         ...(c.crewRole ? { crew: crewForm(c) } : h.kind === "crew" && /^Travel(:|$)/.test(c.description) ? { travel: { note: c.description.replace(/^Travel:?\s*/, "") } } : {}) })),
@@ -162,7 +162,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
   const weeksCharged = form && form.chargeWeeks.trim() !== "" ? Math.max(0, Number(form.chargeWeeks) || 0) : weeksFor(charged);
   const hireWin: HireWindow = { outDate: form?.outDate || todayIso(), returnDate: form?.returnDate || todayIso(), days: charged, weeks: weeksCharged, basis: form?.rateBasis || null };
   const totals = form ? hireTotals({
-    chargeDays: charged, chargeWeeks: weeksCharged, rateBasis: form.rateBasis || null, outDate: hireWin.outDate, returnDate: hireWin.returnDate, discountPct: Number(form.discountPct) || null, vatRate: Number(form.vatRate) || 0,
+    chargeDays: charged, chargeWeeks: weeksCharged, rateBasis: form.rateBasis || null, outDate: hireWin.outDate, returnDate: hireWin.returnDate, discountPct: Number(form.discountPct) || null, dealPrice: form.dealPrice.trim() === "" ? null : Math.max(0, Number(form.dealPrice) || 0), vatRate: Number(form.vatRate) || 0,
     sections: form.sections.map((x, i) => { const w = windowOf(x, hireWin); return { id: i, name: x.name, chargeDays: w.days, chargeWeeks: w.weeks }; }),
     lines: form.lines.map(l => ({ quantity: l.quantity, unitPrice: l.unitPrice, rateBasis: l.rateBasis ?? null, discountPct: l.discountPct, sectionId: l.section ?? null, weightKg: products.find(p => p.id === l.productId)?.weightKg ?? null,
       dayRate: l.dayRate !== undefined ? l.dayRate : products.find(p => p.id === l.productId)?.dayRate ?? null, weekRate: l.weekRate !== undefined ? l.weekRate : products.find(p => p.id === l.productId)?.weekRate ?? null })),
@@ -180,7 +180,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
   };
   const body = (f: Form) => ({ kind: f.kind, ...crewSpan(f), title: f.title, clientId: f.clientId || null, clientName: f.clientName, clientEmail: f.clientEmail, clientAddress: f.clientAddress, productionId: f.productionId || null, notes: f.notes,
     sections: f.sections.map(x => ({ id: x.id ?? null, name: x.name, outDate: x.ownDates ? x.outDate : null, returnDate: x.ownDates ? x.returnDate : null, chargeDays: x.chargeDays, chargeWeeks: x.chargeWeeks ?? "" })), pdfDetail: f.pdfDetail,
-    ...(["returned", "cancelled"].includes(f.status) ? {} : { lines: f.lines.filter(l => l.quantity > 0) }), chargeDays: f.chargeDays, chargeWeeks: f.chargeWeeks, rateBasis: f.rateBasis || null, discountPct: f.discountPct, vatRate: f.vatRate === "" ? 20 : f.vatRate, paymentTerms: f.paymentTerms, customerPo: f.customerPo, feesFirst: f.feesFirst === "yes" ? true : f.feesFirst === "no" ? false : null, flexNumber: f.flexNumber,
+    ...(["returned", "cancelled"].includes(f.status) ? {} : { lines: f.lines.filter(l => l.quantity > 0) }), chargeDays: f.chargeDays, chargeWeeks: f.chargeWeeks, rateBasis: f.rateBasis || null, discountPct: f.discountPct, dealPrice: f.dealPrice, vatRate: f.vatRate === "" ? 20 : f.vatRate, paymentTerms: f.paymentTerms, customerPo: f.customerPo, feesFirst: f.feesFirst === "yes" ? true : f.feesFirst === "no" ? false : null, flexNumber: f.flexNumber,
     delivery: f.delivery, deliveryTo: f.deliveryTo, validUntil: f.validUntil, terms: f.terms,
     charges: f.charges.filter(c => (c.crew ? c.crew.role.trim() : c.travel ? Number(c.quantity) > 0 : c.description.trim())).map(c => c.travel
       ? { description: c.travel.note.trim() ? `Travel: ${c.travel.note.trim()}` : "Travel", quantity: c.quantity, unitPrice: c.unitPrice || 0, unitCost: c.unitCost, section: c.section }
@@ -447,6 +447,8 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
                 ? <div><label style={lbl} htmlFor="h-weeks">Weeks charged</label><input id="h-weeks" style={input} inputMode="decimal" placeholder={String(weeksFor(charged))} {...set("chargeWeeks")} /></div>
                 : <div><label style={lbl} htmlFor="h-days">Days charged</label><input id="h-days" style={input} inputMode="decimal" placeholder={String(days || "")} {...set("chargeDays")} /></div>}
               <div><label style={lbl} htmlFor="h-disc">Hire discount %</label><input id="h-disc" style={input} inputMode="decimal" placeholder="0" {...set("discountPct")} /></div></>}
+              {/* A deal price (17 Dec 2026, Toby: "a deal price"): the whole hire for this, before VAT; blank = the worked-out price */}
+              <div><label style={lbl} htmlFor="h-deal">Deal price £ <span className="font-normal">(before VAT)</span></label><input id="h-deal" style={input} inputMode="decimal" placeholder={totals ? (totals.listNet).toFixed(2) : ""} {...set("dealPrice")} /></div>
               <div><label style={lbl} htmlFor="h-vat">VAT %</label><input id="h-vat" style={input} inputMode="decimal" {...set("vatRate")} /></div>
               <div><label style={lbl} htmlFor="h-valid">Quote valid until</label><input id="h-valid" type="date" style={input} {...set("validUntil")} /></div>
             </div>
@@ -549,7 +551,7 @@ export default function Hires({ initial, openId, startNew, startEvent = false, s
 
             {totals && (
               <dl className="self-end w-full max-w-xs text-sm flex flex-col gap-1" aria-label="Totals">
-                {[form.kind === "crew" && !totals.kit ? null : ["Kit", totals.kit + totals.lineDiscounts], totals.lineDiscounts ? ["Line discounts", -totals.lineDiscounts] : null, totals.hireDiscount ? [`Hire discount (${form.discountPct}%)`, -totals.hireDiscount] : null, totals.charges ? [form.kind === "crew" ? "Crew and charges" : "Other charges", totals.charges] : null, ["Subtotal", totals.net], [`VAT (${form.vatRate || 0}%)`, totals.vat]]
+                {[form.kind === "crew" && !totals.kit ? null : ["Kit", totals.kit + totals.lineDiscounts], totals.lineDiscounts ? ["Line discounts", -totals.lineDiscounts] : null, totals.hireDiscount ? [`Hire discount (${form.discountPct}%)`, -totals.hireDiscount] : null, totals.charges ? [form.kind === "crew" ? "Crew and charges" : "Other charges", totals.charges] : null, totals.hasDeal ? ["Worked-out price", totals.listNet] : null, totals.hasDeal ? ["Deal price", totals.deal] : null, ["Subtotal", totals.net], [`VAT (${form.vatRate || 0}%)`, totals.vat]]
                   .filter((r): r is [string, number] => !!r).map(([k, v]) => <div key={k} className="flex justify-between"><dt style={muted}>{k}</dt><dd>{gbp(v)}</dd></div>)}
                 <div className="flex justify-between pt-1 font-extrabold text-base" style={{ borderTop: "2px solid var(--tws-char)" }}><dt>Total</dt><dd>{gbp(totals.gross)}</dd></div>
                 <div className="flex justify-between pt-2" style={muted}><dt>Costs us <span className="text-xs">(charges, crew, sub-hires, travel and stay)</span></dt><dd>{gbp(totals.cost)}</dd></div>

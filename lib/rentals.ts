@@ -275,6 +275,7 @@ type ChargeIn = { quantity: number; unitPrice: number; unitCost?: number | null;
  */
 export function hireTotals(h: {
   chargeDays?: number | null; chargeWeeks?: number | null; rateBasis?: string | null; outDate: Date | string; returnDate: Date | string; discountPct?: number | null; vatRate: number;
+  dealPrice?: number | null; // a deal (17 Dec 2026): the price before VAT for the whole hire
   lines: PricedLine[]; charges: ChargeIn[]; sections?: SectionDates[] | null; subHires?: { cost: number | null; sectionId?: number | null }[] | null;
   costs?: { quantity: number; unitCost: number; sectionId?: number | null }[] | null; // travel and stay: what they cost us
 }) {
@@ -290,7 +291,11 @@ export function hireTotals(h: {
   const pct = Math.min(100, Math.max(0, h.discountPct ?? 0));
   const hireDiscount = pct ? r2((kit * pct) / 100) : 0;
   const charges = r2(h.charges.reduce((a, c) => a + c.quantity * c.unitPrice, 0));
-  const net = r2(kit - hireDiscount + charges);
+  // A deal price (17 Dec 2026) replaces the worked-out total; `deal` is the difference (usually less)
+  const listNet = r2(kit - hireDiscount + charges);
+  const hasDeal = h.dealPrice != null && isFinite(h.dealPrice) && h.dealPrice >= 0;
+  const net = hasDeal ? r2(h.dealPrice!) : listNet;
+  const deal = r2(net - listNet);
   const vat = r2((net * h.vatRate) / 100);
   // By section: a known section's id, else null (in no section)
   const key = (sid: number | null | undefined) => (sid != null && secs.has(sid) ? sid : null);
@@ -308,12 +313,15 @@ export function hireTotals(h: {
   const groups = order.map(k => {
     const x = g.get(k)!;
     const discount = pct ? r2((x.kit * pct) / 100) : 0; // the hire's discount, shared by each section's kit
-    const gNet = r2(x.kit - discount + x.charges), cost = r2(x.cost);
-    return { sectionId: k, name: k == null ? null : secs.get(k)?.name ?? null, kit: r2(x.kit), discount, charges: r2(x.charges), net: gNet, cost,
+    const listG = r2(x.kit - discount + x.charges), cost = r2(x.cost);
+    // A deal shares its difference across the sections in proportion to their price
+    const gDeal = deal && listNet > 0 ? r2((deal * listG) / listNet) : 0;
+    const gNet = r2(listG + gDeal);
+    return { sectionId: k, name: k == null ? null : secs.get(k)?.name ?? null, kit: r2(x.kit), discount, charges: r2(x.charges), deal: gDeal, net: gNet, cost,
       margin: r2(gNet - cost), marginPct: gNet > 0 ? Math.round(((gNet - cost) / gNet) * 1000) / 10 : null, weightKg: Math.round(x.weightKg * 10) / 10 };
   });
   const cost = r2(groups.reduce((a, x) => a + x.cost, 0));
-  return { days, weeks, priced, kit, lineDiscounts, hireDiscount, charges, net, vat, gross: r2(net + vat), cost, margin: r2(net - cost),
+  return { days, weeks, priced, kit, lineDiscounts, hireDiscount, charges, listNet, deal, hasDeal, net, vat, gross: r2(net + vat), cost, margin: r2(net - cost),
     marginPct: net > 0 ? Math.round(((net - cost) / net) * 1000) / 10 : null, groups };
 }
 

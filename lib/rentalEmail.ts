@@ -188,7 +188,7 @@ export async function emailResults(emailId: number) {
     prisma.rentalEmailSend.count({ where: { emailId, error: { not: null } } }),
     prisma.rentalEmailSend.count({ where: { emailId, openedAt: { not: null } } }),
     prisma.rentalEmailSend.count({ where: { emailId, clickedAt: { not: null } } }),
-    prisma.rentalHire.findMany({ where: { offerEmailId: emailId, status: { not: "cancelled" } }, select: { id: true, number: true, title: true, status: true, outDate: true, returnDate: true, chargeDays: true, chargeWeeks: true, rateBasis: true, discountPct: true, vatRate: true,
+    prisma.rentalHire.findMany({ where: { offerEmailId: emailId, status: { not: "cancelled" } }, select: { id: true, number: true, title: true, status: true, outDate: true, returnDate: true, chargeDays: true, chargeWeeks: true, rateBasis: true, discountPct: true, dealPrice: true, vatRate: true,
       lines: { select: { quantity: true, dayRate: true, weekRate: true, unitPrice: true, discountPct: true, rateBasis: true, sectionId: true } }, charges: { select: { quantity: true, unitPrice: true, sectionId: true } }, sections: { select: { id: true, outDate: true, returnDate: true, chargeDays: true, chargeWeeks: true } } } }),
   ]);
   const quotes = hires.map(h => ({ id: h.id, number: h.number, title: h.title, status: h.status, net: Math.round(hireTotals(h).net * 100) / 100 }));

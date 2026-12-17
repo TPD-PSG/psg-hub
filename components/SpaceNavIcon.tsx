@@ -18,6 +18,7 @@ const PATHS: Record<string, string> = {
   aftercare: "M3 6h11v10H3zM14 10h4l3 3v3h-7",
   lessons: "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5",
   staff: "M3 6h18v12H3zM8 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5 16c1-2 5-2 6 0M14 10h4M14 14h4",
+  signups: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5 1.5 0 2.8.4 3.9 1M17 14v6M14 17h6",
   "tws-invoices": "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3",
   noticeboard: "M4 4h16v12H4zM8 20h8M12 16v4",
   fun: "M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.6 6.7 19.4l1.2-6L3.4 9.3l6-.7z",

@@ -15,7 +15,8 @@ type Signup = {
 };
 const muted = { color: "var(--psg-muted)" };
 
-export default function CrewSignups({ open: startOpen = false, onAdded }: { open?: boolean; onAdded?: () => void }) {
+// start: which forms to show first ("tws" on the TWS space's Freelancer sign-ups page, 17 Dec 2026)
+export default function CrewSignups({ open: startOpen = false, onAdded, start = "all" }: { open?: boolean; onAdded?: () => void; start?: "all" | "psg" | "tws" }) {
   const [list, setList] = useState<Signup[] | null>(null);
   const [canDecide, setCanDecide] = useState(false);
   const [open, setOpen] = useState(startOpen);
@@ -23,7 +24,7 @@ export default function CrewSignups({ open: startOpen = false, onAdded }: { open
   const [error, setError] = useState("");
   const [types, setTypes] = useState<Record<number, DirectoryType>>({});
   const [copied, setCopied] = useState("");
-  const [show, setShow] = useState<"all" | "psg" | "tws">("all");
+  const [show, setShow] = useState<"all" | "psg" | "tws">(start);
 
   useEffect(() => {
     fetch("/api/crew/signups").then(r => (r.ok ? r.json() : null)).then(d => { if (d) { setList(d.signups); setCanDecide(d.canDecide); } }).catch(() => {});

@@ -83,7 +83,10 @@ export default function SpaceShell({ space, staff = true, appsManage = false, ma
       { href: `${base}/storage`, label: "Storage" }, { href: `${base}/aftercare`, label: "Aftercare" },
       { href: `${base}/lessons`, label: "Lessons" },
     ]],
-    ["PEOPLE & MONEY", [{ href: `${base}/staff`, label: "Staff" }, { href: `${base}/tws-invoices`, label: "Freelancer invoices" }]],
+    ["PEOPLE & MONEY", [
+      { href: `${base}/staff`, label: "Staff" }, { href: `${base}/signups`, label: "Freelancer sign-ups" },
+      { href: `${base}/tws-invoices`, label: "Freelancer invoices" },
+    ]],
     ["TEAM", [
       { href: `${base}/noticeboard`, label: "Noticeboard" }, { href: `${base}/fun`, label: "Fun Corner" },
       { href: `${base}/roadmap`, label: "Roadmap" },

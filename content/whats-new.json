@@ -93,7 +93,7 @@
   "area": "hub",
   "link": "/spaces/tws/board",
   "title": "A tidier TWS menu",
-  "summary": "The TWS menu now puts its pages in groups (Builds, Workshop, After the build, People & money, Team) that you can fold away, with small icons and a Find a page box. The menu scrolls on its own, so every page can be reached on a laptop, and Shared with PSG starts folded."
+  "summary": "The TWS menu now puts its pages in groups (Builds, Workshop, After the build, People & money, Team) that you can fold away. People & money has a new Freelancer sign-ups page listing who has filled in the TWS freelancer form, with small icons and a Find a page box. The menu scrolls on its own, so every page can be reached on a laptop, and Shared with PSG starts folded."
  },
  {
   "key": "quote-item-types",

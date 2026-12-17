@@ -79,6 +79,16 @@ body:has(.tws-shell) { background-color: #f5f2ec !important; }
 .inc-light .text-blue-300 { color: var(--tws-accent-ink) !important; }
 .inc-light [class*="hover:bg-white"]:hover { background-color: var(--tws-ground) !important; }
 
+/* The Hub's sign-ups list inside a workshop space (TWS Freelancer sign-ups, 17 Dec 2026): on top of
+   .inc-light, the list's own colours moved onto the space's tokens */
+.space-signups { --psg-dark-bg: #fff; }
+.space-signups button.text-white { color: #fff !important; }
+.space-signups .text-yellow-300, .space-signups .text-amber-200 { color: var(--tws-warn-ink) !important; }
+.space-signups .bg-yellow-900\/60, .space-signups .bg-amber-900\/60 { background-color: var(--tws-warn-bg) !important; }
+.space-signups .text-red-300, .space-signups .text-red-400 { color: var(--tws-bad-ink) !important; }
+.space-signups .text-blue-400 { color: var(--tws-accent-ink) !important; }
+.space-signups .bg-white\/5 { background-color: var(--tws-ground) !important; }
+
 /* Help guides (content/help, rendered by lib/help) */
 .help-article { line-height: 1.65; max-width: 44rem; color: var(--psg-text); }
 .help-article h2 { margin: 2rem 0 0.5rem; font-size: 1.2rem; font-weight: 700; color: #fff; }

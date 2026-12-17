@@ -26,6 +26,9 @@ export default () => run("report-waiting", async ({ results }) => {
   ok(isReplyWithoutReport({ subject: "RE: Show report 17.", hasAttachments: false }) && isReplyWithoutReport({ subject: "Re: Show report 14", hasAttachments: false }), "a reply with no attachment is talk, not a report");
   ok(!isReplyWithoutReport({ subject: "RE: Show report 17.", hasAttachments: true }) && !isReplyWithoutReport({ subject: "Show report 17.", hasAttachments: false }) && !isReplyWithoutReport({ subject: "Rehearsal report 3", hasAttachments: false }), "replies with a report, and reports themselves, still import");
   ok(attentionFrom([{ subject: "RE: Show report 17.", status: "skipped_reply" }]).items.length === 0, "replies aren't listed as needing attention");
+  // A reply whose attachments are only a signature logo or a photo is chat too (17 Dec 2026, "RE: Show report 21")
+  ok(isReplyWithoutReport({ subject: "RE: Show report 21", hasAttachments: true, attachments: [{ name: "image001.png", contentType: "image/png" }] }), "a reply with only a picture attached isn't a report");
+  ok(!isReplyWithoutReport({ subject: "RE: Show report 21", hasAttachments: true, attachments: [{ name: "image001.png", contentType: "image/png" }, { name: "Show report 21.pdf", contentType: "application/pdf" }] }) && !isReplyWithoutReport({ subject: "Show report 21", hasAttachments: true, attachments: [{ name: "logo.png", contentType: "image/png" }] }), "a reply carrying a PDF still imports, and so does a report that isn't a reply");
   const nm = attentionFrom([{ subject: "Show report 4", from: "sm@example.test", receivedAt: "2026-12-06T15:14:58Z", status: "skipped_no_match", messageId: "m9" }]);
   ok(nm.items[0]?.reason === "no_match" && nm.items[0].messageId === "m9" && !nm.items[0].choices, "an email that names no show keeps its id, so someone can choose its show");
   ok(waitingFor(nm, 5).length === 0, "…without showing on every show's Reports tab");

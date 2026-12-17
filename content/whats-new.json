@@ -88,6 +88,14 @@
   "summary": "PSG Apps now has a Dev schedule: apps down the side and weeks across, showing who gets the development time each week. A solid block is planned and a dashed block is pencilled in. Click a square to book a week, drag a block to move it, or close a whole week (a holiday, say). All apps shows this week's dev focus and the next PSG Hub freeze. From the same page you can set up a PSG Hub notice, such as \"emergency fixes only, 4–17 Jan\", with what still counts as an emergency. It shows as a band on Hub Home and the help pages for everyone from its start date, and posts to the Teams channels on its first day."
  },
  {
+  "key": "report-reply-pictures",
+  "shippedAt": "2026-12-19T03:49:00.000Z",
+  "area": "hub",
+  "link": "/admin/settings",
+  "title": "Replies to show reports stay out of your alerts",
+  "summary": "A reply to a show report (\"RE: Show report 21\") whose only attachment is a signature logo or a photo is now treated as chat, like other replies. It no longer shows as a show report that didn't import. A reply that carries a report PDF still imports."
+ },
+ {
   "key": "hire-deal-price",
   "shippedAt": "2026-12-19T03:48:00.000Z",
   "area": "hub",

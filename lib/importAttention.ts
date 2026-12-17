@@ -3,6 +3,7 @@
 // Each full scheduled run replaces the list, so it always shows what's still sitting unread in
 // the reports inbox. Admins see it in Hub Settings (via /api/admin/status, never /api/settings).
 import type { PrismaClient } from "@prisma/client";
+import { isReportAttachment } from "./reportFiles.ts";
 
 export const ATTENTION_KEY = "report-import:attention";
 /** Settings keys the app keeps for itself; /api/settings doesn't hand them out. */
@@ -15,9 +16,13 @@ export type Attention = { at: string; items: AttentionItem[] };
 
 type Result = { subject?: string; from?: string | null; receivedAt?: string | null; status: string; messageId?: string; choices?: ShowChoice[] };
 
-/** Reply-all chat on a report ("RE: Show report 17", no attachment, 14 Dec 2026): never a report. */
-export const isReplyWithoutReport = (msg: { subject?: string | null; hasAttachments?: boolean }) =>
-  !msg.hasAttachments && /^\s*(re|aw|sv|antw)\s*:/i.test(msg.subject ?? "");
+/** Reply-all chat on a report ("RE: Show report 17", no attachment, 14 Dec 2026): never a report.
+ *  attachments (17 Dec 2026, "RE: Show report 21"): a reply whose only attachments aren't report files
+ *  (a signature logo, a photo) is chat too. */
+export const isReplyWithoutReport = (msg: { subject?: string | null; hasAttachments?: boolean; attachments?: { contentType?: string; name?: string }[] }) =>
+  /^\s*(re|aw|sv|antw)\s*:/i.test(msg.subject ?? "") && (!msg.hasAttachments || (!!msg.attachments && !msg.attachments.some(isReportAttachment)));
+/** Is the subject a reply (RE:, AW:, SV:, ANTW:)? */
+export const isReplySubject = (subject?: string | null) => /^\s*(re|aw|sv|antw)\s*:/i.test(subject ?? "");
 
 export function attentionReason(status: string): AttentionReason | null {
   if (status === "skipped_no_match") return "no_match";

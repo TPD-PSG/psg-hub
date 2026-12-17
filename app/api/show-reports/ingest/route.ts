@@ -9,7 +9,7 @@ import { isReportAttachment, isDocx, DOCX_MIME } from "@/lib/reportFiles";
 import { ClaudeOutputError } from "@/lib/claude";
 import { toDate } from "@/lib/parse";
 import { saveFile, removeFile } from "@/lib/storage";
-import { attentionFrom, isReplyWithoutReport, saveAttentionNow } from "@/lib/importAttention";
+import { attentionFrom, isReplyWithoutReport, isReplySubject, saveAttentionNow } from "@/lib/importAttention";
 import { alertShowReports, alertWhichShow } from "@/lib/showReportAlert";
 import { matchCandidates, decideBeforeReading, decideFromReport, placesFor, type ShowForMatch } from "@/lib/reportMatch";
 import { readUndecided, mergeUndecided, removeAttentionItem, readAttention } from "@/lib/importAttention";
@@ -217,6 +217,16 @@ async function runIngest(req: NextRequest): Promise<Response> {
     if (!chosenTo && isReplyWithoutReport(msg)) {
       results.push({ ...about(msg), status: "skipped_reply" });
       return;
+    }
+    // A reply with attachments (17 Dec 2026, "RE: Show report 21"): chat too unless one is a report
+    // file; a signature logo or a photo isn't. Only replies pay for this look at the attachment list.
+    if (!chosenTo && msg.hasAttachments && isReplySubject(msg.subject)) {
+      const ar = await fetch(`https://graph.microsoft.com/v1.0/users/${REPORTS_MAILBOX}/messages/${msg.id}/attachments?$select=name,contentType`, { headers: { Authorization: `Bearer ${token}` } });
+      const list = ar.ok ? ((await ar.json()).value as { name?: string; contentType?: string }[] | undefined) : undefined;
+      if (list && isReplyWithoutReport({ ...msg, attachments: list })) {
+        results.push({ ...about(msg), status: "skipped_reply" });
+        return;
+      }
     }
 
     // Skip reports for shows that aren't Hub productions before downloading anything.

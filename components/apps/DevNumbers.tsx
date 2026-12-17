@@ -48,6 +48,12 @@ export function NumbersTab({ app, initial, costsMonthly, costsMissing, revenue, 
         </Panel>
       )}
 
+      {live && live.onSite != null && (
+        <Panel title="On site now">
+          <p className="m-0 flex items-baseline gap-3"><span className="text-white font-bold text-3xl tabular-nums">{live.onSite.toLocaleString("en-GB")}</span><span className="text-sm" style={muted}>{live.onSite === 1 ? "person" : "people"} signed in across every site right now (demo accounts left out)</span></p>
+        </Panel>
+      )}
+
       <Panel title="Each month" note={v.rows.length ? undefined : "Nothing typed in yet. Add this month's sign-ups, active users, paying customers, cancellations and revenue."}
         right={canManage ? <button type="button" className={btnGhost} style={btnGhostStyle} onClick={() => setEditing(v.rows.find(r => r.month === v.thisMonth) ?? blank(v.thisMonth))}><Plus size={14} aria-hidden /> Add numbers</button> : undefined}>
         {(v.rows.length > 0) && (

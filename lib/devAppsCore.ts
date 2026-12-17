@@ -783,7 +783,9 @@ export type RechargeView = { ruleId: number; name: string; partner: "TWS" | "TKN
 /** What a month's build weeks come to under a dev rule: weeks × the weekly rate (none without a rate). */
 export const rechargeNet = (weeks: number, rate: number | null) => (rate == null ? null : Math.round(weeks * rate * 100) / 100);
 
-export type LiveNumbers = { ok: true; paying: number; trial: number; total: number; newThisMonth: number; counts: { label: string; value: number }[] } | { ok: false; reason: string };
+export type LiveNumbers = { ok: true; paying: number; trial: number; total: number; newThisMonth: number; counts: { label: string; value: number }[]; onSite: number | null } | { ok: false; reason: string };
+/** The feed count that's people on site right now (Stage Door), shown in its own section rather than with the other counts. */
+export const ON_SITE_KEY = "signedIn";
 export type NumbersView = { thisMonth: string; rows: NumberRowView[]; live: LiveNumbers | null; weeks: WeeksView; recharge: RechargeView[] };
 
 /** "2026-12" → "Dec 2026". */

@@ -747,7 +747,8 @@ export async function numbersFor(app: DevAppView, opts: { live?: boolean } = {})
     if (def && !isBuilding(def)) {
       const { appResult } = await import("@/lib/appsFeed");
       const r = await appResult(def);
-      live = r.ok ? { ok: true, ...r.data.customers, counts: r.data.counts.map(c => ({ label: c.label, value: c.value })) } : { ok: false, reason: r.reason };
+      const { ON_SITE_KEY } = await import("@/lib/devAppsCore");
+      live = r.ok ? { ok: true, ...r.data.customers, counts: r.data.counts.filter(c => c.key !== ON_SITE_KEY).map(c => ({ label: c.label, value: c.value })), onSite: r.data.counts.find(c => c.key === ON_SITE_KEY)?.value ?? null } : { ok: false, reason: r.reason };
     }
   }
   const plannedThisMonth = weeksIn(thisMonth, blocks.filter(b => b.kind === "planned").map(b => b.weekStart)).length;

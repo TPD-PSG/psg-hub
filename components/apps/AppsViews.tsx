@@ -9,6 +9,7 @@ import { useCallback, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { fmtMonthYear } from "@/lib/format";
+import { ON_SITE_KEY } from "@/lib/devAppsCore";
 import { KIND_LABEL, LIVE_APPS, ageText, barScale, isBuildingResult, type AppResult, type AppsOverview, type HealthResult, type MergedInboxItem, type Overview } from "@/lib/appsFeedCore";
 import NewAccountDialog from "./NewAccountDialog";
 import ItemPanel from "./ItemPanel";
@@ -100,7 +101,7 @@ function AppCard({ r, onNewAccount }: { r: AppResult; onNewAccount?: () => void 
       </div>
       {r.ok ? (
         <dl className="grid grid-cols-2 gap-x-3 gap-y-1 m-0 text-sm">
-          {r.data.counts.map(c => (
+          {r.data.counts.filter(c => c.key !== ON_SITE_KEY).map(c => (
             <div key={c.key} className="contents">
               <dt style={muted}>{c.url ? <a href={c.url} target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }}>{c.label}</a> : c.label}</dt>
               <dd className="m-0 text-right tabular-nums text-white font-semibold">{c.value}</dd>
@@ -109,7 +110,14 @@ function AppCard({ r, onNewAccount }: { r: AppResult; onNewAccount?: () => void 
           <div className="contents"><dt style={muted}>Paying customers</dt><dd className="m-0 text-right tabular-nums text-white font-semibold">{r.data.customers.paying}</dd></div>
           <div className="contents"><dt style={muted}>On trial</dt><dd className="m-0 text-right tabular-nums text-white font-semibold">{r.data.customers.trial}</dd></div>
         </dl>
-      ) : isBuildingResult(r) ? (
+      ) : null}
+      {r.ok && r.data.counts.some(c => c.key === ON_SITE_KEY) && (
+        <div className="border-t pt-2 flex items-baseline justify-between gap-2" style={{ borderColor: "var(--psg-card-border, rgba(255,255,255,0.12))" }}>
+          <span className="text-xs font-bold uppercase tracking-wider" style={muted}>On site now</span>
+          <span className="text-white font-bold text-xl tabular-nums">{r.data.counts.find(c => c.key === ON_SITE_KEY)?.value}</span>
+        </div>
+      )}
+      {r.ok ? null : isBuildingResult(r) ? (
         <div>
           <span className="text-xs font-bold px-2.5 py-0.5" style={BUILDING_BADGE}>Being built</span>
           <p className="text-xs m-0 mt-2" style={muted}>{r.reason}</p>

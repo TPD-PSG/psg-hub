@@ -1,5 +1,13 @@
 [
  {
+  "key": "apps-stage-door-on-site",
+  "shippedAt": "2026-12-19T04:40:00.000Z",
+  "area": "hub",
+  "link": "/apps",
+  "title": "Stage Door: who's on site now",
+  "summary": "Stage Door's Numbers tab in PSG Apps, and its tile on the Apps page, now show how many people are signed in across every Stage Door site right now, in a section of its own."
+ },
+ {
   "key": "apps-menu-tidy",
   "shippedAt": "2026-12-19T04:30:00.000Z",
   "area": "hub",

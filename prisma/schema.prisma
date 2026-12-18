@@ -9024,6 +9024,7 @@ model TvScreen {
   lastSeenAt     DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
+  pairings       TvPairing[] // TVs waiting to be linked by a short code (18 Dec 2026)
 }
 
 // Close-down and debrief (14 Dec 2026): what we learnt on a show, who we'd book again and how each
@@ -10080,4 +10081,16 @@ model ScheduleBreakdown {
   updatedAt    DateTime   @updatedAt
 
   @@index([productionId])
+}
+
+// Linking a TV by a short code (18 Dec 2026): the TV opens hub…/tv, which shows the code; someone who looks
+// after a screen types it in the Hub, and the TV (holding the secret device key) is sent the screen's link
+model TvPairing {
+  id        Int       @id @default(autoincrement())
+  code      String    @unique // shown on the TV: 6 letters and numbers, no look-alikes
+  device    String    @unique // the TV's own secret, so only that TV collects the link
+  screenId  Int?
+  screen    TvScreen? @relation(fields: [screenId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime  @default(now())
 }

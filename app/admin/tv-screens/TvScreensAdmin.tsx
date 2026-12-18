@@ -2,6 +2,7 @@
 
 // Admin › TV screens (14 Dec 2026): set up a wall screen, pick its pages and hours, copy its secret link
 // to open on the TV, and switch the link off or swap it for a new one.
+import LinkTv from "@/components/LinkTv";
 import { useCallback, useEffect, useState } from "react";
 import { isOffice, PLACES, TV_PAGES, SEASONAL } from "@/lib/tvScreenCore";
 
@@ -201,6 +202,7 @@ export default function TvScreensAdmin() {
                   <div className="text-xs mt-1" style={muted}>{ago(s.lastSeenAt)}</div>
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  {s.active && <LinkTv screenId={s.id} screenName={s.name} />}
                   {s.active && <button type="button" onClick={() => copy(s)} className={btn} style={btnStyle}>{copied === s.id ? "Copied" : "Copy link"}</button>}
                   {s.active && <a href={`/tv/${s.token}`} target="_blank" rel="noreferrer" className={btn} style={btnStyle}>Open</a>}
                   <button type="button" onClick={() => start(s)} className={btn} style={btnStyle}>Change</button>

@@ -2,6 +2,7 @@
 
 // My TV screens (stage 4, 14 Dec 2026): put up an announcement on a wall screen ("Fire drill at 2pm"), take it
 // down, and change which pages the screen shows. Admins see every screen; others the ones they're named on.
+import LinkTv from "@/components/LinkTv";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ANNOUNCE_FOR, ANNOUNCE_MAX, TV_PAGES } from "@/lib/tvScreenCore";
@@ -79,6 +80,7 @@ function ScreenCard({ s, onSaved }: { s: Screen; onSaved: () => void }) {
         <span className="text-sm" style={muted}>· {s.placeLabel}</span>
         {s.token && <a href={`/tv/${s.token}`} target="_blank" rel="noreferrer" className="ml-auto text-sm underline" style={muted}>Open the screen</a>}
       </div>
+      <div className="mb-3"><LinkTv screenId={s.id} screenName={s.name} /></div>
 
       {s.announcementOn ? (
         <div className="rounded-lg p-3 mb-3" style={{ backgroundColor: "rgba(79,124,255,0.15)" }}>

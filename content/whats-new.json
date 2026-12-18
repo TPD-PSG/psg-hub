@@ -88,6 +88,14 @@
   "summary": "PSG Apps now has a Dev schedule: apps down the side and weeks across, showing who gets the development time each week. A solid block is planned and a dashed block is pencilled in. Click a square to book a week, drag a block to move it, or close a whole week (a holiday, say). All apps shows this week's dev focus and the next PSG Hub freeze. From the same page you can set up a PSG Hub notice, such as \"emergency fixes only, 4–17 Jan\", with what still counts as an emergency. It shows as a band on Hub Home and the help pages for everyone from its start date, and posts to the Teams channels on its first day."
  },
  {
+  "key": "tv-link-code",
+  "shippedAt": "2026-12-19T03:53:00.000Z",
+  "area": "hub",
+  "link": "/tv-screens",
+  "title": "Link a TV screen with a short code",
+  "summary": "You no longer need to type a long link into a TV. In the TV's web browser, go to hub.production-solutions.group/tv and it shows a six-character code. In the Hub, press Link a TV on the screen (Admin \u203a TV screens, or My TV screens if it's one you look after), type the code, and the TV shows the screen within a few seconds. The TV remembers it next time."
+ },
+ {
   "key": "breakdown-print",
   "shippedAt": "2026-12-19T03:52:00.000Z",
   "area": "hub",

@@ -139,7 +139,7 @@ export type TvSeasonal = { duration: SeasonDuration; mode: string | null; intens
 
 export default function SeasonalOverlay({ previewSeason, previewIntensity, previewDuration, tv }: { previewSeason?: Season | undefined; previewIntensity?: Intensity; previewDuration?: SeasonDuration; tv?: TvSeasonal } = {}) {
   const path = usePathname();
-  const hiddenOnTv = !tv && (path ?? "").startsWith("/tv/");
+  const hiddenOnTv = !tv && (path === "/tv" || (path ?? "").startsWith("/tv/"));
   const tvDuration = tv?.duration, tvMode = tv?.mode, tvIntensity = tv?.intensity;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const preview = previewSeason !== undefined;

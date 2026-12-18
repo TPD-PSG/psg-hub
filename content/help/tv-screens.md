@@ -27,13 +27,13 @@ Go to **Admin → TV screens** and press **Set up a screen**.
 - **Allow money on this screen**: only offered for PSG London and PSG Stoke. See *Money* below.
 - **People who look after this screen**: they can put up announcements and change its pages (see below).
 
-Then press **Copy link**, open the link in the TV's web browser, make it full screen and leave it there. The screen fetches fresh information every 5 minutes, and reloads itself overnight so it always has the newest Hub.
+Then put it on the TV. The easy way: in the TV's web browser, go to **hub.production-solutions.group/tv**. The TV shows a six-character code. In the Hub, press **Link a TV** on the screen, type the code, and the TV shows the screen within a few seconds. The TV remembers it, so typing hub.production-solutions.group/tv again goes straight back to its screen. (You can still press **Copy link** and open the long link instead.) Make it full screen and leave it there. The screen fetches fresh information every 5 minutes, and reloads itself overnight so it always has the newest Hub.
 
 The list in Admin says when each screen was last on. If one says it hasn't been seen for a while, check the TV is on and connected.
 
 ### If a link gets out
 
-The link is the screen's key, so don't share it. If it gets out, press **New link**: the old link stops straight away. Open the new link on the TV. **Switch off** stops a screen without deleting it, and **Delete** removes it for good.
+The link is the screen's key, so don't share it. If it gets out, press **New link**: the old link stops straight away. On the TV, go to hub.production-solutions.group/tv again and link it with a new code. **Switch off** stops a screen without deleting it, and **Delete** removes it for good.
 
 ## The pages
 
@@ -60,7 +60,7 @@ Admins and the people named on a screen can put up a message, for example *Fire 
 
 If the screen doesn't have the Announcements page ticked, it's added for you, first in the order. **Take it down** removes it early.
 
-In My TV screens you can also change which pages the screen shows and how long each one stays up. Where the screen is, its look, its link and money stay with admins.
+In My TV screens you can also link a TV to your screen with **Link a TV**, and change which pages the screen shows and how long each one stays up. Where the screen is, its look, its link and money stay with admins.
 
 ## Money
 

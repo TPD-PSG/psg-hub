@@ -53,6 +53,13 @@ export function wisePayments(lines: { reference: string | null; amount: number }
   return lines.filter(l => l.amount > 0).map(l => ({ reference: (l.reference && clean(l.reference)) || byRun, amount: r2(l.amount) }));
 }
 
+/** For a remittance (18 Dec 2026, Toby: the payment ref should be "whatever it is going to be as it arrives in
+ *  their bank"): the reference each invoice's money arrives under, exactly as the Wise file sends it. */
+export function bankRefs(lines: { reference: string | null; amount: number }[], run: number | string): string[] {
+  if (lines.some(l => l.amount < 0)) { const one = wisePayments(lines, run)[0]?.reference ?? ""; return lines.map(() => one); }
+  return lines.map(l => wisePayments([{ reference: l.reference, amount: Math.max(Math.abs(Number(l.amount) || 0), 0.01) }], run)[0]?.reference ?? "");
+}
+
 // A spreadsheet treats a cell starting = + - @ as a formula: put a ' in front of those
 const cell = (v: string) => {
   const s = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;

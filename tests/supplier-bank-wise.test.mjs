@@ -21,6 +21,7 @@ export default () => run("supplier-bank-wise", async ({ db, users, login, result
     ok(pay.length === 4 && pay[0].reference === "INV-2231" && pay[1].reference === "INV/2232 b" && pay[1].amount === 50.01 && pay[2].reference === "PSG PAY RUN 12" && pay[3].reference.length <= 18, "one payment per invoice, each referenced by the supplier's invoice number (the run if it has none), in 18 characters");
     const cr = W.wisePayments([{ reference: "INV-1", amount: 100 }, { reference: "CN-1", amount: -30 }], 7);
     ok(cr.length === 1 && cr[0].amount === 70 && cr[0].reference === "PSG PAY RUN 7", "with a credit note: one payment for the lot, referencing the run");
+    ok(W.bankRefs([{ reference: "INV/2232 #b", amount: 50 }, { reference: null, amount: 5 }], "TWS 3").join("|") === "INV/2232 b|TWS PAY RUN 3" && W.bankRefs([{ reference: "INV-1", amount: 100 }, { reference: "CN-1", amount: -30 }], "TWS 3").join("|") === "TWS PAY RUN 3|TWS PAY RUN 3", "the remittance shows each payment's reference exactly as it reaches their bank");
     const csv = W.buildWiseCsv([{ name: "=Evil, \"Co\"", reference: "PSG PAY RUN 1", receiverType: "PERSON", amount: 1234.5, sortCode: "012345", accountNumber: "01234567" }]);
     const [head, row] = csv.split("\r\n");
     ok(head === "name,recipientEmail,paymentReference,referenceNumber,receiverType,amountCurrency,amount,sourceCurrency,targetCurrency,sortCode,accountNumber", "the header is Wise's template, word for word");

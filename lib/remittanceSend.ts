@@ -15,6 +15,7 @@ import { buildRemittancePDF, remittanceFileName, type RemittancePdfData } from "
 import { loadRun, markPaid } from "@/lib/paymentRuns";
 import { londonDate } from "@/lib/paymentRunCore";
 import type { LogoAsset } from "@/lib/exports";
+import { bankRefs } from "@/lib/wiseCsv";
 
 type Run = NonNullable<Awaited<ReturnType<typeof loadRun>>>;
 type Group = Run["groups"][number];
@@ -65,12 +66,13 @@ export async function sendRemittance(run: Run, g: Group, to: string[], subject: 
   const invs = await prisma.companyInvoice.findMany({ where: { id: { in: g.lines.map(l => l.invoiceId) } }, select: { id: true, description: true, netAmount: true, vatAmount: true, supplier: { select: { address: true, accountRef: true } } } });
   const inv = (id: number) => invs.find(i => i.id === id);
   const sup = invs.find(i => i.supplier)?.supplier ?? null;
+  const refs = bankRefs(g.lines.map(l => ({ reference: l.reference, amount: l.amount })), run.code ?? run.number);
   const d: RemittancePdfData = {
-    runRef: run.code, payOn: new Date(run.payOn).toISOString().slice(0, 10),
+    runRef: run.code, bankRefs: [...new Set(refs)], payOn: new Date(run.payOn).toISOString().slice(0, 10),
     supplier: { name: g.party, address: sup?.address ?? null, accountRef: sup?.accountRef ?? null },
     from: who.from,
     paidTo: g.bank ? { accountName: g.bank.accountName, sortCode: g.bank.sortCode, masked: g.bank.masked } : null,
-    lines: g.lines.map(l => ({ date: l.issueDate ? new Date(l.issueDate).toISOString().slice(0, 10) : null, reference: l.reference, details: inv(l.invoiceId)?.description ?? null, invoiceTotal: Math.round(((inv(l.invoiceId)?.netAmount ?? 0) + (inv(l.invoiceId)?.vatAmount ?? 0)) * 100) / 100, paid: l.amount })),
+    lines: g.lines.map(l => ({ date: l.issueDate ? new Date(l.issueDate).toISOString().slice(0, 10) : null, reference: l.reference, bankRef: refs[g.lines.indexOf(l)], details: inv(l.invoiceId)?.description ?? null, invoiceTotal: Math.round(((inv(l.invoiceId)?.netAmount ?? 0) + (inv(l.invoiceId)?.vatAmount ?? 0)) * 100) / 100, paid: l.amount })),
   };
   const pdf = buildRemittancePDF(d, who.logo, await fonts());
   const attachments = [{ name: remittanceFileName(d), contentType: "application/pdf", base64: Buffer.from(pdf.output("arraybuffer")).toString("base64") }];

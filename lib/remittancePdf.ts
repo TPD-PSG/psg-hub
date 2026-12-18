@@ -15,10 +15,12 @@ function drawLogo(doc: jsPDF, logo: NonNullable<LogoAsset>, x: number, y: number
 
 export type RemittancePdfData = {
   runRef: string; payOn: string;
+  /** What the money arrives under in their bank, as the Wise file sends it (18 Dec 2026) */
+  bankRefs?: string[];
   supplier: { name: string; address: string | null; accountRef: string | null };
   from: { name: string; shortName: string | null; address: string | null; companyNumber: string | null; vatNumber: string | null; email: string | null; phone: string | null };
   paidTo: { accountName: string; sortCode: string; masked: string } | null;
-  lines: { date: string | null; reference: string | null; details: string | null; invoiceTotal: number; paid: number }[];
+  lines: { date: string | null; reference: string | null; bankRef?: string | null; details: string | null; invoiceTotal: number; paid: number }[];
 };
 
 const num = (n: number) => new Intl.NumberFormat("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
@@ -43,8 +45,14 @@ export function buildRemittancePDF(d: RemittancePdfData, logo?: LogoAsset, fonts
   const rule = () => { doc.setLineWidth(0.3); doc.setDrawColor(60, 60, 70); };
   const box = (x: number, y: number, w: number, h: number) => { rule(); doc.roundedRect(x, y, w, h, 1.5, 1.5, "S"); };
   const right = (t: string, x: number, y: number) => doc.text(t, x, y, { align: "right" });
-  const cols = [{ k: "Inv. Date", x: TX, a: "l" }, { k: "Invoice No.", x: 38, a: "l" }, { k: "Details", x: 66, a: "l" }, { k: "Invoice Total", x: 168, a: "r" }, { k: "Paid", x: 195, a: "r" }];
-  const detailsWidth = 168 - 28 - 66;
+  // "Bank Ref" (18 Dec 2026): what each payment arrives under on their statement, as the Wise file sends it
+  const withRef = !!d.bankRefs?.length;
+  const cols = withRef
+    ? [{ k: "Inv. Date", x: TX, a: "l" }, { k: "Invoice No.", x: 36, a: "l" }, { k: "Bank Ref", x: 66, a: "l" }, { k: "Details", x: 100, a: "l" }, { k: "Invoice Total", x: 168, a: "r" }, { k: "Paid", x: 195, a: "r" }]
+    : [{ k: "Inv. Date", x: TX, a: "l" }, { k: "Invoice No.", x: 38, a: "l" }, { k: "Details", x: 66, a: "l" }, { k: "Invoice Total", x: 168, a: "r" }, { k: "Paid", x: 195, a: "r" }];
+  const dc = withRef ? 3 : 2, tc = dc + 1, pc = dc + 2;
+  const detailsWidth = 168 - 28 - cols[dc].x;
+  const noWidth = cols[2].x - cols[1].x - 2;
 
   function header(page: number) {
     ink(); font(false);
@@ -66,7 +74,9 @@ export function buildRemittancePDF(d: RemittancePdfData, logo?: LogoAsset, fonts
 
     const facts: [string, string][] = [
       ["Payment Date", day(d.payOn)],
-      ["Payment Ref", d.runRef],
+      // The reference on their bank statement; our run code is kept as "Our Ref" (18 Dec 2026)
+      ["Payment Ref", !d.bankRefs?.length ? d.runRef : d.bankRefs.length === 1 ? d.bankRefs[0] : "See Bank Ref below"],
+      ["Our Ref", d.runRef],
       ["Paid By", "Bank transfer"],
       ["Amount Paid", `£${num(total)}`],
     ];
@@ -95,14 +105,16 @@ export function buildRemittancePDF(d: RemittancePdfData, logo?: LogoAsset, fonts
   for (const l of d.lines) {
     font(false);
     const desc = doc.splitTextToSize(l.details || "", detailsWidth) as string[];
-    const need = Math.max(1, desc.length) * LH + 2;
+    const no = doc.splitTextToSize(l.reference || "(no number)", noWidth) as string[];
+    const need = Math.max(1, desc.length, no.length) * LH + 2;
     if (y + need > FOOT - 4) { doc.addPage(); page += 1; y = header(page); font(false); }
     ink();
     doc.text(day(l.date), cols[0].x, y);
-    doc.text(l.reference || "(no number)", cols[1].x, y);
-    if (desc.length) doc.text(desc, cols[2].x, y, { lineHeightFactor: 1.3 });
-    right(num(l.invoiceTotal), cols[3].x, y);
-    right(num(l.paid), cols[4].x, y);
+    doc.text(no, cols[1].x, y, { lineHeightFactor: 1.3 });
+    if (withRef) doc.text(l.bankRef || "", cols[2].x, y);
+    if (desc.length) doc.text(desc, cols[dc].x, y, { lineHeightFactor: 1.3 });
+    right(num(l.invoiceTotal), cols[tc].x, y);
+    right(num(l.paid), cols[pc].x, y);
     y += need;
   }
 

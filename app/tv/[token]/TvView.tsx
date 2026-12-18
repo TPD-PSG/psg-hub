@@ -23,6 +23,9 @@ function shade(hex: string, f: number) {
   return `#${c((n >> 16) & 255)}${c((n >> 8) & 255)}${c(n & 255)}`;
 }
 
+// Spacing for browsers without gap in flex rows (see noFlexGap)
+const GAP_FALLBACK = ".nfg [data-g=row]>*+*,.nfg[data-g=row]>*+*{margin-left:var(--g)}.nfg [data-g=col]>*+*,.nfg[data-g=col]>*+*{margin-top:var(--g)}";
+
 export default function TvView({ token, initial }: { token: string; initial: ScreenFeed }) {
   const [feed, setFeed] = useState(initial);
   const [now, setNow] = useState(() => new Date());
@@ -32,6 +35,17 @@ export default function TvView({ token, initial }: { token: string; initial: Scr
 
   // The clock
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
+  // Older TV browsers (Toby's office Toshiba, 18 Dec 2026) ignore gap in flex rows: spot that and space with margins instead
+  const [noFlexGap, setNoFlexGap] = useState(false);
+  useEffect(() => {
+    const d = document.createElement("div");
+    d.style.cssText = "display:flex;flex-direction:column;row-gap:1px;position:absolute;visibility:hidden";
+    d.appendChild(document.createElement("div")); d.appendChild(document.createElement("div"));
+    document.body.appendChild(d);
+    const works = d.scrollHeight === 1;
+    document.body.removeChild(d);
+    if (!works) setNoFlexGap(true); // eslint-disable-line react-hooks/set-state-in-effect -- a one-off browser check
+  }, []);
   // hub…/tv goes straight back to this screen next time (18 Dec 2026)
   useEffect(() => { try { localStorage.setItem("psg-tv-link", token); } catch { /* no storage: link again with a code */ } }, [token]);
 
@@ -90,7 +104,8 @@ export default function TvView({ token, initial }: { token: string; initial: Scr
 
   if (night) {
     return (
-      <div style={{ position: "fixed", inset: 0, background: "#000", color: "#6b7280", fontFamily: FONT, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "3vh", cursor: "none" }}>
+      <div className={noFlexGap ? "nfg" : undefined} data-g="col" style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, /* not inset: older TV browsers (18 Dec 2026) */ background: "#000", color: "#6b7280", fontFamily: FONT, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "3vh", ["--g" as string]: "3vh", cursor: "none" }}>
+        {noFlexGap && <style>{GAP_FALLBACK}</style>}
         {/* eslint-disable-next-line @next/next/no-img-element -- the screen's own logo route */}
         <img src={feed.look.logoUrl} alt={feed.look.company} style={{ ...ABOVE_SNOW, height: "10vh", width: "auto", opacity: 0.35, background: "#fff", padding: "1vh 1.5vh", borderRadius: 8 }} />
         <div style={{ fontSize: "16vh", fontWeight: 200, fontVariantNumeric: "tabular-nums", color: "#8b93a3" }}>{time(now)}</div>
@@ -101,9 +116,10 @@ export default function TvView({ token, initial }: { token: string; initial: Scr
   }
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: `radial-gradient(ellipse at top left, ${shade(feed.look.color, 0.6)} 0%, ${bg} 55%, #05070d 100%)`, color: "#fff", fontFamily: FONT, display: "flex", flexDirection: "column", cursor: "none", overflow: "hidden" }}>
+    <div className={noFlexGap ? "nfg" : undefined} style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, /* not inset: older TV browsers (18 Dec 2026) */ background: `radial-gradient(ellipse at top left, ${shade(feed.look.color, 0.6)} 0%, ${bg} 55%, #05070d 100%)`, color: "#fff", fontFamily: FONT, display: "flex", flexDirection: "column", cursor: "none", overflow: "hidden" }}>
+      {noFlexGap && <style>{GAP_FALLBACK}</style>}
       {/* Top strip: logo, screen name, clock */}
-      <header style={{ display: "flex", alignItems: "center", gap: "2vw", padding: "2.5vh 3vw", borderBottom: "1px solid rgba(255,255,255,0.12)" }}>
+      <header data-g="row" style={{ display: "flex", alignItems: "center", gap: "2vw", ["--g" as string]: "2vw", padding: "2.5vh 3vw", borderBottom: "1px solid rgba(255,255,255,0.12)" }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- the screen's own logo route */}
         <img src={feed.look.logoUrl} alt={feed.look.company} style={{ ...ABOVE_SNOW, height: "6vh", width: "auto", background: "#fff", padding: "0.6vh 1vh", borderRadius: 6 }} />
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -132,9 +148,9 @@ export default function TvView({ token, initial }: { token: string; initial: Scr
       </main>
 
       {/* Bottom strip: which page of how many, when it last updated, any lost connection */}
-      <footer style={{ display: "flex", alignItems: "center", gap: "2vw", padding: "1.6vh 3vw", fontSize: "1.8vh", color: "rgba(255,255,255,0.55)", borderTop: "1px solid rgba(255,255,255,0.08)" }}>
+      <footer data-g="row" style={{ display: "flex", alignItems: "center", gap: "2vw", ["--g" as string]: "2vw", padding: "1.6vh 3vw", fontSize: "1.8vh", color: "rgba(255,255,255,0.55)", borderTop: "1px solid rgba(255,255,255,0.08)" }}>
         {pages.length > 1 && (
-          <div style={{ display: "flex", gap: "0.8vh" }}>
+          <div data-g="row" style={{ display: "flex", gap: "0.8vh", ["--g" as string]: "0.8vh" }}>
             {pages.map((p, i) => <span key={p} style={{ width: "1.2vh", height: "1.2vh", borderRadius: 999, background: i === index % pages.length ? "#fff" : "rgba(255,255,255,0.25)" }} />)}
           </div>
         )}
@@ -154,7 +170,7 @@ function Welcome({ feed, now }: { feed: ScreenFeed; now: Date }) {
   const h = Number(now.toLocaleString("en-GB", { timeZone: "Europe/London", hour: "2-digit", hourCycle: "h23" }));
   const hello = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
   return (
-    <div style={{ height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", gap: "3vh" }}>
+    <div data-g="col" style={{ height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", gap: "3vh", ["--g" as string]: "3vh" }}>
       {/* eslint-disable-next-line @next/next/no-img-element -- the screen's own logo route */}
       <img src={feed.look.logoUrl} alt={feed.look.company} style={{ ...ABOVE_SNOW, height: "18vh", width: "auto", background: "#fff", padding: "2vh 3vh", borderRadius: 14 }} />
       <div style={{ fontSize: "7vh", fontWeight: 700 }}>{hello}</div>
@@ -185,7 +201,7 @@ function Capped<T>({ items, max, render, size }: { items: T[]; max: number; rend
 function Line({ l, big }: { l: TvLine; big: boolean }) {
   const m = MARK[l.mark];
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: "1vw", padding: big ? "1.3vh 0" : "0.7vh 0", borderBottom: "1px solid rgba(255,255,255,0.07)", opacity: l.pencil ? 0.65 : 1 }}>
+    <div data-g="row" style={{ display: "flex", alignItems: "center", gap: "1vw", ["--g" as string]: "1vw", padding: big ? "1.3vh 0" : "0.7vh 0", borderBottom: "1px solid rgba(255,255,255,0.07)", opacity: l.pencil ? 0.65 : 1 }}>
       <span style={{ width: "0.5vh", alignSelf: "stretch", borderRadius: 4, background: l.color || "rgba(255,255,255,0.3)", flexShrink: 0 }} />
       <span style={{ flexShrink: 0, fontSize: big ? "2.2vh" : "1.7vh", fontWeight: 700, padding: "0.4vh 0.8vw", borderRadius: 999, background: m.bg, color: m.ink, whiteSpace: "nowrap" }}>{l.what}</span>
       <span style={{ flex: 1, minWidth: 0 }}>
@@ -210,7 +226,7 @@ function Week({ days, summary, nothing, top }: { days: Day[]; summary: string; n
     <div style={{ height: "100%", display: "grid", gridTemplateColumns: "1.15fr 1fr", gap: "2vw" }}>
       <section style={panel}>
         {top}
-        <div style={{ display: "flex", alignItems: "baseline", gap: "1vw", marginBottom: "1.2vh" }}>
+        <div data-g="row" style={{ display: "flex", alignItems: "baseline", gap: "1vw", ["--g" as string]: "1vw", marginBottom: "1.2vh" }}>
           <h2 style={{ fontSize: "4.4vh", fontWeight: 800, margin: 0 }}>Today</h2>
           {summary && <span style={{ fontSize: "2.6vh", ...quiet }}>{summary}</span>}
         </div>
@@ -218,7 +234,7 @@ function Week({ days, summary, nothing, top }: { days: Day[]; summary: string; n
       </section>
       <section style={panel}>
         <h2 style={{ fontSize: "3.2vh", fontWeight: 800, margin: "0 0 1vh" }}>This week</h2>
-        <div style={{ display: "flex", flexDirection: "column", gap: "1.2vh", minHeight: 0, overflow: "hidden" }}>
+        <div data-g="col" style={{ display: "flex", flexDirection: "column", gap: "1.2vh", ["--g" as string]: "1.2vh", minHeight: 0, overflow: "hidden" }}>
           {rest.filter(d => d.lines.length).length === 0 && <div style={{ fontSize: "2.6vh", ...quiet }}>Nothing else this week</div>}
           {rest.filter(d => d.lines.length).map(d => (
             <div key={d.day}>
@@ -281,14 +297,14 @@ function Builds({ data }: { data: ScreenFeed["data"]["builds"] }) {
           {data.late > 0 && <> · <strong style={{ color: "#f87171" }}>{data.late} late</strong></>}
           {data.soon > 0 && <> · <strong style={{ color: "#fbbf24" }}>{data.soon} due this week</strong></>}
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: "1vh", minHeight: 0, overflow: "hidden" }}>
+        <div data-g="col" style={{ display: "flex", flexDirection: "column", gap: "1vh", ["--g" as string]: "1vh", minHeight: 0, overflow: "hidden" }}>
           <Capped items={data.builds} max={7} size="2vh" render={(b, i) => (
             <div key={i} style={{ ...panel, flexDirection: "row", alignItems: "center", gap: "1.4vw", padding: "1.4vh 1.4vw", borderColor: b.late ? "rgba(248,113,113,0.7)" : "rgba(255,255,255,0.1)", background: b.late ? "rgba(248,113,113,0.12)" : panel.background }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: "2.8vh", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><span style={{ ...quiet, fontWeight: 500 }}>{b.number}</span> {b.title}</div>
                 {b.sub && <div style={{ fontSize: "1.9vh", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", ...quiet }}>{b.sub}</div>}
               </div>
-              <div style={{ display: "flex", gap: "0.5vw", flexWrap: "wrap", justifyContent: "flex-end", maxWidth: "45%" }}>
+              <div data-g="row" style={{ display: "flex", gap: "0.5vw", ["--g" as string]: "0.5vw", flexWrap: "wrap", justifyContent: "flex-end", maxWidth: "45%" }}>
                 {(b.open.length ? b.open : b.stage ? [b.stage] : []).slice(0, 4).map(st => (
                   <span key={st} style={{ fontSize: "1.8vh", fontWeight: 600, padding: "0.4vh 0.7vw", borderRadius: 999, background: "rgba(255,255,255,0.14)", whiteSpace: "nowrap" }}>{st}</span>
                 ))}
@@ -325,7 +341,7 @@ function Yard({ data }: { data: ScreenFeed["data"]["yard"] }) {
     </div>
   );
   const top = (data.yard || data.unit2) ? (
-    <div style={{ display: "flex", gap: "1vw", marginBottom: "2vh" }}>
+    <div data-g="row" style={{ display: "flex", gap: "1vw", ["--g" as string]: "1vw", marginBottom: "2vh" }}>
       {data.yard && tile("Yard containers", data.yard)}
       {data.unit2 && tile("Unit 2", data.unit2)}
     </div>
@@ -340,7 +356,7 @@ function Announcement({ data }: { data: ScreenFeed["data"]["announcement"] }) {
   const size = len < 60 ? "8vh" : len < 140 ? "6vh" : "4.6vh";
   const when = data.at ? new Date(data.at).toLocaleString("en-GB", { timeZone: "Europe/London", weekday: "short", hour: "2-digit", minute: "2-digit" }) : null;
   return (
-    <div style={{ height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "0 6vw", gap: "4vh" }}>
+    <div data-g="col" style={{ height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "0 6vw", gap: "4vh", ["--g" as string]: "4vh" }}>
       <div style={{ fontSize: "2.6vh", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.2em", color: "#fbbf24" }}>Announcement</div>
       <div style={{ fontSize: size, fontWeight: 700, lineHeight: 1.25, overflowWrap: "anywhere" }}>{data.text}</div>
       {(data.by || when) && <div style={{ fontSize: "2.6vh", ...quiet }}>{[data.by, when].filter(Boolean).join(" · ")}</div>}
@@ -367,8 +383,8 @@ function Hs({ data }: { data: ScreenFeed["data"]["hs"] }) {
         )}
         <div style={{ fontSize: "2.4vh", marginTop: "2vh", ...quiet }}>See something unsafe? Report it in the Hub or scan the incident QR code.</div>
       </section>
-      <section style={{ display: "flex", flexDirection: "column", gap: "2vh", minHeight: 0 }}>
-        <div style={{ display: "flex", gap: "1vw" }}>
+      <section data-g="col" style={{ display: "flex", flexDirection: "column", gap: "2vh", ["--g" as string]: "2vh", minHeight: 0 }}>
+        <div data-g="row" style={{ display: "flex", gap: "1vw", ["--g" as string]: "1vw" }}>
           {[
             { n: data.open.length, label: data.open.length === 1 ? "open incident" : "open incidents", bad: data.open.length > 0 },
             { n: data.actionsOverdue, label: data.actionsOverdue === 1 ? "action overdue" : "actions overdue", bad: data.actionsOverdue > 0 },
@@ -384,7 +400,7 @@ function Hs({ data }: { data: ScreenFeed["data"]["hs"] }) {
           <h2 style={{ fontSize: "3vh", fontWeight: 800, margin: "0 0 1vh" }}>Checks due this week</h2>
           {data.checks.length === 0 ? <div style={{ fontSize: "2.4vh", ...quiet }}>None due</div> : (
             <Capped items={data.checks} max={7} size="1.8vh" render={(c, i) => (
-              <div key={i} style={{ display: "flex", gap: "1vw", alignItems: "baseline", padding: "0.8vh 0", borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
+              <div key={i} data-g="row" style={{ display: "flex", gap: "1vw", ["--g" as string]: "1vw", alignItems: "baseline", padding: "0.8vh 0", borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
                 <span style={{ flex: 1, minWidth: 0, fontSize: "2.4vh", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.name}{c.place && <span style={{ fontWeight: 400, ...quiet }}> · {c.place}</span>}</span>
                 <span style={{ fontSize: "2.2vh", fontWeight: 700, color: c.overdue || c.failed ? "#f87171" : "rgba(255,255,255,0.8)" }}>{c.failed ? "Failed · " : c.overdue ? "Overdue · " : ""}{ddmmm(c.due)}</span>
               </div>
@@ -420,7 +436,7 @@ function WhatsNew({ data }: { data: ScreenFeed["data"]["whatsnew"] }) {
 function Needs({ data }: { data: ScreenFeed["data"]["needs"] }) {
   if (!data?.length) return <Empty text="Nothing needs anyone right now" />;
   return (
-    <div style={{ height: "100%", display: "flex", flexDirection: "column", gap: "1.2vh" }}>
+    <div data-g="col" style={{ height: "100%", display: "flex", flexDirection: "column", gap: "1.2vh", ["--g" as string]: "1.2vh" }}>
       <div style={{ fontSize: "3vh", marginBottom: "0.8vh", ...quiet }}><strong style={{ color: "#fff", fontSize: "4.4vh" }}>{data.length}</strong> {data.length === 1 ? "thing needs" : "things need"} the team</div>
       <Capped items={data} max={8} size="2vh" render={(n, i) => (
         <div key={i} style={{ ...panel, flexDirection: "row", alignItems: "center", gap: "1.4vw", padding: "1.4vh 1.4vw", borderColor: n.late ? "rgba(248,113,113,0.7)" : "rgba(255,255,255,0.1)", background: n.late ? "rgba(248,113,113,0.12)" : panel.background }}>
@@ -444,7 +460,7 @@ function Money({ data }: { data: ScreenFeed["data"]["money"] }) {
     { label: data.billsWaiting === 1 ? "Bill waiting for approval" : "Bills waiting for approval", value: String(data.billsWaiting), tone: data.billsWaiting ? "#fbbf24" : "#fff" },
   ];
   return (
-    <div style={{ height: "100%", display: "flex", flexDirection: "column", gap: "2vh" }}>
+    <div data-g="col" style={{ height: "100%", display: "flex", flexDirection: "column", gap: "2vh", ["--g" as string]: "2vh" }}>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: "1vw" }}>
         {tiles.map(t => (
           <div key={t.label} style={{ ...panel, padding: "2vh 1.4vw" }}>
@@ -457,7 +473,7 @@ function Money({ data }: { data: ScreenFeed["data"]["money"] }) {
         <section style={panel}>
           <h2 style={{ fontSize: "3vh", fontWeight: 800, margin: "0 0 1.2vh" }}>Most overdue</h2>
           {data.late.length === 0 ? <div style={{ fontSize: "2.6vh", ...quiet }}>No one is late paying</div> : data.late.map((l, i) => (
-            <div key={i} style={{ display: "flex", alignItems: "baseline", gap: "1vw", padding: "1vh 0", borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
+            <div key={i} data-g="row" style={{ display: "flex", alignItems: "baseline", gap: "1vw", ["--g" as string]: "1vw", padding: "1vh 0", borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
               <span style={{ flex: 1, minWidth: 0, fontSize: "2.8vh", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l.party}</span>
               <span style={{ fontSize: "2.2vh", color: l.days > 60 ? "#f87171" : "rgba(255,255,255,0.7)" }}>{l.days} days late</span>
               <span style={{ width: "12vw", textAlign: "right", fontSize: "2.8vh", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{gbp(l.amount)}</span>
@@ -468,7 +484,7 @@ function Money({ data }: { data: ScreenFeed["data"]["money"] }) {
           <section style={panel}>
             <h2 style={{ fontSize: "3vh", fontWeight: 800, margin: "0 0 1.2vh" }}>Shows over budget</h2>
             <Capped items={data.overBudget} max={8} size="1.8vh" render={(n, i) => (
-              <div key={i} style={{ fontSize: "2.4vh", padding: "0.6vh 0", display: "flex", alignItems: "center", gap: "0.8vw" }}>
+              <div key={i} data-g="row" style={{ fontSize: "2.4vh", padding: "0.6vh 0", display: "flex", alignItems: "center", gap: "0.8vw", ["--g" as string]: "0.8vw" }}>
                 <span style={{ width: "1.2vh", height: "1.2vh", borderRadius: 999, background: "#f87171", flexShrink: 0 }} />{n}
               </div>
             )} />
@@ -491,7 +507,7 @@ function Apps({ data }: { data: ScreenFeed["data"]["apps"] }) {
     ...(income ? [{ label: "Monthly recurring income", value: data.recurring === null ? "–" : gbp(data.recurring), tone: "#4ade80" }] : []),
   ];
   return (
-    <div style={{ height: "100%", display: "flex", flexDirection: "column", gap: "2vh" }}>
+    <div data-g="col" style={{ height: "100%", display: "flex", flexDirection: "column", gap: "2vh", ["--g" as string]: "2vh" }}>
       <div style={{ display: "grid", gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))`, gap: "1vw" }}>
         {tiles.map(t => (
           <div key={t.label} style={{ ...panel, padding: "2vh 1.4vw" }}>
@@ -512,7 +528,7 @@ function Apps({ data }: { data: ScreenFeed["data"]["apps"] }) {
           return (
             <section key={a.key} style={{ ...panel, borderTop: `0.6vh solid ${a.colour}`, opacity: a.building ? 0.55 : 1 }}>
               <div style={{ fontSize: "3.4vh", fontWeight: 800, marginBottom: "0.6vh" }}>{a.name}</div>
-              <div style={{ display: "flex", alignItems: "center", gap: "0.6vw", fontSize: "2.4vh", marginBottom: "1.4vh" }}>
+              <div data-g="row" style={{ display: "flex", alignItems: "center", gap: "0.6vw", ["--g" as string]: "0.6vw", fontSize: "2.4vh", marginBottom: "1.4vh" }}>
                 <span style={{ width: "1.6vh", height: "1.6vh", borderRadius: 999, background: light, boxShadow: a.up === false ? "0 0 1.2vh #f87171" : "none" }} />
                 <span style={{ fontWeight: 600 }}>{state}</span>
                 {a.errors24h ? <span style={{ ...quiet, fontSize: "2vh" }}>· {a.errors24h} errors today</span> : null}

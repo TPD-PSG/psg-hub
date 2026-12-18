@@ -279,7 +279,7 @@ export default function SeasonalOverlay({ previewSeason, previewIntensity, previ
       ref={canvasRef}
       style={{
         position: "fixed",
-        inset: 0,
+        top: 0, left: 0, right: 0, bottom: 0, // not inset: older TV browsers (18 Dec 2026)
         pointerEvents: "none",
         zIndex: 9999,
         opacity: 0.75,

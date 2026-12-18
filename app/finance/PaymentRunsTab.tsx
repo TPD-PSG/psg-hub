@@ -13,7 +13,7 @@ type Line = RunLine & { due?: boolean; left?: number; paid?: boolean; status?: s
 type Bank = { accountName: string; sortCode: string; masked: string; receiverType: string; changedAt: string; updatedBy: string | null; recent: boolean; needsCheck?: boolean };
 type Group = { key: string; supplierId: number | null; bank: Bank | null; party: string; email: string | null; total: number; lines: Line[]; remittance: { subject: string; body: string; sentAt: string | null; sentTo: string | null; copies?: RemitCopy[] } };
 // Kept copies (18 Dec 2026): what went to each supplier, and each Wise file made
-type RemitCopy = { id: number; sentTo: string; subject: string; body: string; auto: boolean; sentAt: string };
+type RemitCopy = { id: number; number?: string | null; rebuilt?: boolean; sentTo: string; subject: string; body: string; auto: boolean; sentAt: string };
 type WiseCopy = { id: number; fileName: string; payments: number; total: number; madeAt: string; madeBy: string | null };
 type Run = { id: number; number: number; code?: string; status: string; payOn: string; note: string | null; entity: { id: number; name: string } | null; company: string; createdBy: string | null; paidAt: string | null; paidBy: string | null; count: number; total: number; groups: Group[];
   approvedBy: string | null; approvedAt: string | null; wiseAt: string | null; wiseBy: string | null; holds: string[]; wiseFiles?: WiseCopy[];
@@ -483,8 +483,8 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
                   <ul className="text-xs space-y-1 pl-6" aria-label={`Copies of what went to ${g.party}`}>
                     {g.remittance.copies.map(c => (
                       <li key={c.id} style={muted}>
-                        <a href={`/api/finance/payment-runs/${run.id}/copies/${c.id}?kind=remittance`} target="_blank" rel="noreferrer" className="underline text-white">View sent remittance</a>
-                        {" "}· {new Date(c.sentAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })} to {c.sentTo}{c.auto ? " · sent by the Hub" : ""}
+                        <a href={`/api/finance/payment-runs/${run.id}/copies/${c.id}?kind=remittance`} target="_blank" rel="noreferrer" className="underline text-white">View sent remittance{c.number ? ` ${c.number}` : ""}</a>
+                        {" "}· {new Date(c.sentAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })} to {c.sentTo}{c.auto ? " · sent by the Hub" : ""}{c.rebuilt ? " · rebuilt afterwards from the run (it went before copies were kept)" : ""}
                         <details className="inline-block ml-2"><summary className="cursor-pointer inline">the email</summary><div className="mt-1 whitespace-pre-wrap rounded border p-2" style={card}><strong className="text-white">{c.subject}</strong>{"\n\n"}{c.body}</div></details>
                       </li>
                     ))}

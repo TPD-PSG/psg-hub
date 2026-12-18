@@ -15,6 +15,8 @@ function drawLogo(doc: jsPDF, logo: NonNullable<LogoAsset>, x: number, y: number
 
 export type RemittancePdfData = {
   runRef: string; payOn: string;
+  /** "RA-PSG-0001": one per supplier per run, numbered per company (18 Dec 2026) */
+  number?: string | null;
   /** What the money arrives under in their bank, as the Wise file sends it (18 Dec 2026) */
   bankRefs?: string[];
   supplier: { name: string; address: string | null; accountRef: string | null };
@@ -73,11 +75,12 @@ export function buildRemittancePDF(d: RemittancePdfData, logo?: LogoAsset, fonts
     font(false); right(`Page ${page}`, R - 3, ty);
 
     const facts: [string, string][] = [
+      ...(d.number ? [["Remittance No.", d.number] as [string, string]] : []),
       ["Payment Date", day(d.payOn)],
       // Each payment's bank reference is in the Bank Ref column, so no Payment Ref here (Toby, 18 Dec 2026)
       ["Our Ref", d.runRef],
       ["Paid By", "Bank transfer"],
-      ["Amount Paid", `£${num(total)}`],
+      // no Amount Paid here: Total Paid is at the bottom (Toby, 18 Dec 2026)
     ];
     const top = 62, h = facts.length * ROW;
     box(BOX_X, top, R - BOX_X, h);
@@ -149,4 +152,4 @@ export function buildRemittancePDF(d: RemittancePdfData, logo?: LogoAsset, fonts
 
 /** "PSG Remittance 2026-12-18 - Timber Co.pdf" */
 export const remittanceFileName = (d: RemittancePdfData) =>
-  `${d.from.shortName ? `${d.from.shortName} ` : ""}Remittance ${d.payOn.slice(0, 10)} - ${d.supplier.name}.pdf`.replace(/[\\/:*?"<>|]/g, "-");
+  `${d.number ? `${d.number} ` : d.from.shortName ? `${d.from.shortName} ` : ""}Remittance ${d.payOn.slice(0, 10)} - ${d.supplier.name}.pdf`.replace(/[\\/:*?"<>|]/g, "-");

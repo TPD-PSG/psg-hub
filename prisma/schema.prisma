@@ -6107,6 +6107,8 @@ model RemittanceCopy {
   run       PaymentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
   groupKey  String
   party     String
+  // "RA-PSG-0437": one per supplier per run, numbered per company; sent again, it keeps its number
+  number    String?
   sentTo    String
   subject   String
   body      String
@@ -6114,6 +6116,8 @@ model RemittanceCopy {
   fileKey   String?
   fileData  String?
   auto      Boolean    @default(false)
+  // made afterwards from the run (for remittances sent before copies were kept): not the email itself
+  rebuilt   Boolean    @default(false)
   sentById  Int?
   sentAt    DateTime   @default(now())
 

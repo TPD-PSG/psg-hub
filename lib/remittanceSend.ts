@@ -60,22 +60,45 @@ async function payer(entityId: number | null) {
   };
 }
 
-/** Sends one supplier's remittance (PDF attached) and marks it sent. Throws if the email can't go. */
-export async function sendRemittance(run: Run, g: Group, to: string[], subject: string, body: string, replyTo?: string | null, test = false, byId: number | null = null) {
+// Remittance numbers (18 Dec 2026, Toby: not from 1, "a random number in the hundreds" for each company)
+const RA_START: Record<string, number> = { PSG: 437, TWS: 286 };
+/** "RA-PSG-0437": the supplier's number on this run if it has gone before, else the company's next one. */
+export async function remittanceNo(run: { id: number; code: string | null }, groupKey: string) {
+  const had = await prisma.remittanceCopy.findFirst({ where: { runId: run.id, groupKey, number: { not: null } }, select: { number: true } });
+  if (had?.number) return had.number;
+  const co = (run.code ?? "PSG").split(/\s+/)[0].toUpperCase().replace(/[^A-Z0-9]/g, "") || "PSG";
+  const pre = `RA-${co}-`;
+  const rows = await prisma.remittanceCopy.findMany({ where: { number: { startsWith: pre } }, select: { number: true } });
+  const max = rows.reduce((m, r) => Math.max(m, Number((r.number ?? "").slice(pre.length)) || 0), 0);
+  return pre + String(max ? max + 1 : RA_START[co] ?? 101).padStart(4, "0");
+}
+/** The number goes in the subject too, if Finance haven't put it there */
+const withNo = (subject: string, no: string) =>
+  subject.includes(no) ? subject : /Remittance advice from /.test(subject) ? subject.replace("Remittance advice from ", `Remittance advice ${no} from `) : `${subject} (${no})`;
+
+/** The remittance PDF for one supplier on a run. */
+async function remittancePdf(run: Run, g: Group, no: string | null) {
   const who = await payer(run.entity?.id ?? null);
   const invs = await prisma.companyInvoice.findMany({ where: { id: { in: g.lines.map(l => l.invoiceId) } }, select: { id: true, description: true, netAmount: true, vatAmount: true, supplier: { select: { address: true, accountRef: true } } } });
   const inv = (id: number) => invs.find(i => i.id === id);
   const sup = invs.find(i => i.supplier)?.supplier ?? null;
   const refs = bankRefs(g.lines.map(l => ({ reference: l.reference, amount: l.amount })), run.code ?? run.number);
   const d: RemittancePdfData = {
-    runRef: run.code, bankRefs: [...new Set(refs)], payOn: new Date(run.payOn).toISOString().slice(0, 10),
+    runRef: run.code, number: no, bankRefs: [...new Set(refs)], payOn: new Date(run.payOn).toISOString().slice(0, 10),
     supplier: { name: g.party, address: sup?.address ?? null, accountRef: sup?.accountRef ?? null },
     from: who.from,
     paidTo: g.bank ? { accountName: g.bank.accountName, sortCode: g.bank.sortCode, masked: g.bank.masked } : null,
     lines: g.lines.map(l => ({ date: l.issueDate ? new Date(l.issueDate).toISOString().slice(0, 10) : null, reference: l.reference, bankRef: refs[g.lines.indexOf(l)], details: inv(l.invoiceId)?.description ?? null, invoiceTotal: Math.round(((inv(l.invoiceId)?.netAmount ?? 0) + (inv(l.invoiceId)?.vatAmount ?? 0)) * 100) / 100, paid: l.amount })),
   };
   const pdf = buildRemittancePDF(d, who.logo, await fonts());
-  const attachments = [{ name: remittanceFileName(d), contentType: "application/pdf", base64: Buffer.from(pdf.output("arraybuffer")).toString("base64") }];
+  return { who, attachments: [{ name: remittanceFileName(d), contentType: "application/pdf", base64: Buffer.from(pdf.output("arraybuffer")).toString("base64") }] };
+}
+
+/** Sends one supplier's remittance (PDF attached) and marks it sent. Throws if the email can't go. */
+export async function sendRemittance(run: Run, g: Group, to: string[], subject: string, body: string, replyTo?: string | null, test = false, byId: number | null = null) {
+  const no = await remittanceNo(run, g.key); // a test shows the number the real one would get, without using it
+  subject = withNo(subject, no);
+  const { who, attachments } = await remittancePdf(run, g, no);
   const finance = who.sig.brand === "tws" ? "twsfinance@workshop-stoke.co.uk" : process.env.FINANCE_INVOICES_MAILBOX?.trim() || null;
   const html = invoiceEmailHtml(textToHtml(body), finance, who.sig.brand, who.sig.legal);
   const mailbox = process.env.FINANCE_INVOICES_MAILBOX?.trim();
@@ -93,7 +116,7 @@ export async function sendRemittance(run: Run, g: Group, to: string[], subject: 
   try {
     const name = attachments[0].name;
     const saved = await saveFile("remittances", name, Buffer.from(attachments[0].base64, "base64"), "application/pdf");
-    await prisma.remittanceCopy.create({ data: { runId: run.id, groupKey: g.key, party: g.party.slice(0, 200), sentTo: to.join(", ").slice(0, 500), subject: subject.slice(0, 300), body: body.slice(0, 10000), fileName: name, fileKey: saved.key, fileData: saved.base64, auto: !byId && !replyTo, sentById: byId } });
+    await prisma.remittanceCopy.create({ data: { runId: run.id, groupKey: g.key, party: g.party.slice(0, 200), number: no, sentTo: to.join(", ").slice(0, 500), subject: subject.slice(0, 300), body: body.slice(0, 10000), fileName: name, fileKey: saved.key, fileData: saved.base64, auto: !byId && !replyTo, sentById: byId } });
   } catch (e) { console.error("[remittances] copy not kept", e instanceof Error ? e.message : e); }
   await prisma.paymentRunItem.updateMany({ where: { runId: run.id, invoiceId: { in: g.lines.map(l => l.invoiceId) } }, data: { remittanceSentAt: new Date(), remittanceTo: to.join(", ").slice(0, 500) } });
 }
@@ -114,8 +137,32 @@ export function sendDueNow() {
   setTimeout(() => { sendDueRemittances().catch(e => console.error("[remittances] send now", e instanceof Error ? e.message : e)); }, 2000);
 }
 
+/** Remittances sent before copies were kept (18 Dec 2026, Toby: "do we have a copy of the ones that went out
+ *  today"): made again from the run, without a number (they went without one), and marked as rebuilt. */
+export async function keepMissedCopies() {
+  const runs = await prisma.paymentRun.findMany({
+    where: { status: "paid", payOn: { gte: new Date(`${AUTO_FROM}T00:00:00Z`) }, items: { some: { remittanceSentAt: { not: null } } } },
+    select: { id: true, remittanceCopies: { select: { groupKey: true } } },
+  });
+  let kept = 0;
+  for (const r of runs) {
+    const run = await loadRun(r.id);
+    if (!run) continue;
+    for (const g of run.groups.filter(x => x.remittance.sentAt && !r.remittanceCopies.some(c => c.groupKey === x.key))) {
+      try {
+        const { attachments } = await remittancePdf(run, g, null);
+        const saved = await saveFile("remittances", attachments[0].name, Buffer.from(attachments[0].base64, "base64"), "application/pdf");
+        await prisma.remittanceCopy.create({ data: { runId: run.id, groupKey: g.key, party: g.party.slice(0, 200), sentTo: (g.remittance.sentTo ?? "").slice(0, 500), subject: g.remittance.subject.slice(0, 300), body: g.remittance.body.slice(0, 10000), fileName: attachments[0].name, fileKey: saved.key, fileData: saved.base64, rebuilt: true, sentAt: new Date(g.remittance.sentAt!) } });
+        kept++;
+      } catch (e) { console.error("[remittances] rebuilt copy", e instanceof Error ? e.message : e); }
+    }
+  }
+  return kept;
+}
+
 /** The hourly job: marks Wise-scheduled runs paid on their pay day and sends their remittances. */
 export async function sendDueRemittances(now = new Date()) {
+  await keepMissedCopies().catch(e => console.error("[remittances] rebuilt copies", e instanceof Error ? e.message : e));
   const out = { runs: 0, sent: 0, noEmail: 0, failed: 0 };
   const runs = await prisma.paymentRun.findMany({
     where: { remitDoneAt: null, remitHeldAt: null, payOn: { lte: now }, status: { in: ["draft", "paid"] } },

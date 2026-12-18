@@ -99,7 +99,7 @@ export async function loadRun(id: number) {
       createdBy: { select: { name: true } }, paidBy: { select: { name: true } },
       items: { include: { invoice: { select: INV_SELECT } } },
       // Kept copies (18 Dec 2026): what went to each supplier, and each Wise file made
-      remittanceCopies: { orderBy: { sentAt: "desc" }, select: { id: true, groupKey: true, sentTo: true, subject: true, body: true, auto: true, sentById: true, sentAt: true } },
+      remittanceCopies: { orderBy: { sentAt: "desc" }, select: { id: true, groupKey: true, number: true, rebuilt: true, sentTo: true, subject: true, body: true, auto: true, sentById: true, sentAt: true } },
       wiseFiles: { orderBy: { madeAt: "desc" }, select: { id: true, fileName: true, payments: true, total: true, madeById: true, madeAt: true } },
     },
   });
@@ -117,7 +117,7 @@ export async function loadRun(id: number) {
         return { ...l, left: leftOn(it.invoice), paid: !!it.paymentId, status: it.invoice.status };
       }),
       remittance: { ...remittanceEmail(g, run.payOn, company), sentAt: sent?.remittanceSentAt ?? null, sentTo: sent?.remittanceTo ?? null,
-        copies: run.remittanceCopies.filter(c => c.groupKey === g.key).map(c => ({ id: c.id, sentTo: c.sentTo, subject: c.subject, body: c.body, auto: c.auto, sentAt: c.sentAt })) },
+        copies: run.remittanceCopies.filter(c => c.groupKey === g.key).map(c => ({ id: c.id, number: c.number, rebuilt: c.rebuilt, sentTo: c.sentTo, subject: c.subject, body: c.body, auto: c.auto, sentAt: c.sentAt })) },
       bank: g.supplierId ? banks.get(g.supplierId) ?? null : null, // account number masked
     };
   });

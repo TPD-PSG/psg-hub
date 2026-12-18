@@ -8,11 +8,11 @@ import { bySupplier, type RunLine } from "@/lib/paymentRunCore";
 import SupplierBankForm from "./SupplierBankForm";
 import { londonToday } from "@/lib/today";
 
-type RunSummary = { id: number; number: number; status: string; approved?: boolean; standing?: boolean; cutoffAt?: string | null; payOn: string; paidAt: string | null; entity: string | null; count: number; total: number; suppliers: number; remitted: number };
+type RunSummary = { id: number; number: number; code?: string; status: string; approved?: boolean; standing?: boolean; cutoffAt?: string | null; payOn: string; paidAt: string | null; entity: string | null; count: number; total: number; suppliers: number; remitted: number };
 type Line = RunLine & { due?: boolean; left?: number; paid?: boolean; status?: string };
 type Bank = { accountName: string; sortCode: string; masked: string; receiverType: string; changedAt: string; updatedBy: string | null; recent: boolean; needsCheck?: boolean };
 type Group = { key: string; supplierId: number | null; bank: Bank | null; party: string; email: string | null; total: number; lines: Line[]; remittance: { subject: string; body: string; sentAt: string | null; sentTo: string | null } };
-type Run = { id: number; number: number; status: string; payOn: string; note: string | null; entity: { id: number; name: string } | null; company: string; createdBy: string | null; paidAt: string | null; paidBy: string | null; count: number; total: number; groups: Group[];
+type Run = { id: number; number: number; code?: string; status: string; payOn: string; note: string | null; entity: { id: number; name: string } | null; company: string; createdBy: string | null; paidAt: string | null; paidBy: string | null; count: number; total: number; groups: Group[];
   approvedBy: string | null; approvedAt: string | null; wiseAt: string | null; wiseBy: string | null; holds: string[];
   standing?: boolean; cutoffAt?: string | null; waiting?: { id: number; party: string; reference: string | null; amount: number; queried: boolean }[] };
 /** "Wednesday 16 December, 12:00": a weekly run's cut-off (18 Dec 2026) */
@@ -47,7 +47,7 @@ function RunList({ tick, onNew, onOpen }: { tick: number; onNew: () => void; onO
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm max-w-2xl" style={muted}>The Hub makes a run for each bank account every Friday. Approved invoices that came in by 12:00 on the Wednesday go on it by themselves; approve it, pay it through Wise, mark it paid, then send the remittances. You can still make a run of your own.</p>
+        <p className="text-sm max-w-2xl" style={muted}>The Hub makes a run for PSG and TWS every Friday. Approved invoices that came in by 12:00 on a Wednesday go on the following week&apos;s Friday run by themselves. Approve it on the Wednesday of the pay week, schedule the Wise file that afternoon, mark it paid, and the remittances go to the suppliers on the pay day. You can still make a run of your own.</p>
         <button type="button" onClick={onNew} className={btn} style={{ backgroundColor: "var(--psg-blue)", borderColor: "var(--psg-blue)", color: "#fff" }}>+ New payment run</button>
       </div>
       <WeeklyTicks onChanged={() => setTick2(t => t + 1)} />
@@ -62,13 +62,13 @@ function RunList({ tick, onNew, onOpen }: { tick: number; onNew: () => void; onO
             <tbody>
               {runs.map(r => (
                 <tr key={r.id} className="border-t cursor-pointer hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)" }} onClick={() => onOpen(r.id)}>
-                  <td className="px-4 py-2 text-white"><button type="button" className="hover:underline" onClick={e => { e.stopPropagation(); onOpen(r.id); }}>Run {r.number}</button>{r.standing && <span className="ml-2 text-xs px-1.5 py-0.5 rounded" style={{ backgroundColor: "rgba(255,255,255,0.08)", ...muted }} title={r.cutoffAt ? `Invoices in by ${cutoffText(r.cutoffAt)}` : undefined}>Weekly</span>}</td>
+                  <td className="px-4 py-2 text-white"><button type="button" className="hover:underline" onClick={e => { e.stopPropagation(); onOpen(r.id); }}>{r.code ? `Run ${r.code}` : `Run ${r.number}`}</button>{r.standing && <span className="ml-2 text-xs px-1.5 py-0.5 rounded" style={{ backgroundColor: "rgba(255,255,255,0.08)", ...muted }} title={r.cutoffAt ? `Invoices in by ${cutoffText(r.cutoffAt)}` : undefined}>Weekly</span>}</td>
                   <td className="px-4 py-2 text-white">{fmtDate(r.payOn)}</td>
                   <td className="px-4 py-2" style={muted}>{r.entity ? `${r.entity}\u2019s account` : "Not set"}</td>
                   <td className="px-4 py-2 text-right text-white">{r.count} · {r.suppliers} supplier{r.suppliers === 1 ? "" : "s"}</td>
                   <td className="px-4 py-2 text-right font-medium text-white">{fmtMoney(r.total)}</td>
                   <td className="px-4 py-2">{r.status === "draft"
-                    ? <span className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: "#5b8def22", color: "#93b4f5" }}>{r.approved ? "Draft · approved" : r.standing && !r.count ? "Nothing on it yet" : r.standing && r.cutoffAt && new Date(r.cutoffAt) > new Date() ? "Filling until Wednesday 12:00" : "Draft · needs approving"}</span>
+                    ? <span className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: "#5b8def22", color: "#93b4f5" }}>{r.approved ? "Draft · approved" : r.standing && !r.count ? "Nothing on it yet" : r.standing && r.cutoffAt && new Date(r.cutoffAt) > new Date() ? `Filling until ${cutoffText(r.cutoffAt)}` : r.standing && r.cutoffAt && new Date(new Date(r.cutoffAt).getTime() + 7 * 86400e3) > new Date() ? `To approve ${cutoffText(new Date(new Date(r.cutoffAt).getTime() + 7 * 86400e3).toISOString())}` : "Draft · needs approving"}</span>
                     : <span className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: "#10b98122", color: "#10b981" }}>Paid{r.remitted < r.suppliers ? ` · ${r.suppliers - r.remitted} remittance${r.suppliers - r.remitted === 1 ? "" : "s"} to send` : " · remittances sent"}</span>}</td>
                 </tr>
               ))}
@@ -234,7 +234,7 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
     const r = await fetch(`/api/finance/payment-runs/${run.id}/wise`, { cache: "no-store" });
     setBusy(false);
     if (!r.ok) { await alertDialog(await errOf(r)); return; }
-    const name = /filename="([^"]+)"/.exec(r.headers.get("content-disposition") ?? "")?.[1] ?? `Wise payment run ${run.number}.csv`;
+    const name = /filename="([^"]+)"/.exec(r.headers.get("content-disposition") ?? "")?.[1] ?? `Wise payment run ${run.code ?? run.number}.csv`;
     const url = URL.createObjectURL(await r.blob());
     const a = document.createElement("a");
     a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
@@ -243,7 +243,7 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
 
   async function approveRun() {
     if (!run) return;
-    if (!(await confirmDialog(`Approve payment run ${run.number} for ${fmtMoney(run.total)}? Check who's being paid and how much first.`, { confirmLabel: "Approve" }))) return;
+    if (!(await confirmDialog(`Approve payment run ${run.code ?? run.number} for ${fmtMoney(run.total)}? Check who's being paid and how much first.`, { confirmLabel: "Approve" }))) return;
     const j = await call(`/api/finance/payment-runs/${run.id}/approve`, { method: "POST" });
     if (j) { take(j); onChanged?.(); }
   }
@@ -274,7 +274,7 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
     if (j) { take(j); setAdding(false); onChanged?.(); }
   }
   async function del() {
-    if (!run || !(await confirmDialog(`Delete draft payment run ${run.number}? Its invoices go back to the list to pay.`, { confirmLabel: "Delete it", danger: true }))) return;
+    if (!run || !(await confirmDialog(`Delete draft payment run ${run.code ?? run.number}? Its invoices go back to the list to pay.`, { confirmLabel: "Delete it", danger: true }))) return;
     if (await call(`/api/finance/payment-runs/${run.id}`, { method: "DELETE" })) onBack();
   }
   async function paid() {
@@ -308,7 +308,7 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
       <button type="button" onClick={onBack} className="text-sm text-blue-400 hover:text-blue-300">← Payment runs</button>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-white">Payment run {run.number} · {fmtMoney(run.total)}</h2>
+          <h2 className="text-lg font-semibold text-white">Payment run {run.code ?? run.number} · {fmtMoney(run.total)}</h2>
           <p className="text-sm" style={muted}>
             {draft
               ? <label className="inline-flex items-center gap-1">Pay day <input type="date" aria-label="Pay day" defaultValue={run.payOn.slice(0, 10)} key={run.payOn} disabled={busy} onBlur={e => void setPayDay(e.target.value)} onKeyDown={e => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} className="rounded px-1.5 py-0.5 text-sm text-white border" style={inpStyle} /></label>
@@ -335,8 +335,8 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
           {run.approvedAt
             ? "Approved, so nothing more is added: invoices approved from now on go on next week's run."
             : new Date(run.cutoffAt) > new Date()
-              ? `The Hub adds approved invoices that come in by ${cutoffText(run.cutoffAt)}, until the run is approved. Anything you take off stays off until this run is approved, then moves to next week\u2019s.`
-              : `Invoices that came in by ${cutoffText(run.cutoffAt)} are on it once approved by their budget owner, until the run is approved. Later ones go on next week's run.`}
+              ? `The Hub adds approved invoices that come in by ${cutoffText(run.cutoffAt)}, until the run is approved. Approval is asked for on ${cutoffText(new Date(new Date(run.cutoffAt).getTime() + 7 * 86400e3).toISOString())}. Anything you take off stays off until this run is approved, then moves to next week\u2019s.`
+              : `Invoices that came in by ${cutoffText(run.cutoffAt)} are on it once approved by their budget owner, until the run is approved. Later ones go on next week's run. Approval is asked for on ${cutoffText(new Date(new Date(run.cutoffAt).getTime() + 7 * 86400e3).toISOString())}, so the Wise file can be scheduled that afternoon.`}
           {" "}If it isn&apos;t paid, it clears itself after the pay day and what&apos;s on it moves to the next run.
         </p>
       )}

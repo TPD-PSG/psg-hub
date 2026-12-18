@@ -5,7 +5,7 @@ import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
 import { settle, invoiceSettings } from "@/lib/salesInvoices";
 import { banksFor } from "@/lib/supplierBank";
-import { amountFor, bySupplier, cutoffFor, dueBy, groupKey, leftOutOf, londonDate, payDayFor, r2, remittanceEmail, weeklyFridays, type RunLine } from "@/lib/paymentRunCore";
+import { amountFor, askFromCutoff, bySupplier, cutoffFor, dueBy, groupKey, leftOutOf, londonDate, payDayFor, r2, remittanceEmail, weeklyFridays, type RunLine } from "@/lib/paymentRunCore";
 import { BANK_HOLIDAYS } from "@/lib/leave";
 import { loadRules, approversFor } from "@/lib/approvalLimits";
 import { approvalOutcome, money } from "@/lib/approvalLimitsCore";
@@ -82,8 +82,8 @@ export async function checkItems(items: { invoiceId: number; amount?: number | n
     if (!i.entityId) return { error: `${i.party}'s ${i.reference ?? "invoice"} has no company set: say which company it's for before paying it` };
     if (!inGroup.has(i.entityId)) return { error: `${i.party}'s ${i.reference ?? "invoice"} is paid from a different bank account: it needs its own run` };
   }
-  const clash = await prisma.paymentRunItem.findFirst({ where: { invoiceId: { in: ids }, run: { status: "draft", ...(runId ? { id: { not: runId } } : {}) } }, select: { run: { select: { number: true } }, invoice: { select: { party: true, reference: true } } } });
-  if (clash) return { error: `${clash.invoice.party}'s ${clash.invoice.reference ?? "invoice"} is already on payment run ${clash.run.number}` };
+  const clash = await prisma.paymentRunItem.findFirst({ where: { invoiceId: { in: ids }, run: { status: "draft", ...(runId ? { id: { not: runId } } : {}) } }, select: { run: { select: { number: true, code: true } }, invoice: { select: { party: true, reference: true } } } });
+  if (clash) return { error: `${clash.invoice.party}'s ${clash.invoice.reference ?? "invoice"} is already on payment run ${clash.run.code ?? clash.run.number}` };
   const want = new Map(items.map(i => [i.invoiceId, i.amount]));
   const out = invs.map(i => ({ invoiceId: i.id, amount: amountFor(want.get(i.id) ?? null, leftOn(i)) }));
   if (out.some(o => o.amount <= 0)) return { error: "Each invoice needs an amount to pay" };
@@ -125,7 +125,7 @@ export async function loadRun(id: number) {
   return {
     standing: run.standing, cutoffAt: run.cutoffAt, waiting: run.standing && run.status === "draft" ? await waitingForRun(run) : [],
     approvedBy: nameOf(run.approvedById), approvedAt: run.approvedAt, wiseAt: run.wiseAt, wiseBy: nameOf(run.wiseById), holds,
-    id: run.id, number: run.number, status: run.status, payOn: run.payOn, note: run.note, entity: run.entity, company,
+    id: run.id, number: run.number, code: runName(run), status: run.status, payOn: run.payOn, note: run.note, entity: run.entity, company,
     createdBy: run.createdBy?.name ?? null, createdAt: run.createdAt, paidAt: run.paidAt, paidBy: run.paidBy?.name ?? null,
     count: run.items.length, total, groups,
   };
@@ -154,12 +154,12 @@ export async function markPaid(runId: number, userId: number) {
       if (!now) break;
       amount = amountFor(it.amount, leftOn(now));
       if (amount <= 0) break;
-      p = await recordPayment(it.invoiceId, now.paidAmount, { amount, paidOn: run.payOn, method: "bank", note: `Payment run ${run.number}`, byId: userId });
+      p = await recordPayment(it.invoiceId, now.paidAmount, { amount, paidOn: run.payOn, method: "bank", note: `Payment run ${runName(run)}`, byId: userId });
     }
     if (!p) { skipped.push(`${it.invoice.party} ${it.invoice.reference ?? ""}`.trim()); continue; }
     await prisma.paymentRunItem.update({ where: { id: it.id }, data: { paymentId: p.id, amount } });
     await settle(it.invoiceId);
-    await logInvoice(it.invoiceId, "run", userId, { detail: `Paid £${amount.toFixed(2)} on payment run ${run.number}` });
+    await logInvoice(it.invoiceId, "run", userId, { detail: `Paid £${amount.toFixed(2)} on payment run ${runName(run)}` });
   }
   return { skipped };
 }
@@ -169,12 +169,29 @@ export async function nextRunNumber() {
   return (last?.number ?? 0) + 1;
 }
 
+/** "PSG", "TWS": a company's code for its runs (its short name, else its initials). */
+export const runPrefix = (e: { name: string; shortName: string | null } | null) =>
+  (e?.shortName?.trim() || (e?.name ?? "Run").split(/\s+/).filter(w => /^[A-Za-z]/.test(w) && !/^(the|and|of|limited|ltd)$/i.test(w)).map(w => w[0]).join("") || "RUN").toUpperCase().slice(0, 8);
+
+/** The next "PSG 4" for the company holding a run's bank account (18 Dec 2026). */
+export async function nextRunCode(entityId: number | null) {
+  const [e, last] = await Promise.all([
+    entityId ? prisma.entity.findUnique({ where: { id: entityId }, select: { name: true, shortName: true } }) : Promise.resolve(null),
+    prisma.paymentRun.findFirst({ where: { entityId }, orderBy: { seq: "desc" }, select: { seq: true } }),
+  ]);
+  const seq = (last?.seq ?? 0) + 1;
+  return { code: `${runPrefix(e)} ${seq}`, seq };
+}
+
+/** A run's name: "PSG 4", or the old plain number for a run from before codes. */
+export const runName = (r: { code?: string | null; number: number }) => r.code || String(r.number);
+
 /**
  * Approves a draft run (13 Dec 2026): someone other than its maker (unless they can pay alone), within
  * their approval limit for the run's total. Over their limit: refused, and the people whose limit covers it are told.
  */
 export async function approveRun(runId: number, user: { id: number; role: string }) {
-  const run = await prisma.paymentRun.findUnique({ where: { id: runId }, select: { id: true, number: true, status: true, createdById: true, approvedAt: true, items: { select: { amount: true, invoice: { select: { party: true, reference: true, approval: true } } } } } });
+  const run = await prisma.paymentRun.findUnique({ where: { id: runId }, select: { id: true, number: true, code: true, standing: true, entityId: true, status: true, createdById: true, approvedAt: true, items: { select: { amount: true, invoice: { select: { party: true, reference: true, approval: true } } } } } });
   if (!run) return { error: "Not found", status: 404 } as const;
   if (run.status !== "draft") return { error: "This run has already been paid", status: 409 } as const;
   if (run.approvedAt) return { error: "It's already approved", status: 409 } as const;
@@ -186,20 +203,39 @@ export async function approveRun(runId: number, user: { id: number; role: string
   if (out.result === "refused") return { error: out.error, status: 403 } as const;
   if (out.result === "ok") {
     await askToApproveRun(run.id, [user.id]);
-    return { error: `Payment run ${run.number} is ${money(total)}, over your approval limit of ${money(out.limit)}: we've asked someone whose limit covers it`, status: 403 } as const;
+    return { error: `Payment run ${runName(run)} is ${money(total)}, over your approval limit of ${money(out.limit)}: we've asked someone whose limit covers it`, status: 403 } as const;
   }
   const done = await prisma.paymentRun.updateMany({ where: { id: run.id, status: "draft", approvedAt: null }, data: { approvedById: user.id, approvedAt: new Date() } });
   if (!done.count) return { error: "It's already approved", status: 409 } as const;
+  await tellWiseReady(run.id).catch(() => {});
   return { ok: true } as const;
 }
 
 /** Asks the people whose limit covers a run (not its maker) to approve it. */
 export async function askToApproveRun(runId: number, leaveOut: number[] = []) {
-  const run = await prisma.paymentRun.findUnique({ where: { id: runId }, select: { number: true, createdById: true, items: { select: { amount: true } } } });
+  const run = await prisma.paymentRun.findUnique({ where: { id: runId }, select: { number: true, code: true, standing: true, createdById: true, items: { select: { amount: true } } } });
   if (!run) return;
   const total = r2(run.items.reduce((s, i) => s + i.amount, 0));
   const ids = await approversFor(total, [run.createdById, ...leaveOut]);
-  await notify(ids, { title: `Approve payment run ${run.number} · ${money(total)}`, body: "Check who's being paid before the Wise file is made.", link: "/finance?tab=payruns", kind: "invoice_approval" }).catch(() => {});
+  // Weekly runs (18 Dec 2026, Toby): asked on the Wednesday, so the Wise file can be made and scheduled that afternoon
+  const body = run.standing
+    ? "This week's run: please approve it this afternoon, so the Wise file can be made and scheduled in Wise today."
+    : "Check who's being paid before the Wise file is made.";
+  await notify(ids, { title: `Approve payment run ${runName(run)} · ${money(total)}`, body, link: "/finance?tab=payruns", kind: "invoice_approval" }).catch(() => {});
+}
+
+/** Once a run's approved, Finance are told the Wise file can be made and scheduled (18 Dec 2026). */
+export async function tellWiseReady(runId: number) {
+  const run = await prisma.paymentRun.findUnique({ where: { id: runId }, select: { number: true, code: true, payOn: true, approvedById: true, items: { select: { amount: true } } } });
+  if (!run) return;
+  const { financePeople } = await import("@/lib/purchaseApproval");
+  const total = r2(run.items.reduce((s, i) => s + i.amount, 0));
+  const day = new Date(run.payOn).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/London" });
+  await notify((await financePeople()).filter(id => id !== run.approvedById), {
+    title: `Payment run ${runName(run)} approved · ${money(total)}`,
+    body: `Make the Wise file and schedule it in Wise for ${day}. Once it's paid, mark it paid: the remittances go to the suppliers by themselves on the pay day.`,
+    link: "/finance?tab=payruns", kind: "invoice_approval",
+  }).catch(() => {});
 }
 
 /** Takes a run's approval off (it changed, or an invoice on it did). */
@@ -237,7 +273,7 @@ const inAt = (i: { createdAt: Date; emailedInvoice: { receivedAt: Date } | null 
  * - this Friday's and next Friday's run for each ticked bank account (a bank holiday Friday pays the day before);
  * - each one not yet approved takes every approved, unpaid invoice for that account that came in by its
  *   cut-off (Wednesday 12:00), isn't on another draft run and wasn't taken off it by Finance;
- * - once the cut-off has passed and it has something on it, the people who can approve it are asked (once);
+ * - on the Wednesday of the pay week, if it has something on it, the people who can approve it are asked (once);
  * - after its pay day, an unpaid weekly run with no Wise file made is cleared away, and what was on it goes on the next one.
  */
 export async function keepWeeklyRuns(now = new Date()) {
@@ -248,6 +284,10 @@ export async function keepWeeklyRuns(now = new Date()) {
   for (const r of stale) if (londonDate(r.payOn) < today) { await prisma.paymentRun.delete({ where: { id: r.id } }); out.cleared++; }
 
   const accounts = (await weeklyAccounts()).filter(a => a.weekly);
+  // An account no longer ticked (18 Dec 2026, "PSG Rental and Apps shouldn't have their own payment runs"): its
+  // weekly runs that nobody has approved or made a Wise file for go, so their invoices are free for another run
+  const gone = await prisma.paymentRun.deleteMany({ where: { standing: true, status: "draft", approvedAt: null, wiseAt: null, OR: [{ entityId: null }, { entityId: { notIn: accounts.map(a => a.id) } }] } });
+  out.cleared += gone.count;
   const fridays = weeklyFridays(now, BANK_HOLIDAYS);
   for (const a of accounts) {
     for (const friday of fridays) {
@@ -258,7 +298,7 @@ export async function keepWeeklyRuns(now = new Date()) {
       if (!run) {
         for (let tries = 0; tries < 5 && !run; tries++) {
           try {
-            run = await prisma.paymentRun.create({ data: { number: await nextRunNumber(), payOn, entityId: a.id, standing: true, cutoffAt: cutoffFor(friday), note: "Weekly run" } });
+            run = await prisma.paymentRun.create({ data: { number: await nextRunNumber(), ...(await nextRunCode(a.id)), payOn, entityId: a.id, standing: true, cutoffAt: cutoffFor(friday), note: "Weekly run" } });
             out.made++;
           } catch (e) { if (!((e as { code?: string })?.code === "P2002" || /unique constraint/i.test(String((e as Error)?.message)))) throw e; }
         }
@@ -280,7 +320,8 @@ export async function keepWeeklyRuns(now = new Date()) {
         if (add.length) { await prisma.paymentRunItem.createMany({ data: add }); out.added += add.length; }
       }
       // After the cut-off: ask for approval, once, if there's anything to pay
-      if (!run.approvedAt && !run.askedAt && run.cutoffAt && now >= run.cutoffAt && (await prisma.paymentRunItem.count({ where: { runId: run.id } }))) {
+      // Wednesday 12:00 of the pay week (a week after its cut-off): ask for approval, once, if there's anything to pay
+      if (!run.approvedAt && !run.askedAt && run.cutoffAt && now >= askFromCutoff(run.cutoffAt) && (await prisma.paymentRunItem.count({ where: { runId: run.id } }))) {
         await askToApproveRun(run.id);
         await prisma.paymentRun.update({ where: { id: run.id }, data: { askedAt: now } });
         out.asked++;

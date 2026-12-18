@@ -64,7 +64,7 @@ export default () => run("supplier-bank-wise", async ({ db, users, login, result
     made.ci.push(i1.id, i2.id, i3.id);
     d = await json(await send(a, "/api/finance/payment-runs", "POST", { payOn: "2026-12-04", entityId: made.entity.id, items: [{ invoiceId: i1.id }, { invoiceId: i2.id }, { invoiceId: i3.id }] }));
     if (d.id) made.runs.push(d.id);
-    const runId = d.id, runNo = d.number;
+    const runId = d.id, runNo = d.code ?? (await json(await a(`/api/finance/payment-runs/${d.id}`))).code;
     ok((await m(`/api/finance/payment-runs/${runId}/wise`)).status === 403, "only Finance can download the Wise file");
     r = await a(`/api/finance/payment-runs/${runId}/wise`);
     d = await json(r);

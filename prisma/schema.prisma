@@ -6082,6 +6082,11 @@ model PaymentRun {
   cutoffAt     DateTime?
   leftOut      String    @default("[]")
   askedAt      DateTime?
+  // 18 Dec 2026: "PSG 1", "TWS 1": numbered per company (seq), shown everywhere instead of the plain number.
+  // remitDoneAt: when the Hub sent the remittances by itself on the pay day.
+  code         String?
+  seq          Int?
+  remitDoneAt  DateTime?
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
   items       PaymentRunItem[]

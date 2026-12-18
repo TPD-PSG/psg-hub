@@ -91,7 +91,7 @@ export default () => run("payment-runs", async ({ db, users, login, results }) =
     const by = id => after.find(x => x.id === id);
     ok(by(i1.id).paidAmount === 60 && by(i1.id).status === "received", "a part payment leaves it unpaid with the rest to pay");
     ok(by(i2.id).status === "paid" && by(i3.id).status === "paid" && by(i3.id).paidAmount === 240, "the others are paid in full");
-    ok(by(i2.id).payments[0]?.method === "bank" && by(i2.id).payments[0].note === `Payment run ${d.run.number}` && by(i2.id).payments[0].paidOn.toISOString().slice(0, 10) === "2026-12-04", "each payment is a bank payment on the pay day, noting the run");
+    ok(by(i2.id).payments[0]?.method === "bank" && by(i2.id).payments[0].note === `Payment run ${d.run.code}` && by(i2.id).payments[0].paidOn.toISOString().slice(0, 10) === "2026-12-04", "each payment is a bank payment on the pay day, noting the run");
     ok((await send(a, `/api/finance/payment-runs/${run1}/paid`, "POST", {})).status === 409, "it can't be paid twice");
     ok((await send(a, `/api/finance/payment-runs/${run1}`, "PATCH", { note: "x" })).status === 409 && (await a(`/api/finance/payment-runs/${run1}`, { method: "DELETE" })).status === 409, "once paid it can't be changed or deleted");
 

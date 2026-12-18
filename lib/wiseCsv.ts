@@ -41,9 +41,10 @@ export function checkBank(b: { accountName?: unknown; sortCode?: unknown; accoun
  * characters. An invoice with no number is referenced by the run. If a credit note is among them, the
  * supplier gets one payment for the lot (a payment can't be negative), referencing the run.
  */
-export function wisePayments(lines: { reference: string | null; amount: number }[], runNumber: number): { reference: string; amount: number }[] {
+export function wisePayments(lines: { reference: string | null; amount: number }[], run: number | string): { reference: string; amount: number }[] {
   const clean = (s: string) => s.replace(/[^A-Za-z0-9 /.-]/g, "").replace(/\s+/g, " ").trim().slice(0, 18).trim();
-  const byRun = `PSG PAY RUN ${runNumber}`.slice(0, 18);
+  // "PSG PAY RUN 4", or with a run code (18 Dec 2026) "TWS PAY RUN 4"
+  const byRun = (typeof run === "number" ? `PSG PAY RUN ${run}` : clean(run.replace(/^(\S+)\s+(\d+)$/, "$1 PAY RUN $2"))).slice(0, 18);
   const r2 = (n: number) => Math.round(n * 100) / 100;
   if (lines.some(l => l.amount < 0)) {
     const total = r2(lines.reduce((t, l) => t + l.amount, 0));

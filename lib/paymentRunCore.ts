@@ -62,8 +62,11 @@ export function remittanceEmail(g: SupplierGroup, payOn: Date | string, company:
 
 // ── Weekly runs (18 Dec 2026, Toby: "if an invoice is in by lunchtime on a Wednesday it'll be paid the
 // following Friday") ── A run for each bank account every Friday. Invoices in by Wednesday 12:00 (London)
-// go on that week's Friday run; later ones on the next. A bank holiday Friday pays the working day before.
-export const CUTOFF = { daysBeforeFriday: 2, hour: 12 }; // Wednesday, midday
+// go on the NEXT week's Friday run (18 Dec 2026, Toby: an invoice from Sat 13 Dec is paid Fri 25 Dec, not 18 Dec);
+// later ones the week after. Approval is asked on the Wednesday of the pay week, so the Wise file can be
+// scheduled that afternoon. A bank holiday Friday pays the working day before.
+export const CUTOFF = { daysBeforeFriday: 9, hour: 12 }; // the Wednesday of the week before, midday
+export const ASK = { daysBeforeFriday: 2, hour: 12 }; // the Wednesday of the pay week, midday
 const DAY_MS = 86_400_000;
 const isoDay = (t: number) => new Date(t).toISOString().slice(0, 10);
 const dayMs = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
@@ -82,8 +85,12 @@ export function londonAt(iso: string, hour: number) {
 }
 /** The Friday of the week (Monday to Sunday) a day is in. */
 export const fridayOf = (iso: string) => { const t = dayMs(iso); const dow = (new Date(t).getUTCDay() + 6) % 7; return isoDay(t + (4 - dow) * DAY_MS); };
-/** The cut-off for a Friday's run: Wednesday 12:00 London that week. */
+/** The cut-off for a Friday's run: Wednesday 12:00 London the week before. */
 export const cutoffFor = (friday: string) => londonAt(isoDay(dayMs(friday) - CUTOFF.daysBeforeFriday * DAY_MS), CUTOFF.hour);
+/** When approval of a Friday's run is asked for: Wednesday 12:00 London that week. */
+export const askFor = (friday: string) => londonAt(isoDay(dayMs(friday) - ASK.daysBeforeFriday * DAY_MS), ASK.hour);
+/** The same, from a run's cut-off (always 7 days later). */
+export const askFromCutoff = (cutoff: Date) => new Date(cutoff.getTime() + 7 * DAY_MS);
 /** The day a Friday's run pays: the Friday, or the working day before if it's a bank holiday. */
 export function payDayFor(friday: string, holidays: Set<string>) {
   let t = dayMs(friday);
@@ -92,13 +99,14 @@ export function payDayFor(friday: string, holidays: Set<string>) {
 }
 /** Which Friday's run an invoice that came in at this moment goes on. */
 export function runFridayFor(receivedAt: Date) {
-  const f = fridayOf(londonDate(receivedAt));
-  return receivedAt.getTime() <= cutoffFor(f).getTime() ? f : isoDay(dayMs(f) + 7 * DAY_MS);
+  const next = isoDay(dayMs(fridayOf(londonDate(receivedAt))) + 7 * DAY_MS);
+  return receivedAt.getTime() <= cutoffFor(next).getTime() ? next : isoDay(dayMs(next) + 7 * DAY_MS);
 }
-/** The Fridays that should have a run now: this week's (until its pay day has passed) and next week's. */
+/** The Fridays that should have a run now: this week's (until its pay day has passed), next week's (filling
+ * until this Wednesday 12:00) and the week after's (for what comes in after that). */
 export function weeklyFridays(now: Date, holidays: Set<string>) {
-  const today = londonDate(now), f = fridayOf(today), next = isoDay(dayMs(f) + 7 * DAY_MS);
-  return (payDayFor(f, holidays) >= today ? [f, next] : [next, isoDay(dayMs(next) + 7 * DAY_MS)]);
+  const f = fridayOf(londonDate(now)), first = payDayFor(f, holidays) >= londonDate(now) ? f : isoDay(dayMs(f) + 7 * DAY_MS);
+  return [0, 7, 14].map(d => isoDay(dayMs(first) + d * DAY_MS));
 }
 /** Invoice ids Finance took off a weekly run (stored as JSON). */
 export const leftOutOf = (json: string | null | undefined): number[] => { try { const v = JSON.parse(json ?? "[]"); return Array.isArray(v) ? v.filter((n): n is number => Number.isInteger(n)) : []; } catch { return []; } };

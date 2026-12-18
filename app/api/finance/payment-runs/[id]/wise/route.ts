@@ -24,13 +24,13 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   if (missing.length) return NextResponse.json({ error: `Add bank details for ${missing.join(", ")} first`, missing }, { status: 400 });
   const csv = buildWiseCsv(run.groups.filter(g => g.total > 0).flatMap(g => {
     const b = banks.get(g.supplierId!)!;
-    return wisePayments(g.lines, run.number).map(p => ({
+    return wisePayments(g.lines, run.code).map(p => ({
       name: b.accountName, reference: p.reference, receiverType: b.receiverType as ReceiverType,
       amount: p.amount, sortCode: normSortCode(b.sortCode)!, accountNumber: b.accountNumber,
     }));
   }));
-  await logBankLook([...banks.keys()], who.userId, "exported", `Wise file for run ${run.number}${run.wiseAt ? " (made again)" : ""}`);
+  await logBankLook([...banks.keys()], who.userId, "exported", `Wise file for run ${run.code}${run.wiseAt ? " (made again)" : ""}`);
   await prisma.paymentRun.update({ where: { id: run.id }, data: { wiseAt: new Date(), wiseById: who.userId } });
-  const name = `Wise payment run ${run.number} ${new Date(run.payOn).toISOString().slice(0, 10)}.csv`;
+  const name = `Wise payment run ${run.code} ${new Date(run.payOn).toISOString().slice(0, 10)}.csv`;
   return new NextResponse(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" } });
 }

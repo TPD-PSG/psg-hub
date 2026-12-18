@@ -9,6 +9,7 @@ import { requireFinanceStaff } from "@/lib/emailedInvoices";
 import { textToHtml } from "@/lib/moneyOwed";
 import { addressList, pmSuggestions, sendInvoiceEmail } from "@/lib/invoiceSend";
 import { invoiceEmail, invoiceEmailHtml } from "@/lib/invoiceEmail";
+import { signatureFor } from "@/lib/financeSignature";
 import { expenseSheetsFor, sheetAttachments } from "@/lib/invoiceExpenseSheets";
 import { billingTo } from "@/lib/clients";
 
@@ -19,7 +20,7 @@ const idsOf = (v: unknown) => [...new Set((Array.isArray(v) ? v : String(v ?? ""
 async function load(ids: number[]) {
   const rows = await prisma.companyInvoice.findMany({
     where: { id: { in: ids } }, orderBy: { number: "asc" },
-    select: { id: true, type: true, kind: true, number: true, status: true, party: true, clientId: true, client: { select: { billingEmail: true, contacts: { where: { billing: true }, select: { billing: true, email: true }, orderBy: { id: "asc" } } } }, entity: { select: { name: true, shortName: true } } },
+    select: { id: true, type: true, kind: true, number: true, status: true, party: true, clientId: true, client: { select: { billingEmail: true, contacts: { where: { billing: true }, select: { billing: true, email: true }, orderBy: { id: "asc" } } } }, entityId: true, entity: { select: { name: true, shortName: true } } },
   });
   if (rows.length !== ids.length || rows.some(r => r.type !== "sales")) return { error: "Not found", status: 404 } as const;
   if (rows.some(r => r.status === "void")) return { error: "One of them is void, so it can't be sent", status: 409 } as const;
@@ -75,7 +76,8 @@ export async function POST(req: NextRequest) {
 
   const finance = process.env.FINANCE_INVOICES_MAILBOX?.trim();
   const company = l.rows[0].entity?.name ?? "Production Solutions Group";
-  const html = invoiceEmailHtml(textToHtml(body), finance);
+  const sig = await signatureFor(l.rows[0].entityId); // PSG's or TWS's new signature (18 Dec 2026)
+  const html = invoiceEmailHtml(textToHtml(body), finance, sig.brand, sig.legal);
   let sentFrom = "the Hub";
   try {
     sentFrom = await sendInvoiceEmail({ to, cc, subject, html, attachments, company, userId: who.userId });

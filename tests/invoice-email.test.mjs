@@ -13,9 +13,11 @@ export default () => run("invoice-email", async ({ db, users, login, results }) 
   const two = invoiceEmail([{ number: "3140", credit: false }, { number: "3144", credit: false }], "Production Solutions Group", new Date("2026-12-12T15:00:00Z"));
   ok(two.body === "Good afternoon,\n\nPlease see attached invoices 3140 and 3144 for payment.\n\nThank you." && two.subject === "Invoices 3140 and 3144 from Production Solutions Group", "two invoices: one email, as Finance write it");
   const sig = financeSignatureHtml("finance@example.test");
-  ok(/Kind regards/.test(sig) && /Finance/.test(sig) && /psg-logo\.png/.test(sig) && /020 4600 0109|20 4600 0109/.test(sig) && /finance@example\.test/.test(sig) && /legally privileged/.test(sig), "the Finance signature: Kind regards, Finance, the logo, phone, email, website and the notice");
-
-  ok(/^<div style="font-family:Aptos/.test(invoiceEmailHtml("<p>x</p>")), "the email is in Aptos");
+  ok(/Kind regards/.test(sig) && /Finance/.test(sig) && /psg-logo-navy\.png/.test(sig) && /20 7362 9000/.test(sig) && /finance@example\.test/.test(sig) && /company no\. 15942797/.test(sig) && /Also from PSG/.test(sig) && /intended only for the addressee/.test(sig), "the new PSG Finance signature (18 Dec 2026): logo, phone, email, website, sister companies, registered details and the notice");
+  const tws = financeSignatureHtml("finance@example.test", "tws", "The Workshop Stoke Ltd. Company no. 1.");
+  ok(/tws-logo\.png/.test(tws) && /twsfinance@workshop-stoke\.co\.uk/.test(tws) && /A PRODUCTION SOLUTIONS GROUP COMPANY/.test(tws) && /The Workshop Stoke Ltd/.test(tws) && !/15942797/.test(tws) && !/Also from PSG/.test(tws), "the TWS Finance signature: TWS logo, twsfinance@, its own registered details, never PSG's");
+  ok(!/\[TWS/.test(financeSignatureHtml(null, "tws")) && !/15942797/.test(financeSignatureHtml(null, "tws")), "with no TWS registered details, that line is left out (no placeholder)");
+  ok(/^<div style="font-family:Montserrat/.test(invoiceEmailHtml("<p>x</p>")), "the email is in Montserrat, like the new Outlook signatures");
   // Bounces (12 Dec 2026)
   ok(isBounce({ subject: "Undeliverable: Invoice 3140 from Production Solutions Group", fromAddress: "postmaster@example.test" }) && !isBounce({ subject: "Invoice INV-2201 from ZZ Lamps", fromAddress: "accounts@example.test" }) && !isBounce({ subject: "RE: Invoice 3140 from Production Solutions Group", fromAddress: "client@example.test" }), "a bounce is told apart from a supplier's invoice or a client's reply");
   ok(numbersInSubject("Undeliverable: Invoices 3140, 3141 and 3144 from Production Solutions Group").join() === "3140,3141,3144" && numbersInSubject("Undeliverable: Invoice 3140 and credit note 88 from PSG").join() === "3140,88", "the invoice numbers are read from the bounced subject");

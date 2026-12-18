@@ -9,6 +9,7 @@ import { requireFinanceStaff } from "@/lib/emailedInvoices";
 import { textToHtml } from "@/lib/moneyOwed";
 import { addressList, pmSuggestions, sendInvoiceEmail } from "@/lib/invoiceSend";
 import { invoiceEmail, invoiceEmailHtml } from "@/lib/invoiceEmail";
+import { signatureFor } from "@/lib/financeSignature";
 import { expenseSheetsFor, sheetAttachments } from "@/lib/invoiceExpenseSheets";
 import { billingTo } from "@/lib/clients";
 
@@ -18,7 +19,7 @@ async function load(id: number) {
   return prisma.companyInvoice.findUnique({
     where: { id },
     select: {
-      id: true, type: true, kind: true, number: true, status: true, party: true, netAmount: true, vatAmount: true, paidAmount: true, dueDate: true, sentAt: true,
+      id: true, type: true, kind: true, number: true, status: true, party: true, netAmount: true, vatAmount: true, paidAmount: true, dueDate: true, sentAt: true, entityId: true,
       client: { select: { billingEmail: true, contacts: { where: { billing: true }, select: { billing: true, email: true }, orderBy: { id: "asc" } } } }, entity: { select: { name: true, shortName: true } }, creditFor: { select: { number: true } },
     },
   });
@@ -64,7 +65,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if ("error" in sheets) return NextResponse.json({ error: sheets.error }, { status: 400 });
   const attachments = [{ name, contentType: "application/pdf", base64: bytes.toString("base64") }, ...sheets];
   let sentFrom = "the Hub";
-  const html = invoiceEmailHtml(textToHtml(body), finance);
+  const sig = await signatureFor(inv.entityId); // PSG's or TWS's new signature (18 Dec 2026)
+  const html = invoiceEmailHtml(textToHtml(body), finance, sig.brand, sig.legal);
   try {
     sentFrom = await sendInvoiceEmail({ to, cc, subject, html, attachments, company, userId: who.userId });
   } catch (e) {

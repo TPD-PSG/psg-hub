@@ -125,6 +125,7 @@ export async function loadRun(id: number) {
   return {
     standing: run.standing, cutoffAt: run.cutoffAt, waiting: run.standing && run.status === "draft" ? await waitingForRun(run) : [],
     approvedBy: nameOf(run.approvedById), approvedAt: run.approvedAt, wiseAt: run.wiseAt, wiseBy: nameOf(run.wiseById), holds,
+    remitDoneAt: run.remitDoneAt, remitHeldAt: run.remitHeldAt, // automatic remittances (18 Dec 2026)
     id: run.id, number: run.number, code: runName(run), status: run.status, payOn: run.payOn, note: run.note, entity: run.entity, company,
     createdBy: run.createdBy?.name ?? null, createdAt: run.createdAt, paidAt: run.paidAt, paidBy: run.paidBy?.name ?? null,
     count: run.items.length, total, groups,

@@ -1,10 +1,10 @@
 // Send the remittance emails Finance has checked (6 Dec 2026), one per supplier, from finance@ when
 // that mailbox is set. POST { emails: [{ key, to, subject, body }], again? }. Only once the run is paid.
+// 18 Dec 2026: each has its PDF remittance advice attached and Finance's new signature (lib/remittanceSend).
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireFinanceEditor } from "@/lib/emailedInvoices";
-import { sendEmail } from "@/lib/mail";
-import { textToHtml } from "@/lib/moneyOwed";
+import { sendRemittance } from "@/lib/remittanceSend";
 import { loadRun } from "@/lib/paymentRuns";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -47,21 +47,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     jobs.push({ group, to, subject, body });
   }
 
-  const finance = process.env.FINANCE_INVOICES_MAILBOX?.trim();
   const me = await prisma.user.findUnique({ where: { id: who.userId }, select: { email: true } });
   const sent: string[] = [], failed: { party: string; error: string }[] = [];
   for (const j of jobs) {
     try {
-      for (const addr of j.to) {
-        const mail = { to: addr, subject: j.subject, html: textToHtml(j.body), fromName: `${run.company} accounts` };
-        if (finance) {
-          try { await sendEmail({ ...mail, from: finance }); }
-          catch { await sendEmail({ ...mail, replyTo: finance }); }
-        } else {
-          await sendEmail({ ...mail, replyTo: me?.email ?? undefined });
-        }
-      }
-      await prisma.paymentRunItem.updateMany({ where: { runId: run.id, invoiceId: { in: j.group.lines.map(l => l.invoiceId) } }, data: { remittanceSentAt: new Date(), remittanceTo: j.to.join(", ").slice(0, 500) } });
+      await sendRemittance(run, j.group, j.to, j.subject, j.body, me?.email ?? null);
       sent.push(j.group.party);
     } catch (e) {
       failed.push({ party: j.group.party, error: e instanceof Error ? e.message.slice(0, 200) : "email isn't set up" });

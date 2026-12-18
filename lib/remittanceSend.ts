@@ -1,0 +1,145 @@
+// Remittance emails with a PDF remittance advice attached (18 Dec 2026), in Finance's new PSG or TWS signature.
+// Used by Finance's Send button and by the Hub itself: at 9am London on a run's pay day, once its Wise file has
+// been made (Wise pays a run scheduled on the Wednesday at about 4am on the Friday), the Hub marks the run paid
+// and sends each supplier their remittance, unless Finance held them (a Wise payment failed).
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { prisma } from "@/lib/prisma";
+import { sendEmail } from "@/lib/mail";
+import { textToHtml } from "@/lib/moneyOwed";
+import { loadFile } from "@/lib/storage";
+import { invoiceEmailHtml } from "@/lib/invoiceEmail";
+import { signatureFor } from "@/lib/financeSignature";
+import { invoiceSettings } from "@/lib/salesInvoices";
+import { buildRemittancePDF, remittanceFileName, type RemittancePdfData } from "@/lib/remittancePdf";
+import { loadRun, markPaid } from "@/lib/paymentRuns";
+import { londonDate } from "@/lib/paymentRunCore";
+import type { LogoAsset } from "@/lib/exports";
+
+type Run = NonNullable<Awaited<ReturnType<typeof loadRun>>>;
+type Group = Run["groups"][number];
+
+/** Remittances go by themselves from 9am London on the pay day. */
+export const REMIT_HOUR = 9;
+/** Runs paying before this day never send by themselves (they were dealt with by hand before 18 Dec 2026). */
+export const AUTO_FROM = "2026-12-21";
+
+const png = (buf: Buffer | null): LogoAsset => (buf && buf.length > 24 && buf.readUInt32BE(0) === 0x89504e47
+  ? { dataUrl: `data:image/png;base64,${buf.toString("base64")}`, w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) } : null);
+let fontCache: { regular: string; bold: string } | null = null;
+async function fonts() {
+  if (!fontCache) {
+    const f = (n: string) => readFile(path.join(process.cwd(), "public", "fonts", n)).then(b => b.toString("base64"));
+    fontCache = { regular: await f("DejaVuSans.ttf"), bold: await f("DejaVuSans-Bold.ttf") };
+  }
+  return fontCache;
+}
+
+/** What the PDF needs about the paying company: its logo and letterhead. */
+async function payer(entityId: number | null) {
+  const e = entityId ? await prisma.entity.findUnique({
+    where: { id: entityId },
+    select: { name: true, shortName: true, address: true, logoKey: true, logoData: true, logoMime: true, companyProfile: { select: { legalName: true, companyNumber: true, vatNumber: true, registeredAddress: true, email: true, phone: true } } },
+  }) : null;
+  const from = (await invoiceSettings()).from;
+  const sig = await signatureFor(entityId);
+  const tws = sig.brand === "tws";
+  let logo: LogoAsset = null;
+  if (e?.logoMime === "image/png") logo = png(await loadFile(e.logoKey, e.logoData).catch(() => null));
+  if (!logo) logo = png(await readFile(path.join(process.cwd(), "public", tws ? "tws-logo-print.png" : "psg-logo.png")).catch(() => null));
+  const p = e?.companyProfile;
+  return {
+    sig, logo,
+    from: tws
+      ? { name: p?.legalName || e?.name || "The Workshop Stoke", shortName: e?.shortName ?? "TWS", address: e?.address || p?.registeredAddress || null, companyNumber: p?.companyNumber ?? null, vatNumber: p?.vatNumber ?? null, email: "twsfinance@workshop-stoke.co.uk", phone: p?.phone || from.phone }
+      : { name: p?.legalName || from.name, shortName: e?.shortName ?? "PSG", address: from.address, companyNumber: p?.companyNumber || from.companyNumber || "15942797", vatNumber: from.vatNumber, email: process.env.FINANCE_INVOICES_MAILBOX?.trim() || from.email, phone: from.phone },
+  };
+}
+
+/** Sends one supplier's remittance (PDF attached) and marks it sent. Throws if the email can't go. */
+export async function sendRemittance(run: Run, g: Group, to: string[], subject: string, body: string, replyTo?: string | null) {
+  const who = await payer(run.entity?.id ?? null);
+  const invs = await prisma.companyInvoice.findMany({ where: { id: { in: g.lines.map(l => l.invoiceId) } }, select: { id: true, description: true, netAmount: true, vatAmount: true, supplier: { select: { address: true, accountRef: true } } } });
+  const inv = (id: number) => invs.find(i => i.id === id);
+  const sup = invs.find(i => i.supplier)?.supplier ?? null;
+  const d: RemittancePdfData = {
+    runRef: run.code, payOn: new Date(run.payOn).toISOString().slice(0, 10),
+    supplier: { name: g.party, address: sup?.address ?? null, accountRef: sup?.accountRef ?? null },
+    from: who.from,
+    paidTo: g.bank ? { accountName: g.bank.accountName, sortCode: g.bank.sortCode, masked: g.bank.masked } : null,
+    lines: g.lines.map(l => ({ date: l.issueDate ? new Date(l.issueDate).toISOString().slice(0, 10) : null, reference: l.reference, details: inv(l.invoiceId)?.description ?? null, invoiceTotal: Math.round(((inv(l.invoiceId)?.netAmount ?? 0) + (inv(l.invoiceId)?.vatAmount ?? 0)) * 100) / 100, paid: l.amount })),
+  };
+  const pdf = buildRemittancePDF(d, who.logo, await fonts());
+  const attachments = [{ name: remittanceFileName(d), contentType: "application/pdf", base64: Buffer.from(pdf.output("arraybuffer")).toString("base64") }];
+  const finance = who.sig.brand === "tws" ? "twsfinance@workshop-stoke.co.uk" : process.env.FINANCE_INVOICES_MAILBOX?.trim() || null;
+  const html = invoiceEmailHtml(textToHtml(body), finance, who.sig.brand, who.sig.legal);
+  const mailbox = process.env.FINANCE_INVOICES_MAILBOX?.trim();
+  for (const addr of to) {
+    const mail = { to: addr, subject, html, attachments, fromName: `${run.company} accounts` };
+    if (mailbox) {
+      try { await sendEmail({ ...mail, from: mailbox, ...(finance && finance !== mailbox ? { replyTo: finance } : {}) }); }
+      catch { await sendEmail({ ...mail, replyTo: finance ?? mailbox }); }
+    } else {
+      await sendEmail({ ...mail, replyTo: replyTo ?? finance ?? undefined });
+    }
+  }
+  await prisma.paymentRunItem.updateMany({ where: { runId: run.id, invoiceId: { in: g.lines.map(l => l.invoiceId) } }, data: { remittanceSentAt: new Date(), remittanceTo: to.join(", ").slice(0, 500) } });
+}
+
+/** Is it time for this run's remittances to go by themselves? */
+export function remitDue(r: { payOn: Date; status: string; approvedAt: Date | null; wiseAt: Date | null; remitDoneAt: Date | null; remitHeldAt: Date | null }, now: Date) {
+  const payDay = new Date(r.payOn).toISOString().slice(0, 10);
+  if (r.remitDoneAt || r.remitHeldAt || payDay < AUTO_FROM) return false;
+  if (!(r.status === "paid" || (r.status === "draft" && r.approvedAt && r.wiseAt))) return false;
+  const today = londonDate(now);
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/London" }).format(now));
+  return payDay < today || (payDay === today && hour >= REMIT_HOUR);
+}
+
+/** The hourly job: marks Wise-scheduled runs paid on their pay day and sends their remittances. */
+export async function sendDueRemittances(now = new Date()) {
+  const out = { runs: 0, sent: 0, noEmail: 0, failed: 0 };
+  const runs = await prisma.paymentRun.findMany({
+    where: { remitDoneAt: null, remitHeldAt: null, payOn: { lte: now }, status: { in: ["draft", "paid"] } },
+    select: { id: true, payOn: true, status: true, approvedAt: true, wiseAt: true, wiseById: true, approvedById: true, remitDoneAt: true, remitHeldAt: true },
+  });
+  for (const r of runs.filter(x => remitDue(x, now))) {
+    // claim it first, so two servers (or two hours) never send twice
+    const claimed = await prisma.paymentRun.updateMany({ where: { id: r.id, remitDoneAt: null, remitHeldAt: null }, data: { remitDoneAt: now } });
+    if (!claimed.count) continue;
+    out.runs++;
+    if (r.status === "draft") {
+      const paid = await markPaid(r.id, (r.wiseById ?? r.approvedById)!);
+      if ("error" in paid) { await prisma.paymentRun.update({ where: { id: r.id }, data: { remitDoneAt: null } }); await tellFinance(r.id, [], [], [`couldn't mark it paid: ${paid.error}`]); continue; }
+    }
+    const run = await loadRun(r.id);
+    if (!run) continue;
+    const sent: string[] = [], none: string[] = [], failed: string[] = [];
+    for (const g of run.groups.filter(x => !x.remittance.sentAt)) {
+      const to = (g.email ?? "").split(/[,;]/).map(s => s.trim()).filter(s => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s)).slice(0, 3);
+      if (!to.length) { none.push(g.party); continue; }
+      try { await sendRemittance(run, g, to, g.remittance.subject, g.remittance.body); sent.push(g.party); }
+      catch (e) { failed.push(`${g.party} (${e instanceof Error ? e.message.slice(0, 120) : "email failed"})`); }
+    }
+    out.sent += sent.length; out.noEmail += none.length; out.failed += failed.length;
+    await tellFinance(r.id, sent, none, failed);
+  }
+  return out;
+}
+
+/** Tells Finance what went, and who still needs their remittance sending by hand. */
+async function tellFinance(runId: number, sent: string[], none: string[], failed: string[]) {
+  const run = await prisma.paymentRun.findUnique({ where: { id: runId }, select: { code: true, number: true } });
+  const { financePeople } = await import("@/lib/purchaseApproval");
+  const { notify } = await import("@/lib/clientPortal");
+  const name = run?.code ?? String(run?.number ?? runId);
+  const parts = [
+    sent.length ? `Sent to ${sent.length} supplier${sent.length === 1 ? "" : "s"}.` : "",
+    none.length ? `No email address for ${none.join(", ")}: add one on their supplier record, then send theirs from the run.` : "",
+    failed.length ? `Didn't go: ${failed.join("; ")}. Send these from the run.` : "",
+  ].filter(Boolean);
+  await notify(await financePeople(), {
+    title: `Payment run ${name}: remittances${none.length || failed.length ? " · some to send by hand" : " sent"}`,
+    body: parts.join(" ") || "Nothing to send.", link: "/finance?tab=payruns", kind: "invoice_approval",
+  }).catch(() => {});
+}

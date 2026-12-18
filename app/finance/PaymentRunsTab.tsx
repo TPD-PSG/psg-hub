@@ -14,6 +14,7 @@ type Bank = { accountName: string; sortCode: string; masked: string; receiverTyp
 type Group = { key: string; supplierId: number | null; bank: Bank | null; party: string; email: string | null; total: number; lines: Line[]; remittance: { subject: string; body: string; sentAt: string | null; sentTo: string | null } };
 type Run = { id: number; number: number; code?: string; status: string; payOn: string; note: string | null; entity: { id: number; name: string } | null; company: string; createdBy: string | null; paidAt: string | null; paidBy: string | null; count: number; total: number; groups: Group[];
   approvedBy: string | null; approvedAt: string | null; wiseAt: string | null; wiseBy: string | null; holds: string[];
+  remitDoneAt?: string | null; remitHeldAt?: string | null;
   standing?: boolean; cutoffAt?: string | null; waiting?: { id: number; party: string; reference: string | null; amount: number; queried: boolean }[] };
 /** "Wednesday 16 December, 12:00": a weekly run's cut-off (18 Dec 2026) */
 const cutoffText = (iso: string) => new Date(iso).toLocaleString("en-GB", { timeZone: "Europe/London", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).replace(" at ", ", ");
@@ -284,6 +285,12 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
     take(j.run); onChanged?.();
     if (j.skipped?.length) await alertDialog(`Already paid, so left off: ${j.skipped.join(", ")}`);
   }
+  async function hold(on: boolean) {
+    if (!run) return;
+    if (on && !(await confirmDialog("Hold this run's remittances? The Hub won't mark it paid or email the suppliers. Do this if a Wise payment failed or was cancelled.", { confirmLabel: "Hold them" }))) return;
+    const j = await call(`/api/finance/payment-runs/${run.id}/hold`, { method: "POST", body: JSON.stringify({ hold: on }) });
+    if (j) { take(j.run); onChanged?.(); }
+  }
   async function sendRemittances() {
     if (!run) return;
     const emails = run.groups.filter(g => mail[g.key]?.send).map(g => ({ key: g.key, to: mail[g.key].to, subject: mail[g.key].subject, body: mail[g.key].body }));
@@ -315,6 +322,15 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
               : <>Pay day {fmtDate(run.payOn)}</>}{run.standing ? " · weekly run" : ""} · {run.count} invoice{run.count === 1 ? "" : "s"} · {run.groups.length} supplier{run.groups.length === 1 ? "" : "s"}{run.entity ? ` · ${run.entity.name}` : ""}
             {draft ? `${run.createdBy ? ` · made by ${run.createdBy}` : ""}${run.approvedAt ? ` · approved${run.approvedBy ? ` by ${run.approvedBy}` : ""}` : " · needs approving"}${run.wiseAt ? ` · Wise file made ${fmtDate(run.wiseAt)}` : ""}` : ` · paid${run.paidBy ? ` by ${run.paidBy}` : ""}${run.paidAt ? ` on ${fmtDate(run.paidAt)}` : ""}`}
           </p>
+          {/* Automatic remittances (18 Dec 2026): 9am on the pay day, once the Wise file is made */}
+          {!run.remitDoneAt && (run.wiseAt || !draft) && new Date(run.payOn) >= new Date("2026-12-21") && (
+            <p className="text-sm mt-1 flex flex-wrap items-center gap-2" style={{ color: run.remitHeldAt ? "#f59e0b" : "var(--psg-muted)" }}>
+              {run.remitHeldAt
+                ? "Remittances held: the Hub won't mark this run paid or email the suppliers."
+                : `On ${fmtDate(run.payOn)} at 9am the Hub ${draft ? "marks this run paid and " : ""}emails each supplier their remittance with the PDF.`}
+              <button type="button" disabled={busy} onClick={() => hold(!run.remitHeldAt)} className="text-xs underline" style={{ color: "#fff" }}>{run.remitHeldAt ? "Let them go" : "Hold remittances"}</button>
+            </p>
+          )}
         </div>
         {draft && (
           <div className="flex flex-wrap gap-2">
@@ -391,7 +407,7 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-semibold text-white">Remittances</h3>
-              <p className="text-sm" style={muted}>One email to each supplier saying what&apos;s been paid. Check each one, then send. {toSend ? `${toSend} still to send.` : "All sent."}</p>
+              <p className="text-sm" style={muted}>One email to each supplier saying what&apos;s been paid, with a PDF remittance advice attached. They go by themselves at 9am on the pay day; send any here by hand. {toSend ? `${toSend} still to send.` : "All sent."}</p>
             </div>
             <button type="button" disabled={busy} onClick={sendRemittances} className={btn} style={{ backgroundColor: "var(--psg-blue)", borderColor: "var(--psg-blue)", color: "#fff" }}>Send ticked remittances</button>
           </div>

@@ -35,6 +35,13 @@ export async function register() {
     .catch(e => console.error("[weekly runs]", e instanceof Error ? e.message : e));
   setTimeout(weeklyRuns, 150e3);
   setInterval(weeklyRuns, 3600e3);
+  // Remittances (18 Dec 2026): once an hour, from 9am on a run's pay day, a run whose Wise file was made is marked
+  // paid and each supplier is emailed their remittance with the PDF, unless Finance held them
+  const remits = () => import("./lib/remittanceSend").then(m => m.sendDueRemittances())
+    .then(r => { if (r.runs) console.log(`[remittances] ${r.runs} runs, ${r.sent} sent, ${r.noEmail} no email, ${r.failed} failed`); })
+    .catch(e => console.error("[remittances]", e instanceof Error ? e.message : e));
+  setTimeout(remits, 155e3);
+  setInterval(remits, 3600e3);
   // Wise bank feed (13 Dec 2026): once an hour, read new money in, once WISE_API_TOKEN is set
   if (process.env.WISE_API_TOKEN) {
     const wise = () => import("./lib/wiseFeed").then(m => m.checkWise())

@@ -43,19 +43,18 @@ export function amountFor(want: number | null | undefined, left: number) {
 
 const day = (d: Date | string) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
 const short = (d: Date | string) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" });
+const weekday = (d: Date | string) => new Date(d).toLocaleDateString("en-GB", { weekday: "long", timeZone: "Europe/London" });
 const money = (n: number) => `£${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-/** The remittance email Finance checks before it goes. */
+/** The remittance email (18 Dec 2026: Finance's signature is added as it's sent, and the PDF remittance attached). */
 export function remittanceEmail(g: SupplierGroup, payOn: Date | string, company: string) {
   const subject = `Remittance advice from ${company}: ${money(g.total)} paid ${short(payOn)}`;
   const rows = g.lines.map(l => `${l.reference ? `Invoice ${l.reference}` : "Invoice (no number)"}${l.issueDate ? ` dated ${short(l.issueDate)}` : ""}: ${money(l.amount)}`);
   const body = [
     `Dear ${g.party},`,
-    `We have paid you ${money(g.total)} by bank transfer on ${day(payOn)}, for:`,
+    `Please find attached our remittance advice. We have paid ${money(g.total)} by bank transfer on ${weekday(payOn)} ${day(payOn)}, for:`,
     rows.join("\n"),
-    `Total paid: ${money(g.total)}`,
-    `If anything doesn't match, please reply to this email.`,
-    `Kind regards,\n${company} accounts`,
+    `Thank you.`,
   ].join("\n\n");
   return { subject, body };
 }

@@ -6087,6 +6087,9 @@ model PaymentRun {
   code         String?
   seq          Int?
   remitDoneAt  DateTime?
+  // Finance held the automatic remittances (a Wise payment failed): nothing goes, and the run isn't marked paid by itself
+  remitHeldAt   DateTime?
+  remitHeldById Int?
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
   items       PaymentRunItem[]

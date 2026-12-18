@@ -23,8 +23,9 @@ function shade(hex: string, f: number) {
   return `#${c((n >> 16) & 255)}${c((n >> 8) & 255)}${c(n & 255)}`;
 }
 
-// Spacing for browsers without gap in flex rows (see noFlexGap)
-const GAP_FALLBACK = ".nfg [data-g=row]>*+*,.nfg[data-g=row]>*+*{margin-left:var(--g)}.nfg [data-g=col]>*+*,.nfg[data-g=col]>*+*{margin-top:var(--g)}";
+// Spacing that works on every TV browser, with or without app code (18 Dec 2026, Toby's office Toshiba): flex
+// gap is switched off and each child after the first gets a margin instead, so old and new browsers look the same.
+const GAP_FALLBACK = "[data-g]{gap:0!important;row-gap:0!important;column-gap:0!important}[data-g=row]>*+*{margin-left:1vw;margin-left:var(--g)}[data-g=col]>*+*{margin-top:1vh;margin-top:var(--g)}";
 
 export default function TvView({ token, initial }: { token: string; initial: ScreenFeed }) {
   const [feed, setFeed] = useState(initial);
@@ -35,17 +36,6 @@ export default function TvView({ token, initial }: { token: string; initial: Scr
 
   // The clock
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
-  // Older TV browsers (Toby's office Toshiba, 18 Dec 2026) ignore gap in flex rows: spot that and space with margins instead
-  const [noFlexGap, setNoFlexGap] = useState(false);
-  useEffect(() => {
-    const d = document.createElement("div");
-    d.style.cssText = "display:flex;flex-direction:column;row-gap:1px;position:absolute;visibility:hidden";
-    d.appendChild(document.createElement("div")); d.appendChild(document.createElement("div"));
-    document.body.appendChild(d);
-    const works = d.scrollHeight === 1;
-    document.body.removeChild(d);
-    if (!works) setNoFlexGap(true); // eslint-disable-line react-hooks/set-state-in-effect -- a one-off browser check
-  }, []);
   // The screen's app code is running: the plain backup script (lib/tvLite.ts) for old TV browsers stands down
   useEffect(() => { (window as unknown as { __tvLive?: boolean }).__tvLive = true; }, []);
   // hub…/tv goes straight back to this screen next time (18 Dec 2026)
@@ -108,8 +98,8 @@ export default function TvView({ token, initial }: { token: string; initial: Scr
 
   if (night) {
     return (
-      <div className={noFlexGap ? "nfg" : undefined} data-g="col" style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, /* not inset: older TV browsers (18 Dec 2026) */ background: "#000", color: "#6b7280", fontFamily: FONT, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "3vh", ["--g" as string]: "3vh", cursor: "none" }}>
-        {noFlexGap && <style>{GAP_FALLBACK}</style>}
+      <div data-g="col" style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, /* not inset: older TV browsers (18 Dec 2026) */ background: "#000", color: "#6b7280", fontFamily: FONT, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "3vh", ["--g" as string]: "3vh", cursor: "none" }}>
+        <style>{GAP_FALLBACK}</style>
         {/* eslint-disable-next-line @next/next/no-img-element -- the screen's own logo route */}
         <img src={feed.look.logoUrl} alt={feed.look.company} style={{ ...ABOVE_SNOW, height: "10vh", width: "auto", opacity: 0.35, background: "#fff", padding: "1vh 1.5vh", borderRadius: 8 }} />
         <div data-tvtime="" style={{ fontSize: "16vh", fontWeight: 200, fontVariantNumeric: "tabular-nums", color: "#8b93a3" }}>{time(now)}</div>
@@ -120,8 +110,8 @@ export default function TvView({ token, initial }: { token: string; initial: Scr
   }
 
   return (
-    <div className={noFlexGap ? "nfg" : undefined} style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, /* not inset: older TV browsers (18 Dec 2026) */ background: `radial-gradient(ellipse at top left, ${shade(feed.look.color, 0.6)} 0%, ${bg} 55%, #05070d 100%)`, color: "#fff", fontFamily: FONT, display: "flex", flexDirection: "column", cursor: "none", overflow: "hidden" }}>
-      {noFlexGap && <style>{GAP_FALLBACK}</style>}
+    <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, /* not inset: older TV browsers (18 Dec 2026) */ background: `radial-gradient(ellipse at top left, ${shade(feed.look.color, 0.6)} 0%, ${bg} 55%, #05070d 100%)`, color: "#fff", fontFamily: FONT, display: "flex", flexDirection: "column", cursor: "none", overflow: "hidden" }}>
+      <style>{GAP_FALLBACK}</style>
       {/* Top strip: logo, screen name, clock */}
       <header data-g="row" style={{ display: "flex", alignItems: "center", gap: "2vw", ["--g" as string]: "2vw", padding: "2.5vh 3vw", borderBottom: "1px solid rgba(255,255,255,0.12)" }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- the screen's own logo route */}
@@ -214,14 +204,14 @@ function Line({ l, big }: { l: TvLine; big: boolean }) {
     return <span key={key} style={{ display: "inline-block", fontSize: big ? "2vh" : "1.6vh", fontWeight: 700, padding: "0.3vh 0.7vw", margin: "0.5vh 0.6vw 0 0", borderRadius: 999, background: m.bg, color: m.ink, whiteSpace: "nowrap" }}>{what}</span>;
   };
   return (
-    <div data-g="row" style={{ display: "flex", gap: "1vw", ["--g" as string]: "1vw", padding: big ? "1.2vh 0" : "0.7vh 0", borderBottom: "1px solid rgba(255,255,255,0.07)", opacity: l.pencil ? 0.65 : 1 }}>
+    <div data-g="row" style={{ display: "flex", gap: "1vw", ["--g" as string]: "1vw", padding: big ? "1.6vh 0" : "0.9vh 0", borderBottom: "1px solid rgba(255,255,255,0.07)", opacity: l.pencil ? 0.65 : 1 }}>
       <span style={{ width: "0.5vh", alignSelf: "stretch", borderRadius: 4, background: l.color || "rgba(255,255,255,0.3)", flexShrink: 0 }} />
       <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: "block", fontSize: big ? "3.2vh" : "2.3vh", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l.show}{l.pencil && <span style={{ fontWeight: 400, ...quiet }}> · pencil</span>}</span>
-        {l.venue && <span style={{ display: "block", fontSize: big ? "2.1vh" : "1.6vh", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", ...quiet }}>{l.venue}</span>}
+        <span style={{ display: "block", fontSize: big ? "3.2vh" : "2.3vh", lineHeight: 1.25, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l.show}{l.pencil && <span style={{ fontWeight: 400, ...quiet }}> · pencil</span>}</span>
+        {l.venue && <span style={{ display: "block", marginTop: big ? "0.4vh" : "0.2vh", fontSize: big ? "2.1vh" : "1.6vh", lineHeight: 1.3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", ...quiet }}>{l.venue}</span>}
         {l.items.length > 0 && <span style={{ display: "block" }}>{l.items.map((it, i) => chip(it.dayOf ? `${it.what} · ${it.dayOf}` : it.what, it.mark, i))}</span>}
         {l.perf && (
-          <span style={{ display: "block", marginTop: "0.5vh", fontSize: big ? "2.4vh" : "1.7vh", fontWeight: 600, color: "#9cc0ff" }}>
+          <span style={{ display: "block", marginTop: big ? "0.9vh" : "0.4vh", fontSize: big ? "2.4vh" : "1.7vh", lineHeight: 1.3, fontWeight: 600, color: "#9cc0ff" }}>
             <span style={{ ...quiet, fontWeight: 400 }}>Performances: </span>{l.perf}
           </span>
         )}

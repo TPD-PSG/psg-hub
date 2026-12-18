@@ -15,7 +15,7 @@ type Maintenance = { id: number; title: string; description: string | null; stat
 type Rent = { amount: number | null; frequency: string | null; nextPaymentDate: string | null; nextReviewDate: string | null; landlordRef: string | null; notes: string | null } | null;
 type Key = { id: number; description: string; holder: string | null; quantity: number; notes: string | null };
 type Alarm = { id: number; name: string; code: string | null; zones: string | null; monitoringCo: string | null; monitoringPhone: string | null; keyholders: string | null; notes: string | null; codeHidden?: boolean };
-export type Property = { id: number; name: string; address: string | null; notes: string | null; contacts: Contact[]; documents: Document[]; maintenance: Maintenance[]; rent: Rent; keys: Key[]; alarms: Alarm[]; alarmAdmin?: boolean };
+export type Property = { id: number; name: string; address: string | null; notes: string | null; contacts: Contact[]; documents: Document[]; maintenance: Maintenance[]; rent: Rent; keys: Key[]; alarms: Alarm[]; alarmAdmin?: boolean; properties?: { id: number; name: string }[] };
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -126,9 +126,24 @@ function PropertyPageInner({ initial }: { initial: Property | null }) {
   const BLANK_R = { amount: "", frequency: "monthly", nextPaymentDate: "", nextReviewDate: "", landlordRef: "", notes: "" };
   const [rForm, setRForm] = useState(BLANK_R);
 
-  async function reload() {
-    const data = await fetch("/api/property").then((r) => r.json());
-    setProp(data);
+  // More than one property (18 Dec 2026: Cameo House as well as Cockshute): which one is open
+  const [pid, setPid] = useState<number>(initial?.id ?? 1);
+  async function reload(id = pid) {
+    const data = await fetch(`/api/property?id=${id}`).then((r) => r.json());
+    if (data && "contacts" in data) { setProp(data); setPid(data.id); }
+  }
+  // Add a property, or change this one's name and address (admins)
+  const [propModal, setPropModal] = useState<null | "new" | "edit">(null);
+  const [pForm, setPForm] = useState({ name: "", address: "" });
+  const [pErr, setPErr] = useState("");
+  async function saveProperty(e: React.FormEvent) {
+    e.preventDefault();
+    setPErr("");
+    const r = await fetch("/api/property", { method: propModal === "new" ? "POST" : "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(propModal === "new" ? pForm : { id: pid, ...pForm }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { setPErr(j.error ?? "That didn't save"); return; }
+    setPropModal(null);
+    await reload(propModal === "new" ? j.id : pid);
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect -- one fallback load on mount when the server sent no data
   useEffect(() => { if (!initial) reload(); }, []);
@@ -139,7 +154,7 @@ function PropertyPageInner({ initial }: { initial: Property | null }) {
   async function saveContact(e: React.FormEvent) {
     e.preventDefault();
     if (editContact) await fetch(`/api/property/contacts/${editContact.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cForm) });
-    else await fetch("/api/property/contacts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cForm) });
+    else await fetch("/api/property/contacts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...cForm, propertyId: pid }) });
     setContactModal(false); reload();
   }
   async function deleteContact(id: number) {
@@ -153,7 +168,7 @@ function PropertyPageInner({ initial }: { initial: Property | null }) {
   async function saveDoc(e: React.FormEvent) {
     e.preventDefault();
     if (editDoc) await fetch(`/api/property/documents/${editDoc.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dForm) });
-    else await fetch("/api/property/documents", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dForm) });
+    else await fetch("/api/property/documents", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...dForm, propertyId: pid }) });
     setDocModal(false); reload();
   }
   async function deleteDoc(id: number) {
@@ -167,7 +182,7 @@ function PropertyPageInner({ initial }: { initial: Property | null }) {
   async function saveMaint(e: React.FormEvent) {
     e.preventDefault();
     if (editMaint) await fetch(`/api/property/maintenance/${editMaint.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(mForm) });
-    else await fetch("/api/property/maintenance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(mForm) });
+    else await fetch("/api/property/maintenance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...mForm, propertyId: pid }) });
     setMaintModal(false); reload();
   }
   async function deleteMaint(id: number) {
@@ -185,7 +200,7 @@ function PropertyPageInner({ initial }: { initial: Property | null }) {
   async function saveKey(e: React.FormEvent) {
     e.preventDefault();
     if (editKey) await fetch(`/api/property/keys/${editKey.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(kForm) });
-    else await fetch("/api/property/keys", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(kForm) });
+    else await fetch("/api/property/keys", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...kForm, propertyId: pid }) });
     setKeyModal(false); reload();
   }
   async function deleteKey(id: number) {
@@ -199,7 +214,7 @@ function PropertyPageInner({ initial }: { initial: Property | null }) {
   async function saveAlarm(e: React.FormEvent) {
     e.preventDefault();
     if (editAlarm) await fetch(`/api/property/alarms/${editAlarm.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(aForm) });
-    else await fetch("/api/property/alarms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(aForm) });
+    else await fetch("/api/property/alarms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...aForm, propertyId: pid }) });
     setAlarmModal(false); reload();
   }
   async function deleteAlarm(id: number) {
@@ -215,7 +230,7 @@ function PropertyPageInner({ initial }: { initial: Property | null }) {
   }
   async function saveRent(e: React.FormEvent) {
     e.preventDefault();
-    await fetch("/api/property/rent", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rForm) });
+    await fetch("/api/property/rent", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...rForm, propertyId: pid }) });
     setRentModal(false); reload();
   }
 
@@ -232,8 +247,29 @@ function PropertyPageInner({ initial }: { initial: Property | null }) {
         <div>
           <h1 className="text-2xl font-bold text-white">{prop.name}</h1>
           {prop.address && <p className="text-sm mt-0.5" style={{ color: "var(--psg-muted)" }}>{prop.address}</p>}
+          {prop.alarmAdmin && <button type="button" onClick={() => { setPForm({ name: prop.name, address: prop.address ?? "" }); setPErr(""); setPropModal("edit"); }} className="text-xs underline mt-1" style={{ color: "var(--psg-muted)" }}>Change name or address</button>}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {(prop.properties?.length ?? 0) > 1 && (
+            <label className="text-sm flex items-center gap-2" style={{ color: "var(--psg-muted)" }}>Property
+              <select className={`${inp} w-auto`} style={inpStyle} value={pid} onChange={e => reload(Number(e.target.value))}>
+                {prop.properties!.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </select>
+            </label>
+          )}
+          {prop.alarmAdmin && <button type="button" onClick={() => { setPForm({ name: "", address: "" }); setPErr(""); setPropModal("new"); }} className="px-3 py-1.5 rounded text-sm font-medium border" style={{ borderColor: "var(--psg-card-border)", color: "#fff" }}>+ Add property</button>}
         </div>
       </div>
+      {propModal && (
+        <Modal title={propModal === "new" ? "Add a property" : "Change name or address"} onClose={() => setPropModal(null)}>
+          <form onSubmit={saveProperty} className="space-y-3">
+            <Field label="Name *"><input required className={inp} style={inpStyle} value={pForm.name} placeholder="e.g. Cameo House" onChange={e => setPForm(f => ({ ...f, name: e.target.value }))} /></Field>
+            <Field label="Address"><textarea rows={3} className={inp} style={inpStyle} value={pForm.address} onChange={e => setPForm(f => ({ ...f, address: e.target.value }))} /></Field>
+            {pErr && <p role="alert" className="text-sm text-red-400">{pErr}</p>}
+            <Btns onCancel={() => setPropModal(null)} />
+          </form>
+        </Modal>
+      )}
 
       {/* Alert strip */}
       {(urgentMaint.length > 0 || expiringDocs.length > 0) && (

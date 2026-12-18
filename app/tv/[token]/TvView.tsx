@@ -32,6 +32,8 @@ export default function TvView({ token, initial }: { token: string; initial: Scr
 
   // The clock
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
+  // hub…/tv goes straight back to this screen next time (18 Dec 2026)
+  useEffect(() => { try { localStorage.setItem("psg-tv-link", token); } catch { /* no storage: link again with a code */ } }, [token]);
 
   // Fresh data every five minutes; if the Hub can't be reached, keep showing what we had and say so
   useEffect(() => {

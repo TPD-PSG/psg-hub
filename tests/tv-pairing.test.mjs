@@ -14,7 +14,10 @@ export default () => run("tv-pairing", async ({ db, users, login, anon, results 
   const screen = await db.tvScreen.create({ data: { name: "ZZ Pair screen", place: "yard", token: "tv_" + "Z".repeat(32) } });
   const made = [];
   try {
-    ok((await anon("/tv")).status === 200, "hub…/tv opens without signing in");
+    const first = await anon("/tv");
+    const at = first.headers.get("location") ?? "";
+    const page = /[?&]d=/.test(at) ? await (await anon(at.replace(/^https?:\/\/[^/]+/, ""))).text() : "";
+    ok(first.status === 307 && /The code changes every 15 minutes/.test(page) && /<meta http-equiv="refresh" content="5"/i.test(page), "hub…/tv opens without signing in, with the code in the page itself and a plain reload (old TV browsers)");
     let r = await anon("/api/tv/pair", { method: "POST" });
     const p = await r.json();
     made.push(p.code);

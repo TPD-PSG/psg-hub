@@ -24,3 +24,9 @@ export async function collect(device: string, now = new Date()) {
   if (p.expiresAt < now) return { gone: true as const };
   return { waiting: true as const };
 }
+
+/** The code a TV is showing, by its device key (null if gone or out of date). */
+export async function pairingFor(device: string, now = new Date()) {
+  const p = await prisma.tvPairing.findUnique({ where: { device } });
+  return p && p.expiresAt >= now ? p : null;
+}

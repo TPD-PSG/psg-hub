@@ -205,15 +205,24 @@ function Capped<T>({ items, max, render, size }: { items: T[]; max: number; rend
   return <>{items.slice(0, max).map(render)}{items.length > max && <div style={{ fontSize: size, marginTop: "1vh", ...quiet }}>and {items.length - max} more</div>}</>;
 }
 
+/** One show's box for a day: its name and venue, what it has on, and its performances with times. */
 function Line({ l, big }: { l: TvLine; big: boolean }) {
-  const m = MARK[l.mark];
+  const chip = (what: string, mark: TvMark, key: string | number) => {
+    const m = MARK[mark];
+    return <span key={key} style={{ display: "inline-block", fontSize: big ? "2vh" : "1.6vh", fontWeight: 700, padding: "0.3vh 0.7vw", margin: "0.5vh 0.6vw 0 0", borderRadius: 999, background: m.bg, color: m.ink, whiteSpace: "nowrap" }}>{what}</span>;
+  };
   return (
-    <div data-g="row" style={{ display: "flex", alignItems: "center", gap: "1vw", ["--g" as string]: "1vw", padding: big ? "1.3vh 0" : "0.7vh 0", borderBottom: "1px solid rgba(255,255,255,0.07)", opacity: l.pencil ? 0.65 : 1 }}>
+    <div data-g="row" style={{ display: "flex", gap: "1vw", ["--g" as string]: "1vw", padding: big ? "1.2vh 0" : "0.7vh 0", borderBottom: "1px solid rgba(255,255,255,0.07)", opacity: l.pencil ? 0.65 : 1 }}>
       <span style={{ width: "0.5vh", alignSelf: "stretch", borderRadius: 4, background: l.color || "rgba(255,255,255,0.3)", flexShrink: 0 }} />
-      <span style={{ flexShrink: 0, fontSize: big ? "2.2vh" : "1.7vh", fontWeight: 700, padding: "0.4vh 0.8vw", borderRadius: 999, background: m.bg, color: m.ink, whiteSpace: "nowrap" }}>{l.what}</span>
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: "block", fontSize: big ? "3.2vh" : "2.3vh", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l.show}{l.pencil && <span style={{ fontWeight: 400, ...quiet }}> · pencil</span>}</span>
-        {(l.venue || l.dayOf) && <span style={{ display: "block", fontSize: big ? "2.2vh" : "1.7vh", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", ...quiet }}>{[l.venue, l.dayOf].filter(Boolean).join(" · ")}</span>}
+        {l.venue && <span style={{ display: "block", fontSize: big ? "2.1vh" : "1.6vh", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", ...quiet }}>{l.venue}</span>}
+        {l.items.length > 0 && <span style={{ display: "block" }}>{l.items.map((it, i) => chip(it.dayOf ? `${it.what} · ${it.dayOf}` : it.what, it.mark, i))}</span>}
+        {l.perf && (
+          <span style={{ display: "block", marginTop: "0.5vh", fontSize: big ? "2.4vh" : "1.7vh", fontWeight: 600, color: "#9cc0ff" }}>
+            <span style={{ ...quiet, fontWeight: 400 }}>Performances: </span>{l.perf}
+          </span>
+        )}
       </span>
     </div>
   );

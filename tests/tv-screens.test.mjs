@@ -21,8 +21,17 @@ export default () => run("tv-screens", async ({ db, users, login, anon, results 
     { show: "B", what: "Get-out", type: "get_out", venue: "X", color: null, pencil: false, from: "2026-12-14", to: "2026-12-14" },
     { show: "C", what: "Tech", type: "technical_rehearsal", venue: null, color: null, pencil: true, from: "2026-12-16", to: "2026-12-17" },
   ], wk);
-  ok(days[0].label === "Today" && days[0].lines[0].mark === "out" && days[0].lines[1].dayOf === "day 5 of 10", "today: get-outs before other dates, and a long date says which day it's on");
-  ok(days[1].lines.length === 0 && days[2].lines[0].show === "C" && days[2].lines[0].dayOf === "day 1 of 2" && days[3].lines.length === 0, "the rest of the week: a date shows on its first day only");
+  ok(days[0].label === "Today" && days[0].lines[0].mark === "out" && days[0].lines[1].items[0].dayOf === "day 5 of 10", "today: get-outs before other dates, and a long date says which day it's on");
+  ok(days[1].lines.length === 0 && days[2].lines[0].show === "C" && days[2].lines[0].items[0].dayOf === "day 1 of 2" && days[3].lines.length === 0, "the rest of the week: a date shows on its first day only");
+  // One box per show a day, with its performances and times (18 Dec 2026)
+  const pd = buildWeek([
+    { show: "D", what: "Playing", type: "performance", venue: "Theatre", color: null, pencil: false, from: "2026-12-01", to: "2027-01-30" },
+    { show: "D", what: "Press night", type: "press_night", venue: "Theatre", color: null, pencil: false, from: "2026-12-14", to: "2026-12-14" },
+    { show: "D", what: "Performances", type: "perf", venue: "Theatre", color: null, pencil: false, from: "2026-12-14", to: "2026-12-14", perf: "Matinee 14:30 · Evening 19:30" },
+    { show: "D", what: "Performances", type: "perf", venue: "Theatre", color: null, pencil: false, from: "2026-12-15", to: "2026-12-15", perf: "Evening 19:30" },
+  ], wk);
+  ok(pd[0].lines.length === 1 && pd[0].lines[0].perf === "Matinee 14:30 · Evening 19:30" && pd[0].lines[0].items.map(i => i.what).join() === "Press night", "a show's day is one box: its dates plus its performances with times (the long run's day count drops out)");
+  ok(pd[1].lines.length === 1 && pd[1].lines[0].perf === "Evening 19:30" && pd[1].lines[0].items.length === 0, "…and a plain show day later in the week shows just its performance times");
   const cr = buildCrew([{ job: "J1", group: "p1", name: "Ann", role: "LX", pencil: false }, { job: "J1", group: "p1", name: "Ann", role: "LX", pencil: false }, { job: "J2", group: "p2", name: "Bo", role: null, pencil: true }, { job: "J1", group: "p1", name: "Cy", role: null, pencil: false }], [{ name: "Di", note: null }, { name: "Di", note: null }]);
   ok(cr.people === 3 && cr.jobs[0].label === "J1" && cr.jobs[0].people.length === 2 && cr.off.length === 1, "crew: people counted once, biggest job first, off once each");
   ok(isOffice("office") && isOffice("psg_stoke") && !isOffice("stoke") && JSON.stringify(pageList('["money"]', "psg_stoke", true)) === '["money"]', "PSG London and PSG Stoke are both offices that may show money");

@@ -9,6 +9,7 @@ import { KINDS } from "@/lib/storageCore";
 import { readPlan } from "@/lib/crewPlanCore";
 import { places, readIds } from "@/lib/crewPickCore";
 import { debtorItems } from "@/lib/aged";
+import { performanceDates, readOverride, showsText } from "@/lib/performanceCore";
 import { appsHealth, appsOverview } from "@/lib/appsFeed";
 import { isBuildingResult } from "@/lib/appsFeedCore";
 import { agedByParty } from "@/lib/agedCore";
@@ -22,15 +23,49 @@ export const PRIVATE = "Private show";
 const at = (s: string, end = false) => new Date(`${s}T${end ? "23:59:59" : "00:00:00"}Z`);
 
 /** Today & this week: key dates and tour stops of every live production, today and the next six days. */
+/**
+ * A show's performance days (with times) between two dates, worked out as the calendar does: a theatre show's
+ * weekly pattern from its opening (first preview, press night or performance key date, else its start date)
+ * to its closing (get-out, else its last performance, else its end date), plus one-off added shows.
+ * Touring shows use their tour stops instead.
+ */
+type RunProd = {
+  isTour: boolean; startDate: Date | null; endDate: Date | null;
+  keyDates: { type: string; startDate: Date; endDate: Date | null }[];
+  performanceSchedule: { weekPattern: number; matineePattern: number; matinee2Pattern: number | null; showTimes: string | null } | null;
+  performanceOverrides: { date: string; type: string; time: string | null }[];
+};
+function showDays(p: RunProd, from: string, to: string) {
+  if (p.isTour) return [];
+  const sched = p.performanceSchedule ?? { weekPattern: 0, matineePattern: 0, matinee2Pattern: 0, showTimes: null };
+  const hasPattern = !!(sched.weekPattern || sched.matineePattern || sched.matinee2Pattern);
+  if (!hasPattern && !p.performanceOverrides.some(o => readOverride(o.type)?.op === "add")) return [];
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  let open: string | null = null, close: string | null = null;
+  if (hasPattern) {
+    const opening = p.keyDates.find(k => ["preview", "press_night", "performance"].includes(k.type));
+    const perfs = p.keyDates.filter(k => k.type === "performance");
+    const closing = p.keyDates.find(k => k.type === "get_out") ?? perfs.filter(k => k.endDate).at(-1) ?? perfs.at(-1);
+    open = opening ? iso(opening.startDate) : p.startDate ? iso(p.startDate) : null;
+    close = closing ? iso(closing.type === "get_out" ? closing.startDate : (closing.endDate ?? closing.startDate)) : p.endDate ? iso(p.endDate) : null;
+    if (!open || !close) return [];
+  }
+  return performanceDates(sched, p.performanceOverrides, open, close).filter(d => d.date >= from && d.date <= to);
+}
+
 export async function todayPage(now: Date) {
   const week = weekFrom(now);
   const from = at(week[0]), to = at(week[6], true);
-  const span = { OR: [{ startDate: { lte: to }, endDate: { gte: from } }, { startDate: { gte: from, lte: to } }] };
   const prods = await prisma.production.findMany({
     where: { archived: false },
     select: {
       name: true, announcementStatus: true, color: true, internalStatus: true, venue: true, venueRef: { select: { name: true, city: true } },
-      keyDates: { where: span, select: { type: true, label: true, startDate: true, endDate: true } },
+      // Every key date: this week's are shown, and the run's opening and closing set the performances
+      keyDates: { select: { type: true, label: true, startDate: true, endDate: true }, orderBy: { startDate: "asc" } },
+      // For performances: the run's start and end, the weekly pattern with times, and one-off changes
+      isTour: true, startDate: true, endDate: true,
+      performanceSchedule: { select: { weekPattern: true, matineePattern: true, matinee2Pattern: true, showTimes: true } },
+      performanceOverrides: { select: { date: true, type: true, time: true } },
       tourStops: {
         where: { OR: [{ loadInDate: { gte: from, lte: to } }, { endDate: { gte: from, lte: to } }, { performanceStart: { lte: to }, performanceEnd: { gte: from } }] },
         select: { loadInDate: true, endDate: true, performanceStart: true, performanceEnd: true, venue: { select: { name: true, city: true } } },
@@ -44,7 +79,11 @@ export async function todayPage(now: Date) {
     const hide = p.announcementStatus === "nda";
     const show = hide ? PRIVATE : p.name;
     const home = hide ? null : p.venueRef ? [p.venueRef.name, p.venueRef.city].filter(Boolean).join(", ") : p.venue;
-    for (const k of p.keyDates) {
+    // Performances with their times (18 Dec 2026, Toby): the same days and times as the calendar and schedule
+    for (const d of showDays(p, week[0], week[6])) {
+      dates.push({ show, what: "Performances", type: "perf", venue: home, color: p.color, pencil, from: d.date, to: d.date, perf: showsText(d.shows) });
+    }
+    for (const k of p.keyDates.filter(k => k.startDate <= to && (k.endDate ?? k.startDate) >= from)) {
       dates.push({ show, what: k.label || KEY_DATE_LABELS[k.type] || k.type, type: k.type, venue: home, color: p.color, pencil, from: londonDay(k.startDate), to: londonDay(k.endDate ?? k.startDate) });
     }
     for (const t of p.tourStops) {

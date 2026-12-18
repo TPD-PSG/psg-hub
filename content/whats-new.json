@@ -1,5 +1,13 @@
 [
  {
+  "key": "tv-screens-performance-times",
+  "shippedAt": "2026-12-18T17:00:00Z",
+  "area": "admin",
+  "access": "staff",
+  "title": "TV screens: performances and times on Today & this week",
+  "summary": "The Today & this week page on the TV screens now shows each show's performances with their times, such as \"Matinee 14:30 · Evening 19:30\", taken from the show's performance schedule (the same as the calendar). Everything a show has on that day sits in one box: its name and venue, its dates like a get-in or press night, and its performances."
+ },
+ {
   "key": "apps-stage-door-on-site",
   "shippedAt": "2026-12-19T04:40:00.000Z",
   "area": "hub",

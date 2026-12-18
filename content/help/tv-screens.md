@@ -38,7 +38,7 @@ The link is the screen's key, so don't share it. If it gets out, press **New lin
 ## The pages
 
 - **Welcome**: the company logo, a greeting, and a big clock and date.
-- **Today & this week**: every live show's key dates, get-ins, get-outs and tour dates for today and the next six days. Get-ins are green, get-outs amber. Pencilled shows are faded.
+- **Today & this week**: one box per show per day, with its name and venue, its key dates, get-ins, get-outs and tour dates, and its performances with their times (from the show's performance schedule), for today and the next six days. Get-ins are green, get-outs amber. Pencilled shows are faded.
 - **Crew & staff out**: who's on which job today (crew bookings, show crew and staff on shows), and which staff are off. Leave only ever shows as *off*, never what kind. Skipped on a day with no crew jobs on.
 - **TWS builds**: confirmed builds not yet delivered, the stages under way and the due date. Late builds are in red, builds due this week in amber, and trailers leaving the workshop this week are listed alongside.
 - **Yard & storage**: yard containers and Unit 2 spaces in use, and storage arriving, items going out, bookings clearing out and rental hires going out and coming back. A yard screen shows only the yard and a Unit 2 screen only Unit 2.

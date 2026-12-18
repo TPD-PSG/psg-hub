@@ -150,8 +150,12 @@ export function dayLabel(day: string, week: string[]): string {
 }
 
 export type TvMark = "in" | "out" | "show" | "date";
-export type TvLine = { show: string; what: string; venue: string | null; mark: TvMark; color: string | null; pencil: boolean; dayOf?: string | null };
-export type TvDate = { show: string; what: string; type: string; venue: string | null; color: string | null; pencil: boolean; from: string; to: string };
+/** One thing on a show's day: a key date, a tour get-in, a run ("day 3 of 10"). */
+export type TvItem = { what: string; mark: TvMark; dayOf: string | null };
+/** One box per show per day (18 Dec 2026, Toby): everything it has on, and tonight's performances with times. */
+export type TvLine = { show: string; venue: string | null; mark: TvMark; color: string | null; pencil: boolean; items: TvItem[]; perf: string | null };
+/** `perf`: that day's performances with times ("Matinee 14:30 · Evening 19:30"), for type "perf" dates. */
+export type TvDate = { show: string; what: string; type: string; venue: string | null; color: string | null; pencil: boolean; from: string; to: string; perf?: string };
 
 const IN_TYPES = new Set(["load_in", "fit_up"]);
 const OUT_TYPES = new Set(["get_out"]);
@@ -166,14 +170,27 @@ export function buildWeek(dates: TvDate[], week: string[]) {
   const order: Record<TvMark, number> = { in: 0, out: 1, show: 2, date: 3 };
   const len = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400e3) + 1;
   return week.map(day => {
-    const lines: TvLine[] = [];
+    const boxes = new Map<string, TvLine>();
     for (const d of dates) {
       if (day < d.from || day > d.to) continue;
+      const box = boxes.get(d.show) ?? { show: d.show, venue: d.venue, mark: "date" as TvMark, color: d.color, pencil: d.pencil, items: [], perf: null };
+      box.venue ??= d.venue;
+      box.color ??= d.color;
+      box.pencil = box.pencil && d.pencil;
+      if (d.type === "perf") { box.perf = d.perf ?? null; if (order.show < order[box.mark]) box.mark = "show"; boxes.set(d.show, box); continue; }
       const first = day === d.from;
       if (!first && day !== week[0]) continue;
       const total = len(d.from, d.to);
-      lines.push({ show: d.show, what: d.what, venue: d.venue, mark: markOf(d.type), color: d.color, pencil: d.pencil, dayOf: total > 1 ? `day ${len(d.from, day)} of ${total}` : null });
+      const mark = markOf(d.type);
+      box.items.push({ what: d.what, mark, dayOf: total > 1 ? `day ${len(d.from, day)} of ${total}` : null });
+      if (order[mark] < order[box.mark]) box.mark = mark;
+      boxes.set(d.show, box);
     }
+    const lines = [...boxes.values()].map(b => ({
+      ...b,
+      // With tonight's times showing, a long run's "Playing, day 3 of 30" says nothing more
+      items: b.items.filter(i => !(b.perf && i.mark === "show" && i.dayOf)).sort((x, y) => order[x.mark] - order[y.mark]),
+    }));
     lines.sort((a, b) => order[a.mark] - order[b.mark] || a.show.localeCompare(b.show));
     return { day, label: dayLabel(day, week), lines };
   });

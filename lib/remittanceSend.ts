@@ -44,8 +44,9 @@ async function payer(entityId: number | null) {
   const from = (await invoiceSettings()).from;
   const sig = await signatureFor(entityId);
   const tws = sig.brand === "tws";
-  let logo: LogoAsset = null;
-  if (e?.logoMime === "image/png") logo = png(await loadFile(e.logoKey, e.logoData).catch(() => null));
+  // TWS: always the colour logo from the new email signature (18 Dec 2026, Toby: not the black-and-white print one)
+  let logo: LogoAsset = tws ? png(await readFile(path.join(process.cwd(), "public", "email", "sig-tws-logo.png")).catch(() => null)) : null;
+  if (!logo && e?.logoMime === "image/png") logo = png(await loadFile(e.logoKey, e.logoData).catch(() => null));
   if (!logo) logo = png(await readFile(path.join(process.cwd(), "public", tws ? "tws-logo-print.png" : "psg-logo.png")).catch(() => null));
   const p = e?.companyProfile;
   return {

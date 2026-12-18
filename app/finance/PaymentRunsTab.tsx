@@ -289,7 +289,10 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
     if (!run) return;
     const items = run.groups.flatMap(g => g.lines).filter(l => l.invoiceId !== drop).map(l => ({ invoiceId: l.invoiceId, amount: amounts[l.invoiceId] }));
     const j = await call(`/api/finance/payment-runs/${run.id}`, { method: "PATCH", body: JSON.stringify({ items }) });
-    if (j) take(j);
+    if (j) { take(j); onChanged?.(); }
+    // Taken off a weekly run: it's gone onto next week's (18 Dec 2026)
+    if (j?.moved?.count) await alertDialog(`Moved to next week's run, ${j.moved.code}.`);
+    else if (j && drop && run.standing) await alertDialog("Taken off. It'll go on the next weekly run that's still open.");
   }
   // Draft runs (11 Dec 2026): change the pay day, and add more invoices
   async function setPayDay(v: string) {

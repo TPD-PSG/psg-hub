@@ -58,7 +58,10 @@ export default () => run("weekly-payment-runs", async ({ db, users, login, resul
     const keepIds = (await db.paymentRunItem.findMany({ where: { runId: r0.id } })).map(i => i.invoiceId).filter(id => id !== early.id);
     let r = await send(`/api/finance/payment-runs/${r0.id}`, "PATCH", { items: keepIds.map(invoiceId => ({ invoiceId })) });
     await a("/api/finance/payment-runs");
-    ok(r.status === 200 && !(await db.paymentRunItem.findFirst({ where: { runId: r0.id, invoiceId: early.id } })) && !(await db.paymentRunItem.findFirst({ where: { invoiceId: early.id } })), "an invoice Finance takes off isn't added back by the Hub");
+    const off = await json(r);
+    ok(r.status === 200 && !(await db.paymentRunItem.findFirst({ where: { runId: r0.id, invoiceId: early.id } })), "an invoice Finance takes off isn't added back by the Hub");
+    ok(off.moved?.count === 1 && !!(await db.paymentRunItem.findFirst({ where: { runId: r1.id, invoiceId: early.id } })), "it moves straight onto next week's run (Toby, 18 Dec 2026)");
+    await db.paymentRunItem.deleteMany({ where: { runId: r1.id, invoiceId: early.id } }); // free again, to put it back below
     r = await send(`/api/finance/payment-runs/${r0.id}`, "PATCH", { items: [] });
     ok(r.status === 200, "a weekly run can be emptied (it's kept for its Friday)");
     ok((await send(`/api/finance/payment-runs/${r0.id}/approve`, "POST")).status === 409, "an empty run can't be approved");

@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireFinanceEditor, requireFinanceStaff } from "@/lib/emailedInvoices";
 import { canPayAlone } from "@/lib/approvalLimits";
 import { toDate } from "@/lib/parse";
-import { askToApproveRun, checkItems, loadRun, unapproveRuns } from "@/lib/paymentRuns";
+import { askToApproveRun, checkItems, loadRun, moveToNextWeek, unapproveRuns } from "@/lib/paymentRuns";
 import { leftOutOf } from "@/lib/paymentRunCore";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -22,11 +22,12 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   const who = await requireFinanceEditor();
   if ("error" in who) return who.error;
   const id = await idOf(params);
-  const run = id ? await prisma.paymentRun.findUnique({ where: { id }, select: { id: true, status: true, entityId: true, standing: true, leftOut: true, items: { select: { invoiceId: true } } } }) : null;
+  const run = id ? await prisma.paymentRun.findUnique({ where: { id }, select: { id: true, status: true, entityId: true, standing: true, leftOut: true, cutoffAt: true, items: { select: { invoiceId: true, amount: true } } } }) : null;
   if (!run) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (run.status !== "draft") return NextResponse.json({ error: "It's been paid, so it can't be changed" }, { status: 409 });
   const b = await req.json().catch(() => ({})) as Record<string, unknown>;
   const data: { payOn?: Date; note?: string | null } = {};
+  let moved: { code: string | null; count: number } | null = null;
   if (b.payOn !== undefined) { const d = toDate(b.payOn); if (!d) return NextResponse.json({ error: "Pick the day you'll pay" }, { status: 400 }); data.payOn = d; }
   if (b.note !== undefined) data.note = typeof b.note === "string" && b.note.trim() ? b.note.trim().slice(0, 500) : null;
   if (Array.isArray(b.items)) {
@@ -37,16 +38,20 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     if ("error" in checked) return NextResponse.json({ error: checked.error }, { status: 400 });
     // Weekly run (18 Dec 2026): what Finance takes off isn't added back by the Hub; what they put back is
     const extra: { leftOut?: string } = {};
+    let movedOff: { invoiceId: number; amount: number }[] = [];
     if (run.standing) {
       const now = new Set(checked.items.map(i => i.invoiceId));
       const off = run.items.map(i => i.invoiceId).filter(i => !now.has(i));
       extra.leftOut = JSON.stringify([...new Set([...leftOutOf(run.leftOut).filter(i => !now.has(i)), ...off])]);
+      movedOff = run.items.filter(i => off.includes(i.invoiceId)).map(i => ({ invoiceId: i.invoiceId, amount: Number(i.amount) }));
     }
     await prisma.$transaction([
       prisma.paymentRunItem.deleteMany({ where: { runId: run.id } }),
       prisma.paymentRunItem.createMany({ data: checked.items.map(i => ({ ...i, runId: run.id })) }),
       prisma.paymentRun.update({ where: { id: run.id }, data: { ...data, ...extra } }),
     ]);
+    // Taken off a weekly run: onto next week's (Toby, 18 Dec 2026)
+    if (movedOff.length) moved = await moveToNextWeek(run, movedOff);
   } else {
     await prisma.paymentRun.update({ where: { id: run.id }, data });
   }
@@ -56,7 +61,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     if (!run.standing && await canPayAlone({ id: who.userId, role: who.admin ? "admin" : "member" })) await prisma.paymentRun.update({ where: { id: run.id }, data: { approvedById: who.userId, approvedAt: new Date() } });
     else if (await unapproveRuns({ runId: run.id })) await askToApproveRun(run.id, [who.userId]);
   }
-  return NextResponse.json(await loadRun(run.id));
+  return NextResponse.json({ ...(await loadRun(run.id)), moved });
 }
 
 export async function DELETE(_: NextRequest, { params }: Ctx) {

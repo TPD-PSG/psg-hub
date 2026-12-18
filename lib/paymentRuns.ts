@@ -309,9 +309,9 @@ export async function keepWeeklyRuns(now = new Date()) {
       // Fill it, until someone approves it (then it's settled: anything later waits for the next run)
       if (!run.approvedAt && !run.wiseAt && run.cutoffAt) {
         const onDraft = (await prisma.paymentRunItem.findMany({ where: { run: { status: "draft" } }, select: { invoiceId: true } })).map(x => x.invoiceId);
-        // Taken off this run, or off an earlier weekly run that's still open: off this one too (until that one's approved)
-        const earlier = await prisma.paymentRun.findMany({ where: { standing: true, status: "draft", approvedAt: null, entityId: a.id, cutoffAt: { lt: run.cutoffAt } }, select: { leftOut: true } });
-        const leftOut = [...leftOutOf(run.leftOut), ...earlier.flatMap(e => leftOutOf(e.leftOut))];
+        // Taken off this run: not added back. Taken off an earlier week's run: it comes onto this one (Toby, 18 Dec
+        // 2026: "when i do that it should move them to the following weeks run")
+        const leftOut = leftOutOf(run.leftOut);
         const rows = await prisma.companyInvoice.findMany({
           where: { type: "purchase", kind: "invoice", status: { notIn: ["paid", "void"] }, approval: "approved", entityId: { in: a.companies.map(c => c.id) }, id: { notIn: [...onDraft, ...leftOut] } },
           select: { id: true, netAmount: true, vatAmount: true, paidAmount: true, status: true, createdAt: true, emailedInvoice: { select: { receivedAt: true } } },
@@ -330,6 +330,26 @@ export async function keepWeeklyRuns(now = new Date()) {
     }
   }
   return out;
+}
+
+/** Invoices taken off a weekly run go straight onto the next week's run for the same account, if that one is
+ *  still open (not approved, no Wise file). Otherwise the hourly check puts them on the next open run. */
+export async function moveToNextWeek(run: { id: number; entityId: number | null; cutoffAt: Date | null }, items: { invoiceId: number; amount: number }[]) {
+  if (!items.length || !run.cutoffAt) return null;
+  const next = await prisma.paymentRun.findFirst({
+    where: { standing: true, status: "draft", approvedAt: null, wiseAt: null, entityId: run.entityId, cutoffAt: { gt: run.cutoffAt } },
+    orderBy: { cutoffAt: "asc" }, select: { id: true, code: true, leftOut: true, items: { select: { invoiceId: true } } },
+  });
+  if (!next) return null;
+  const onDraft = new Set((await prisma.paymentRunItem.findMany({ where: { invoiceId: { in: items.map(i => i.invoiceId) }, run: { status: "draft" } }, select: { invoiceId: true } })).map(x => x.invoiceId));
+  const add = items.filter(i => !onDraft.has(i.invoiceId));
+  if (!add.length) return null;
+  const ids = new Set(add.map(i => i.invoiceId));
+  await prisma.$transaction([
+    prisma.paymentRunItem.createMany({ data: add.map(i => ({ runId: next.id, invoiceId: i.invoiceId, amount: i.amount })) }),
+    prisma.paymentRun.update({ where: { id: next.id }, data: { leftOut: JSON.stringify(leftOutOf(next.leftOut).filter(i => !ids.has(i))) } }),
+  ]);
+  return { code: next.code, count: add.length };
 }
 
 /** For a weekly run: invoices for its account that came in by the cut-off but still wait for their budget owner. */

@@ -5,7 +5,8 @@ import { logInvoice } from "@/lib/invoiceHistory";
 import { prisma } from "@/lib/prisma";
 import { settle, invoiceSettings } from "@/lib/salesInvoices";
 import { banksFor } from "@/lib/supplierBank";
-import { amountFor, bySupplier, dueBy, groupKey, r2, remittanceEmail, type RunLine } from "@/lib/paymentRunCore";
+import { amountFor, bySupplier, cutoffFor, dueBy, groupKey, leftOutOf, londonDate, payDayFor, r2, remittanceEmail, weeklyFridays, type RunLine } from "@/lib/paymentRunCore";
+import { BANK_HOLIDAYS } from "@/lib/leave";
 import { loadRules, approversFor } from "@/lib/approvalLimits";
 import { approvalOutcome, money } from "@/lib/approvalLimitsCore";
 import { notify } from "@/lib/clientPortal";
@@ -122,6 +123,7 @@ export async function loadRun(id: number) {
   // Who'd hold up the Wise file (13 Dec 2026): new or changed bank details nobody has checked by phone yet
   const holds = groups.filter(g => g.bank?.needsCheck).map(g => g.party);
   return {
+    standing: run.standing, cutoffAt: run.cutoffAt, waiting: run.standing && run.status === "draft" ? await waitingForRun(run) : [],
     approvedBy: nameOf(run.approvedById), approvedAt: run.approvedAt, wiseAt: run.wiseAt, wiseBy: nameOf(run.wiseById), holds,
     id: run.id, number: run.number, status: run.status, payOn: run.payOn, note: run.note, entity: run.entity, company,
     createdBy: run.createdBy?.name ?? null, createdAt: run.createdAt, paidAt: run.paidAt, paidBy: run.paidBy?.name ?? null,
@@ -176,6 +178,7 @@ export async function approveRun(runId: number, user: { id: number; role: string
   if (!run) return { error: "Not found", status: 404 } as const;
   if (run.status !== "draft") return { error: "This run has already been paid", status: 409 } as const;
   if (run.approvedAt) return { error: "It's already approved", status: 409 } as const;
+  if (!run.items.length) return { error: "There's nothing on this run to pay yet", status: 409 } as const;
   const unapproved = run.items.find(i => i.invoice.approval !== "approved");
   if (unapproved) return { error: `${unapproved.invoice.party}'s ${unapproved.invoice.reference ?? "invoice"} needs approving again (it changed): approve it or take it off the run first`, status: 409 } as const;
   const total = r2(run.items.reduce((s, i) => s + i.amount, 0));
@@ -208,4 +211,94 @@ export async function unapproveRuns(where: { runId?: number; invoiceId?: number 
   if (!runs.length) return 0;
   await prisma.paymentRun.updateMany({ where: { id: { in: runs.map(r => r.id) } }, data: { approvedById: null, approvedAt: null } });
   return runs.length;
+}
+
+// ── Weekly runs (18 Dec 2026, Toby: "a payment run for PSG and TWS for every friday should be set up always…
+// I'd like the system to automatically do that and then we approve a payment run") ──────────────────────
+const WEEKLY_KEY = "payment_runs_weekly"; // JSON bank-account company ids with weekly runs (ticked for every account when it went live)
+
+/** The bank accounts that get a run every Friday, each with whether it's ticked. */
+export async function weeklyAccounts() {
+  const [accounts, row] = await Promise.all([bankAccounts(), prisma.setting.findUnique({ where: { key: WEEKLY_KEY } })]);
+  let ids: number[] = [];
+  try { const v = row ? JSON.parse(row.value) : null; if (Array.isArray(v)) ids = v.filter((n): n is number => Number.isInteger(n)); } catch { /* unreadable: none ticked */ }
+  return accounts.map(a => ({ ...a, weekly: ids.includes(a.id) }));
+}
+export async function setWeeklyAccounts(ids: number[]) {
+  const value = JSON.stringify([...new Set(ids)]);
+  await prisma.setting.upsert({ where: { key: WEEKLY_KEY }, create: { key: WEEKLY_KEY, value }, update: { value } });
+}
+
+/** When an invoice came in: the email it arrived on, else when it was put in the Hub. */
+const inAt = (i: { createdAt: Date; emailedInvoice: { receivedAt: Date } | null }) => i.emailedInvoice?.receivedAt ?? i.createdAt;
+
+/**
+ * Keeps the weekly runs up to date (hourly, and when Payment runs opens):
+ * - this Friday's and next Friday's run for each ticked bank account (a bank holiday Friday pays the day before);
+ * - each one not yet approved takes every approved, unpaid invoice for that account that came in by its
+ *   cut-off (Wednesday 12:00), isn't on another draft run and wasn't taken off it by Finance;
+ * - once the cut-off has passed and it has something on it, the people who can approve it are asked (once);
+ * - after its pay day, an unpaid weekly run with no Wise file made is cleared away, and what was on it goes on the next one.
+ */
+export async function keepWeeklyRuns(now = new Date()) {
+  const today = londonDate(now);
+  const out = { made: 0, added: 0, asked: 0, cleared: 0 };
+  // Past their pay day, never paid and no Wise file made: clear them, so their invoices move on
+  const stale = await prisma.paymentRun.findMany({ where: { standing: true, status: "draft", wiseAt: null }, select: { id: true, payOn: true } });
+  for (const r of stale) if (londonDate(r.payOn) < today) { await prisma.paymentRun.delete({ where: { id: r.id } }); out.cleared++; }
+
+  const accounts = (await weeklyAccounts()).filter(a => a.weekly);
+  const fridays = weeklyFridays(now, BANK_HOLIDAYS);
+  for (const a of accounts) {
+    for (const friday of fridays) {
+      const payDay = payDayFor(friday, BANK_HOLIDAYS);
+      const payOn = new Date(`${payDay}T12:00:00Z`);
+      // Found by its cut-off, which never moves (Finance may change the pay day)
+      let run = await prisma.paymentRun.findFirst({ where: { standing: true, entityId: a.id, cutoffAt: cutoffFor(friday) } });
+      if (!run) {
+        for (let tries = 0; tries < 5 && !run; tries++) {
+          try {
+            run = await prisma.paymentRun.create({ data: { number: await nextRunNumber(), payOn, entityId: a.id, standing: true, cutoffAt: cutoffFor(friday), note: "Weekly run" } });
+            out.made++;
+          } catch (e) { if (!((e as { code?: string })?.code === "P2002" || /unique constraint/i.test(String((e as Error)?.message)))) throw e; }
+        }
+        if (!run) continue;
+      }
+      if (run.status !== "draft") continue;
+      // Fill it, until someone approves it (then it's settled: anything later waits for the next run)
+      if (!run.approvedAt && !run.wiseAt && run.cutoffAt) {
+        const onDraft = (await prisma.paymentRunItem.findMany({ where: { run: { status: "draft" } }, select: { invoiceId: true } })).map(x => x.invoiceId);
+        // Taken off this run, or off an earlier weekly run that's still open: off this one too (until that one's approved)
+        const earlier = await prisma.paymentRun.findMany({ where: { standing: true, status: "draft", approvedAt: null, entityId: a.id, cutoffAt: { lt: run.cutoffAt } }, select: { leftOut: true } });
+        const leftOut = [...leftOutOf(run.leftOut), ...earlier.flatMap(e => leftOutOf(e.leftOut))];
+        const rows = await prisma.companyInvoice.findMany({
+          where: { type: "purchase", kind: "invoice", status: { notIn: ["paid", "void"] }, approval: "approved", entityId: { in: a.companies.map(c => c.id) }, id: { notIn: [...onDraft, ...leftOut] } },
+          select: { id: true, netAmount: true, vatAmount: true, paidAmount: true, status: true, createdAt: true, emailedInvoice: { select: { receivedAt: true } } },
+          take: 500,
+        });
+        const add = rows.filter(i => inAt(i).getTime() <= run!.cutoffAt!.getTime() && leftOn(i) > 0).map(i => ({ runId: run!.id, invoiceId: i.id, amount: leftOn(i) }));
+        if (add.length) { await prisma.paymentRunItem.createMany({ data: add }); out.added += add.length; }
+      }
+      // After the cut-off: ask for approval, once, if there's anything to pay
+      if (!run.approvedAt && !run.askedAt && run.cutoffAt && now >= run.cutoffAt && (await prisma.paymentRunItem.count({ where: { runId: run.id } }))) {
+        await askToApproveRun(run.id);
+        await prisma.paymentRun.update({ where: { id: run.id }, data: { askedAt: now } });
+        out.asked++;
+      }
+    }
+  }
+  return out;
+}
+
+/** For a weekly run: invoices for its account that came in by the cut-off but still wait for their budget owner. */
+export async function waitingForRun(run: { entityId: number | null; cutoffAt: Date | null }) {
+  if (!run.entityId || !run.cutoffAt) return [];
+  const group = await bankGroup(run.entityId);
+  if (!group) return [];
+  const rows = await prisma.companyInvoice.findMany({
+    where: { type: "purchase", kind: "invoice", status: { notIn: ["paid", "void"] }, approval: { in: ["waiting", "queried"] }, entityId: { in: group.companies.map(c => c.id) } },
+    select: { id: true, party: true, reference: true, netAmount: true, vatAmount: true, paidAmount: true, status: true, approval: true, createdAt: true, emailedInvoice: { select: { receivedAt: true } } },
+    take: 500,
+  });
+  return rows.filter(i => inAt(i).getTime() <= run.cutoffAt!.getTime()).map(i => ({ id: i.id, party: i.party, reference: i.reference, amount: leftOn(i), queried: i.approval === "queried" }));
 }

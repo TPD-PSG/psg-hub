@@ -6075,6 +6075,13 @@ model PaymentRun {
   approvedAt   DateTime?
   wiseAt       DateTime?
   wiseById     Int?
+  // Weekly runs (18 Dec 2026): made by the Hub for each Friday; invoices in by cutoffAt (Wednesday 12:00) are
+  // added until it's approved. leftOut: JSON invoice ids Finance took off, so they aren't added back.
+  // askedAt: when approvers were asked, once, after the cut-off.
+  standing     Boolean   @default(false)
+  cutoffAt     DateTime?
+  leftOut      String    @default("[]")
+  askedAt      DateTime?
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
   items       PaymentRunItem[]

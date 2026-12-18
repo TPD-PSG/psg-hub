@@ -59,3 +59,46 @@ export function remittanceEmail(g: SupplierGroup, payOn: Date | string, company:
   ].join("\n\n");
   return { subject, body };
 }
+
+// ── Weekly runs (18 Dec 2026, Toby: "if an invoice is in by lunchtime on a Wednesday it'll be paid the
+// following Friday") ── A run for each bank account every Friday. Invoices in by Wednesday 12:00 (London)
+// go on that week's Friday run; later ones on the next. A bank holiday Friday pays the working day before.
+export const CUTOFF = { daysBeforeFriday: 2, hour: 12 }; // Wednesday, midday
+const DAY_MS = 86_400_000;
+const isoDay = (t: number) => new Date(t).toISOString().slice(0, 10);
+const dayMs = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
+/** London's offset from UTC at a moment, in ms (0 in winter, 1 hour in summer). */
+function londonOffset(t: number) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })
+    .formatToParts(new Date(t)).filter(x => x.type !== "literal").map(x => [x.type, Number(x.value)]));
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(t / 1000) * 1000;
+}
+/** The London date of a moment, as YYYY-MM-DD. */
+export const londonDate = (d: Date) => isoDay(d.getTime() + londonOffset(d.getTime()));
+/** A London wall-clock time on a day, as a moment. */
+export function londonAt(iso: string, hour: number) {
+  const guess = dayMs(iso) + hour * 3_600_000;
+  return new Date(guess - londonOffset(guess - londonOffset(guess)));
+}
+/** The Friday of the week (Monday to Sunday) a day is in. */
+export const fridayOf = (iso: string) => { const t = dayMs(iso); const dow = (new Date(t).getUTCDay() + 6) % 7; return isoDay(t + (4 - dow) * DAY_MS); };
+/** The cut-off for a Friday's run: Wednesday 12:00 London that week. */
+export const cutoffFor = (friday: string) => londonAt(isoDay(dayMs(friday) - CUTOFF.daysBeforeFriday * DAY_MS), CUTOFF.hour);
+/** The day a Friday's run pays: the Friday, or the working day before if it's a bank holiday. */
+export function payDayFor(friday: string, holidays: Set<string>) {
+  let t = dayMs(friday);
+  for (let i = 0; i < 7; i++) { const iso = isoDay(t); const dow = new Date(t).getUTCDay(); if (dow !== 0 && dow !== 6 && !holidays.has(iso)) return iso; t -= DAY_MS; }
+  return friday;
+}
+/** Which Friday's run an invoice that came in at this moment goes on. */
+export function runFridayFor(receivedAt: Date) {
+  const f = fridayOf(londonDate(receivedAt));
+  return receivedAt.getTime() <= cutoffFor(f).getTime() ? f : isoDay(dayMs(f) + 7 * DAY_MS);
+}
+/** The Fridays that should have a run now: this week's (until its pay day has passed) and next week's. */
+export function weeklyFridays(now: Date, holidays: Set<string>) {
+  const today = londonDate(now), f = fridayOf(today), next = isoDay(dayMs(f) + 7 * DAY_MS);
+  return (payDayFor(f, holidays) >= today ? [f, next] : [next, isoDay(dayMs(next) + 7 * DAY_MS)]);
+}
+/** Invoice ids Finance took off a weekly run (stored as JSON). */
+export const leftOutOf = (json: string | null | undefined): number[] => { try { const v = JSON.parse(json ?? "[]"); return Array.isArray(v) ? v.filter((n): n is number => Number.isInteger(n)) : []; } catch { return []; } };

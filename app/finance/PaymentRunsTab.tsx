@@ -8,12 +8,15 @@ import { bySupplier, type RunLine } from "@/lib/paymentRunCore";
 import SupplierBankForm from "./SupplierBankForm";
 import { londonToday } from "@/lib/today";
 
-type RunSummary = { id: number; number: number; status: string; approved?: boolean; payOn: string; paidAt: string | null; entity: string | null; count: number; total: number; suppliers: number; remitted: number };
+type RunSummary = { id: number; number: number; status: string; approved?: boolean; standing?: boolean; cutoffAt?: string | null; payOn: string; paidAt: string | null; entity: string | null; count: number; total: number; suppliers: number; remitted: number };
 type Line = RunLine & { due?: boolean; left?: number; paid?: boolean; status?: string };
 type Bank = { accountName: string; sortCode: string; masked: string; receiverType: string; changedAt: string; updatedBy: string | null; recent: boolean; needsCheck?: boolean };
 type Group = { key: string; supplierId: number | null; bank: Bank | null; party: string; email: string | null; total: number; lines: Line[]; remittance: { subject: string; body: string; sentAt: string | null; sentTo: string | null } };
 type Run = { id: number; number: number; status: string; payOn: string; note: string | null; entity: { id: number; name: string } | null; company: string; createdBy: string | null; paidAt: string | null; paidBy: string | null; count: number; total: number; groups: Group[];
-  approvedBy: string | null; approvedAt: string | null; wiseAt: string | null; wiseBy: string | null; holds: string[] };
+  approvedBy: string | null; approvedAt: string | null; wiseAt: string | null; wiseBy: string | null; holds: string[];
+  standing?: boolean; cutoffAt?: string | null; waiting?: { id: number; party: string; reference: string | null; amount: number; queried: boolean }[] };
+/** "Wednesday 16 December, 12:00": a weekly run's cut-off (18 Dec 2026) */
+const cutoffText = (iso: string) => new Date(iso).toLocaleString("en-GB", { timeZone: "Europe/London", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).replace(" at ", ", ");
 
 const inp = "w-full rounded px-2.5 py-1.5 text-sm text-white border focus:outline-none focus:ring-1 focus:ring-blue-500";
 const inpStyle = { backgroundColor: "var(--psg-dark-bg)", borderColor: "var(--psg-card-border)" };
@@ -35,17 +38,19 @@ export default function PaymentRunsTab({ onChanged }: { onChanged?: () => void }
 function RunList({ tick, onNew, onOpen }: { tick: number; onNew: () => void; onOpen: (id: number) => void }) {
   const [runs, setRuns] = useState<RunSummary[] | null>(null);
   const [err, setErr] = useState("");
+  const [tick2, setTick2] = useState(0);
   useEffect(() => {
     let live = true;
     fetch("/api/finance/payment-runs").then(async r => { const j = await r.json().catch(() => null); if (!live) return; if (!r.ok) setErr(j?.error ?? "Couldn't load the payment runs"); else setRuns(j); }).catch(() => { if (live) setErr("Couldn't load the payment runs"); });
     return () => { live = false; };
-  }, [tick]);
+  }, [tick, tick2]);
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm max-w-2xl" style={muted}>Pay approved supplier invoices together: pick them, mark them all paid once the bank payments have gone, then check and send each supplier&apos;s remittance.</p>
+        <p className="text-sm max-w-2xl" style={muted}>The Hub makes a run for each bank account every Friday. Approved invoices that came in by 12:00 on the Wednesday go on it by themselves; approve it, pay it through Wise, mark it paid, then send the remittances. You can still make a run of your own.</p>
         <button type="button" onClick={onNew} className={btn} style={{ backgroundColor: "var(--psg-blue)", borderColor: "var(--psg-blue)", color: "#fff" }}>+ New payment run</button>
       </div>
+      <WeeklyTicks onChanged={() => setTick2(t => t + 1)} />
       {err && <p role="alert" className="text-sm text-red-400">{err}</p>}
       {runs && !runs.length && <p className="text-sm rounded-lg border p-4" style={{ ...card, ...muted }}>No payment runs yet.</p>}
       {!!runs?.length && (
@@ -57,13 +62,13 @@ function RunList({ tick, onNew, onOpen }: { tick: number; onNew: () => void; onO
             <tbody>
               {runs.map(r => (
                 <tr key={r.id} className="border-t cursor-pointer hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)" }} onClick={() => onOpen(r.id)}>
-                  <td className="px-4 py-2 text-white"><button type="button" className="hover:underline" onClick={e => { e.stopPropagation(); onOpen(r.id); }}>Run {r.number}</button></td>
+                  <td className="px-4 py-2 text-white"><button type="button" className="hover:underline" onClick={e => { e.stopPropagation(); onOpen(r.id); }}>Run {r.number}</button>{r.standing && <span className="ml-2 text-xs px-1.5 py-0.5 rounded" style={{ backgroundColor: "rgba(255,255,255,0.08)", ...muted }} title={r.cutoffAt ? `Invoices in by ${cutoffText(r.cutoffAt)}` : undefined}>Weekly</span>}</td>
                   <td className="px-4 py-2 text-white">{fmtDate(r.payOn)}</td>
                   <td className="px-4 py-2" style={muted}>{r.entity ? `${r.entity}\u2019s account` : "Not set"}</td>
                   <td className="px-4 py-2 text-right text-white">{r.count} · {r.suppliers} supplier{r.suppliers === 1 ? "" : "s"}</td>
                   <td className="px-4 py-2 text-right font-medium text-white">{fmtMoney(r.total)}</td>
                   <td className="px-4 py-2">{r.status === "draft"
-                    ? <span className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: "#5b8def22", color: "#93b4f5" }}>{r.approved ? "Draft · approved" : "Draft · needs approving"}</span>
+                    ? <span className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: "#5b8def22", color: "#93b4f5" }}>{r.approved ? "Draft · approved" : r.standing && !r.count ? "Nothing on it yet" : r.standing && r.cutoffAt && new Date(r.cutoffAt) > new Date() ? "Filling until Wednesday 12:00" : "Draft · needs approving"}</span>
                     : <span className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: "#10b98122", color: "#10b981" }}>Paid{r.remitted < r.suppliers ? ` · ${r.suppliers - r.remitted} remittance${r.suppliers - r.remitted === 1 ? "" : "s"} to send` : " · remittances sent"}</span>}</td>
                 </tr>
               ))}
@@ -307,16 +312,16 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
           <p className="text-sm" style={muted}>
             {draft
               ? <label className="inline-flex items-center gap-1">Pay day <input type="date" aria-label="Pay day" defaultValue={run.payOn.slice(0, 10)} key={run.payOn} disabled={busy} onBlur={e => void setPayDay(e.target.value)} onKeyDown={e => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} className="rounded px-1.5 py-0.5 text-sm text-white border" style={inpStyle} /></label>
-              : <>Pay day {fmtDate(run.payOn)}</>} · {run.count} invoice{run.count === 1 ? "" : "s"} · {run.groups.length} supplier{run.groups.length === 1 ? "" : "s"}{run.entity ? ` · ${run.entity.name}` : ""}
+              : <>Pay day {fmtDate(run.payOn)}</>}{run.standing ? " · weekly run" : ""} · {run.count} invoice{run.count === 1 ? "" : "s"} · {run.groups.length} supplier{run.groups.length === 1 ? "" : "s"}{run.entity ? ` · ${run.entity.name}` : ""}
             {draft ? `${run.createdBy ? ` · made by ${run.createdBy}` : ""}${run.approvedAt ? ` · approved${run.approvedBy ? ` by ${run.approvedBy}` : ""}` : " · needs approving"}${run.wiseAt ? ` · Wise file made ${fmtDate(run.wiseAt)}` : ""}` : ` · paid${run.paidBy ? ` by ${run.paidBy}` : ""}${run.paidAt ? ` on ${fmtDate(run.paidAt)}` : ""}`}
           </p>
         </div>
         {draft && (
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={busy} onClick={() => setAdding(v => !v)} aria-expanded={adding} className={btn} style={{ borderColor: "var(--psg-card-border)", color: "#fff" }}>{adding ? "Close" : "Add invoices"}</button>
-            {!run.approvedAt && <button type="button" disabled={busy} onClick={approveRun} className={btn} style={{ borderColor: "#16a34a", color: "#4ade80" }}>Approve run</button>}
+            {!run.approvedAt && <button type="button" disabled={busy || !run.count} title={!run.count ? "Nothing on it to pay yet" : undefined} onClick={approveRun} className={btn} style={{ borderColor: "#16a34a", color: "#4ade80" }}>Approve run</button>}
             <button type="button" disabled={busy || missingBank > 0 || !run.approvedAt || run.holds.length > 0} onClick={wise} title={!run.approvedAt ? "Approve the run first" : missingBank ? "Add every supplier's bank details first" : run.holds.length ? "Check the new bank details first" : undefined} className={btn} style={{ borderColor: "var(--psg-blue)", color: "#fff" }}>Download Wise file</button>
-            <button type="button" disabled={busy} onClick={del} className={btn} style={{ borderColor: "#f87171", color: "#f87171" }}>Delete draft</button>
+            {!run.standing && <button type="button" disabled={busy} onClick={del} className={btn} style={{ borderColor: "#f87171", color: "#f87171" }}>Delete draft</button>}
             <button type="button" disabled={busy || !run.approvedAt} onClick={paid} title={!run.approvedAt ? "Approve the run first" : undefined} className={btn} style={{ backgroundColor: "#16a34a", borderColor: "#16a34a", color: "#fff" }}>Mark all paid</button>
           </div>
         )}
@@ -325,7 +330,23 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
       {draft && adding && run.entity && <AddToRun entityId={run.entity.id} payOn={run.payOn.slice(0, 10)} busy={busy} onAdd={ids => void addInvoices(ids)} />}
       {draft && missingBank > 0 && <p className="text-sm" style={{ color: "#fbbf24" }}>{missingBank} supplier{missingBank === 1 ? " needs" : "s need"} bank details before the Wise file can be made.</p>}
       {recentBank.length > 0 && <p className="text-sm" style={{ color: "#fbbf24" }}>Bank details changed in the last 14 days for {recentBank.join(", ")}. Ring them on a number you already had to check before paying.</p>}
-      {draft && !run.approvedAt && <p className="text-sm" style={{ color: "#fbbf24" }}>This run needs approving before the Wise file can be made: by someone other than {run.createdBy ?? "whoever made it"} whose approval limit covers {fmtMoney(run.total)}, or by someone who can pay alone.</p>}
+      {draft && run.standing && run.cutoffAt && (
+        <p className="text-sm" style={muted}>
+          {run.approvedAt
+            ? "Approved, so nothing more is added: invoices approved from now on go on next week's run."
+            : new Date(run.cutoffAt) > new Date()
+              ? `The Hub adds approved invoices that come in by ${cutoffText(run.cutoffAt)}, until the run is approved. Anything you take off stays off until this run is approved, then moves to next week\u2019s.`
+              : `Invoices that came in by ${cutoffText(run.cutoffAt)} are on it once approved by their budget owner, until the run is approved. Later ones go on next week's run.`}
+          {" "}If it isn&apos;t paid, it clears itself after the pay day and what&apos;s on it moves to the next run.
+        </p>
+      )}
+      {draft && !run.approvedAt && !!run.waiting?.length && (
+        <div className="rounded-lg border p-3 text-sm" style={{ ...card, borderColor: "#fbbf2455" }}>
+          <p style={{ color: "#fbbf24" }}>{run.waiting.length} invoice{run.waiting.length === 1 ? "" : "s"} came in by the cut-off but {run.waiting.length === 1 ? "is" : "are"} still waiting for the budget owner ({fmtMoney(run.waiting.reduce((s, w) => s + w.amount, 0))}). {run.waiting.length === 1 ? "It joins" : "They join"} this run once approved, if that&apos;s before the run is approved.</p>
+          <ul className="mt-1.5 space-y-0.5" style={muted}>{run.waiting.slice(0, 12).map(w => <li key={w.id}>{w.party}{w.reference ? ` · ${w.reference}` : ""} · {fmtMoney(w.amount)}{w.queried ? " · queried" : ""}</li>)}{run.waiting.length > 12 && <li>and {run.waiting.length - 12} more</li>}</ul>
+        </div>
+      )}
+      {draft && !run.approvedAt && !!run.count && <p className="text-sm" style={{ color: "#fbbf24" }}>This run needs approving before the Wise file can be made: by {run.createdBy ? `someone other than ${run.createdBy}` : "someone"} whose approval limit covers {fmtMoney(run.total)}, or by someone who can pay alone.</p>}
       {uncheckedBank.length > 0 && <p className="text-sm" style={{ color: "#fbbf24" }}>New or changed bank details for {uncheckedBank.join(", ")} haven&apos;t been checked yet, so the Wise file waits. Ring them on a number you already had, then press Change › Mark as checked by phone (someone other than whoever typed them in).</p>}
       {draft && !missingBank && <p className="text-sm" style={muted}>Download the Wise file and upload it in Wise Business › Batch payments. Once Wise has sent the payments, come back and press Mark all paid.</p>}
 
@@ -353,7 +374,7 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
                       <input id={`amt-${l.invoiceId}`} type="number" step="0.01" min="0" className="w-28 rounded px-2 py-1 text-sm text-white border text-right" style={inpStyle}
                         value={amounts[l.invoiceId] ?? ""} onChange={e => setAmounts(a => ({ ...a, [l.invoiceId]: e.target.value }))} onBlur={() => { if (Number(amounts[l.invoiceId]) !== l.amount) void saveAmounts(); }} />
                       {l.left !== undefined && l.left !== l.amount && <span className="text-xs" style={muted}>of {fmtMoney(l.left)}</span>}
-                      <button type="button" disabled={busy || run.count === 1} onClick={() => saveAmounts(l.invoiceId)} className="text-xs text-red-400 disabled:opacity-40">Take off</button>
+                      <button type="button" disabled={busy || (run.count === 1 && !run.standing)} onClick={() => saveAmounts(l.invoiceId)} className="text-xs text-red-400 disabled:opacity-40">Take off</button>
                     </span>
                   ) : (
                     <span className="ml-auto text-white">{fmtMoney(l.amount)} {l.paid ? <span className="text-xs" style={{ color: "#10b981" }}>paid</span> : <span className="text-xs" style={muted}>left off</span>}</span>
@@ -399,6 +420,37 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
           })}
         </section>
       )}
+    </div>
+  );
+}
+
+/** Which bank accounts get a run every Friday (18 Dec 2026): ticks, changed by Finance editors. */
+function WeeklyTicks({ onChanged }: { onChanged: () => void }) {
+  const [accounts, setAccounts] = useState<{ id: number; name: string; companies: string[]; weekly: boolean }[] | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    let live = true;
+    fetch("/api/finance/payment-runs/weekly").then(r => (r.ok ? r.json() : null)).then(d => { if (live && Array.isArray(d)) setAccounts(d); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  if (!accounts?.length) return null;
+  async function toggle(id: number) {
+    if (!accounts) return;
+    const next = accounts.map(a => (a.id === id ? { ...a, weekly: !a.weekly } : a));
+    setErr("");
+    const r = await fetch("/api/finance/payment-runs/weekly", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: next.filter(a => a.weekly).map(a => a.id) }) });
+    if (!r.ok) { setErr(await errOf(r)); return; }
+    setAccounts(next); onChanged();
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" style={muted}>
+      <span>Weekly runs for:</span>
+      {accounts.map(a => (
+        <label key={a.id} className="inline-flex items-center gap-1.5 cursor-pointer" title={a.companies.join(", ")}>
+          <input type="checkbox" checked={a.weekly} onChange={() => void toggle(a.id)} /> <span className="text-white">{a.name}</span>
+        </label>
+      ))}
+      {err && <span role="alert" className="text-red-400">{err}</span>}
     </div>
   );
 }

@@ -29,6 +29,12 @@ export async function register() {
     .catch(e => console.error("[crew jobs]", e instanceof Error ? e.message : e));
   setTimeout(crewJobs, 140e3);
   setInterval(crewJobs, 3600e3);
+  // Weekly payment runs (18 Dec 2026): once an hour, make this Friday's and next Friday's runs and fill them
+  const weeklyRuns = () => import("./lib/paymentRuns").then(m => m.keepWeeklyRuns())
+    .then(r => { if (r.made || r.added || r.asked || r.cleared) console.log(`[weekly runs] made ${r.made}, added ${r.added}, asked ${r.asked}, cleared ${r.cleared}`); })
+    .catch(e => console.error("[weekly runs]", e instanceof Error ? e.message : e));
+  setTimeout(weeklyRuns, 150e3);
+  setInterval(weeklyRuns, 3600e3);
   // Wise bank feed (13 Dec 2026): once an hour, read new money in, once WISE_API_TOKEN is set
   if (process.env.WISE_API_TOKEN) {
     const wise = () => import("./lib/wiseFeed").then(m => m.checkWise())

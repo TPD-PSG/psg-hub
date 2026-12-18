@@ -125,7 +125,7 @@ export function statementEmail(o: { client: string; company: string; signOff: st
     "Hello,",
     `Please find attached your statement of account${o.mode === "activity" ? ` to ${when}` : ""}. ${owe}`,
     o.overdue > 0.004 ? "If any of this has already been paid, thank you, and please let us know the date so we can match it. Our bank details are on the statement." : "Any questions, just reply to this email.",
-    ["Kind regards,", o.signOff, o.company].join("\n"),
+    // 18 Dec 2026: no sign-off here: Finance's PSG or TWS signature ("Kind regards, Finance") is added as it's sent
   ].join("\n\n");
   return { subject, body };
 }

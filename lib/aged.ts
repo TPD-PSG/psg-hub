@@ -131,7 +131,7 @@ export async function statementData(clientId: number) {
     items,
     from: {
       name: f.name || p?.legalName || holder?.name || "Production Solutions Group",
-      shortName: holder?.shortName ?? null,
+      shortName: holder?.shortName ?? null, entityId: holder?.id ?? null, // which Finance signature the email gets
       address: f.address || p?.tradingAddress || p?.registeredAddress || holder?.address || null,
       companyNumber: f.companyNumber || p?.companyNumber || null, vatNumber: f.vatNumber || p?.vatNumber || null,
       email: f.email || process.env.FINANCE_INVOICES_MAILBOX?.trim() || p?.email || null, phone: f.phone || p?.phone || null,

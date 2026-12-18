@@ -23,7 +23,7 @@ export default () => run("cash-flow", async ({ db, users, login, results }) => {
     ok(O.parseOwedKey("inv:12")?.id === 12 && O.parseOwedKey("fee:3")?.kind === "fee" && O.parseOwedKey("po:1") === null && O.parseOwedKey(5) === null, "only invoices and fee stages can be chased");
     const base = { party: "Acme Productions", reference: "INV-42", description: "Lighting hire", gross: 1200, due: new Date("2026-11-20"), company: "PSG", signOff: "Sam" };
     const d0 = O.reminderDraft({ ...base, daysOver: 15, emailsSent: 0 });
-    ok(d0.subject.startsWith("Reminder: invoice INV-42") && d0.body.includes("£1,200.00") && d0.body.includes("20 November 2026") && d0.body.includes("Sam\nPSG"), "a first reminder is friendly, with the amount, due date and who it's from");
+    ok(d0.subject.startsWith("Reminder: invoice INV-42") && d0.body.includes("£1,200.00") && d0.body.includes("20 November 2026") && !/Kind regards/.test(d0.body), "a first reminder is friendly, with the amount and due date (the Finance signature says who it's from)");
     ok(O.reminderDraft({ ...base, daysOver: 15, emailsSent: 1 }).subject.startsWith("Second reminder"), "the second is firmer");
     const d2 = O.reminderDraft({ ...base, daysOver: 75, emailsSent: 0 });
     ok(d2.subject.startsWith("Overdue:") && d2.body.includes("75 days overdue"), "a long-overdue one says how overdue");
@@ -91,7 +91,7 @@ export default () => run("cash-flow", async ({ db, users, login, results }) => {
     d = await json(await a(`/api/finance/money-owed?entity=${made.entity.id}`));
     ok(d.rows.find(x => x.key === `inv:${made.inv[0]}`)?.lastChase?.text === "Rang them, paying Friday", "the last chase shows on the list");
     d = await json(await a(`/api/finance/money-owed/reminder?key=inv:${made.inv[0]}`));
-    ok(d.subject?.includes("CF-1") && d.body?.includes("£1,200.00") && d.body.includes("CF Test Co"), "a reminder is drafted with the invoice, amount and company");
+    ok(d.subject?.includes("CF-1") && d.body?.includes("£1,200.00") && (d.subject.includes("CF Test Co") || d.body.includes("CF Test Co")), "a reminder is drafted with the invoice, amount and company");
     ok((await send(a, "/api/finance/money-owed/reminder", "POST", { key: `inv:${made.inv[0]}`, to: "not an email", subject: "s", body: "b" })).status === 400, "a reminder needs a real address before it's sent");
     ok((await send(a, "/api/finance/money-owed/paid", "POST", { key: `fee:${fee.id}`, date: ymd(Date.now() + 5 * DAY) })).status === 400, "it can't be paid in the future");
     r = await send(a, "/api/finance/money-owed/paid", "POST", { key: `inv:${made.inv[0]}` });

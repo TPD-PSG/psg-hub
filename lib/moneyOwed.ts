@@ -79,7 +79,8 @@ export function reminderDraft(o: {
         `${ref[0].toUpperCase()}${ref.slice(1)} for ${money(o.gross)} ${dueText} and is now ${o.daysOver} days overdue.`,
         "Please arrange payment straight away, or reply today to tell us when it will be paid. If there's a reason it's being held, we'd like to know so we can resolve it.",
       ];
-  return { subject, body: [...lines, ["Kind regards,", o.signOff, o.company].join("\n")].join("\n\n") };
+  // 18 Dec 2026: no sign-off here: Finance's PSG or TWS signature ("Kind regards, Finance") is added as it's sent
+  return { subject, body: lines.join("\n\n") };
 }
 
 /** Plain text to simple HTML for the email (escaped, paragraphs kept). */

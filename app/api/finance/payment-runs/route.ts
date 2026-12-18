@@ -10,17 +10,27 @@ import { requireFinanceEditor, requireFinanceStaff } from "@/lib/emailedInvoices
 import { canPayAlone } from "@/lib/approvalLimits";
 import { r2 } from "@/lib/paymentRunCore";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const who = await requireFinanceStaff();
   if ("error" in who) return who.error;
   await keepWeeklyRuns().catch(e => console.error("[weekly runs]", e instanceof Error ? e.message : e)); // weekly runs (18 Dec 2026): up to date when the page opens
+  // Filters (18 Dec 2026): ?entity=<id>&from=YYYY-MM-DD&to=YYYY-MM-DD on the pay day; the status filter is on the page
+  const q = req.nextUrl.searchParams;
+  const ent = Number(q.get("entity")), day = (k: string) => (/^\d{4}-\d{2}-\d{2}$/.test(q.get(k) ?? "") ? new Date(`${q.get(k)}T00:00:00Z`) : null);
+  const from = day("from"), to = day("to");
   const runs = await prisma.paymentRun.findMany({
-    where: limitWhere(who.limit), // company limits (13 Dec 2026)
-    orderBy: [{ number: "desc" }], take: 100,
+    where: {
+      AND: [
+        limitWhere(who.limit), // company limits (13 Dec 2026)
+        Number.isInteger(ent) && ent > 0 ? { entityId: ent } : {},
+        from || to ? { payOn: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {},
+      ],
+    },
+    orderBy: [{ payOn: "desc" }, { id: "desc" }], take: 200,
     include: { entity: { select: { name: true } }, items: { select: { amount: true, remittanceSentAt: true, invoice: { select: { supplierId: true, party: true } } } } },
   });
   return NextResponse.json(runs.map(r => ({
-    id: r.id, number: r.number, code: runName(r), status: r.status, approved: !!r.approvedAt, payOn: r.payOn, standing: r.standing, cutoffAt: r.cutoffAt, wise: !!r.wiseAt, paidAt: r.paidAt, entity: r.entity?.name ?? null,
+    id: r.id, number: r.number, code: runName(r), status: r.status, approved: !!r.approvedAt, payOn: r.payOn, standing: r.standing, cutoffAt: r.cutoffAt, wise: !!r.wiseAt, paidAt: r.paidAt, entity: r.entity?.name ?? null, entityId: r.entityId, held: !!r.remitHeldAt,
     count: r.items.length, total: r2(r.items.reduce((s, i) => s + i.amount, 0)),
     suppliers: new Set(r.items.map(i => i.invoice.supplierId ?? i.invoice.party.toLowerCase())).size,
     remitted: new Set(r.items.filter(i => i.remittanceSentAt).map(i => i.invoice.supplierId ?? i.invoice.party.toLowerCase())).size,

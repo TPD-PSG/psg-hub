@@ -7,6 +7,8 @@ import { requireFinanceStaff } from "@/lib/emailedInvoices";
 import { moneyOwed } from "@/lib/moneyOwedData";
 import { parseOwedKey, reminderDraft, textToHtml } from "@/lib/moneyOwed";
 import { sendEmail } from "@/lib/mail";
+import { invoiceEmailHtml } from "@/lib/invoiceEmail";
+import { signatureFor } from "@/lib/financeSignature";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -44,15 +46,17 @@ export async function POST(req: NextRequest) {
   const me = await prisma.user.findUnique({ where: { id: who.userId }, select: { email: true } });
   const finance = process.env.FINANCE_INVOICES_MAILBOX?.trim();
   const company = row.entity?.name ?? "Production Solutions Group";
+  const sig = await signatureFor(row.entity?.id); // PSG's or TWS's Finance signature (18 Dec 2026)
+  const html = invoiceEmailHtml(textToHtml(body), finance, sig.brand, sig.legal);
   let sentFrom = "the Hub";
   try {
     if (finance) {
       for (const addr of list) {
-        try { await sendEmail({ to: addr, subject, html: textToHtml(body), from: finance, fromName: `${company} accounts` }); sentFrom = finance; }
-        catch { await sendEmail({ to: addr, subject, html: textToHtml(body), fromName: `${company} accounts`, replyTo: finance }); }
+        try { await sendEmail({ to: addr, subject, html, from: finance, fromName: `${company} accounts` }); sentFrom = finance; }
+        catch { await sendEmail({ to: addr, subject, html, fromName: `${company} accounts`, replyTo: finance }); }
       }
     } else {
-      for (const addr of list) await sendEmail({ to: addr, subject, html: textToHtml(body), fromName: `${company} accounts`, replyTo: me?.email ?? undefined });
+      for (const addr of list) await sendEmail({ to: addr, subject, html, fromName: `${company} accounts`, replyTo: me?.email ?? undefined });
     }
   } catch (e) {
     return NextResponse.json({ error: `It didn't send: ${e instanceof Error ? e.message.slice(0, 200) : "email isn't set up"}` }, { status: 502 });

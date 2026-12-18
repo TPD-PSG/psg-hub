@@ -46,7 +46,7 @@ export default () => run("aged-statements", async ({ db, users, login, results }
     const act2 = A.activity(invs, new Date("2026-11-11"), new Date("2026-12-06"));
     ok(act2.opening === 140 && act2.closing === 160 && act2.lines.length === 2, "the balance brought forward is everything before the start");
     const em = A.statementEmail({ client: "X", company: "PSG", signOff: "Toby", mode: "open", total: 160, overdue: 100 });
-    ok(em.subject === "Statement of account from PSG" && em.body.includes("£160.00") && em.body.includes("£100.00 is now overdue") && em.body.endsWith("Toby\nPSG"), "the email says the balance and what's overdue");
+    ok(em.subject === "Statement of account from PSG" && em.body.includes("£160.00") && em.body.includes("£100.00 is now overdue") && !/Kind regards/.test(em.body), "the email says the balance and what's overdue (no sign-off: the Finance signature is added as it's sent)");
     ok(A.statementEmail({ client: "X", company: "PSG", signOff: "T", mode: "open", total: -5, overdue: 0 }).body.includes("£5.00 in credit"), "or that they're in credit");
 
     // ── Access ───────────────────────────────────────────────────────────────

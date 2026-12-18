@@ -11,6 +11,8 @@ import { statementData } from "@/lib/aged";
 import { activity, openItems, statementEmail } from "@/lib/agedCore";
 import { textToHtml } from "@/lib/moneyOwed";
 import { sendEmail } from "@/lib/mail";
+import { invoiceEmailHtml } from "@/lib/invoiceEmail";
+import { signatureFor } from "@/lib/financeSignature";
 import { londonToday } from "@/lib/today";
 
 export const dynamic = "force-dynamic";
@@ -95,14 +97,16 @@ export async function POST(req: NextRequest, { params }: Ctx) {
   const name = `${d.from.shortName ? `${d.from.shortName} ` : ""}Statement ${day} - ${d.client.name}.pdf`.replace(/[\\/:*?"<>|]/g, "-");
   const attachments = [{ name, contentType: "application/pdf", base64: bytes.toString("base64") }];
   const me = await prisma.user.findUnique({ where: { id: who.userId }, select: { email: true } });
+  const sig = await signatureFor(d.from.entityId); // PSG's or TWS's Finance signature (18 Dec 2026)
+  const html = invoiceEmailHtml(textToHtml(text), finance, sig.brand, sig.legal);
   let sentFrom = "the Hub";
   try {
     for (const addr of to) {
       if (finance) {
-        try { await sendEmail({ to: addr, subject, html: textToHtml(text), attachments, from: finance, fromName: `${d.from.name} accounts` }); sentFrom = finance; }
-        catch { await sendEmail({ to: addr, subject, html: textToHtml(text), attachments, fromName: `${d.from.name} accounts`, replyTo: finance }); }
+        try { await sendEmail({ to: addr, subject, html, attachments, from: finance, fromName: `${d.from.name} accounts` }); sentFrom = finance; }
+        catch { await sendEmail({ to: addr, subject, html, attachments, fromName: `${d.from.name} accounts`, replyTo: finance }); }
       } else {
-        await sendEmail({ to: addr, subject, html: textToHtml(text), attachments, fromName: `${d.from.name} accounts`, replyTo: me?.email ?? undefined });
+        await sendEmail({ to: addr, subject, html, attachments, fromName: `${d.from.name} accounts`, replyTo: me?.email ?? undefined });
       }
     }
   } catch (e) {

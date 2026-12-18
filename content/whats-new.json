@@ -96,6 +96,14 @@
   "summary": "PSG Apps now has a Dev schedule: apps down the side and weeks across, showing who gets the development time each week. A solid block is planned and a dashed block is pencilled in. Click a square to book a week, drag a block to move it, or close a whole week (a holiday, say). All apps shows this week's dev focus and the next PSG Hub freeze. From the same page you can set up a PSG Hub notice, such as \"emergency fixes only, 4–17 Jan\", with what still counts as an emergency. It shows as a band on Hub Home and the help pages for everyone from its start date, and posts to the Teams channels on its first day."
  },
  {
+  "key": "payment-run-filters",
+  "shippedAt": "2026-12-19T03:57:00.000Z",
+  "area": "finance",
+  "link": "/finance?tab=payruns",
+  "title": "Payment runs filters, and the new signature on reminders and statements",
+  "summary": "The Payment runs list can be filtered by company, status (needs approving, Wise file to make, to pay, paid, remittances to send) and pay day. Payment reminders and statements now end with the new PSG or TWS Finance signature, like invoices and remittances."
+ },
+ {
   "key": "remittances-automatic",
   "shippedAt": "2026-12-19T03:56:00.000Z",
   "area": "finance",

@@ -8,7 +8,7 @@ import { bySupplier, type RunLine } from "@/lib/paymentRunCore";
 import SupplierBankForm from "./SupplierBankForm";
 import { londonToday } from "@/lib/today";
 
-type RunSummary = { id: number; number: number; code?: string; status: string; approved?: boolean; standing?: boolean; cutoffAt?: string | null; payOn: string; paidAt: string | null; entity: string | null; count: number; total: number; suppliers: number; remitted: number };
+type RunSummary = { id: number; number: number; code?: string; entityId?: number | null; wise?: boolean; held?: boolean; status: string; approved?: boolean; standing?: boolean; cutoffAt?: string | null; payOn: string; paidAt: string | null; entity: string | null; count: number; total: number; suppliers: number; remitted: number };
 type Line = RunLine & { due?: boolean; left?: number; paid?: boolean; status?: string };
 type Bank = { accountName: string; sortCode: string; masked: string; receiverType: string; changedAt: string; updatedBy: string | null; recent: boolean; needsCheck?: boolean };
 type Group = { key: string; supplierId: number | null; bank: Bank | null; party: string; email: string | null; total: number; lines: Line[]; remittance: { subject: string; body: string; sentAt: string | null; sentTo: string | null } };
@@ -40,11 +40,18 @@ function RunList({ tick, onNew, onOpen }: { tick: number; onNew: () => void; onO
   const [runs, setRuns] = useState<RunSummary[] | null>(null);
   const [err, setErr] = useState("");
   const [tick2, setTick2] = useState(0);
+  // Filters (18 Dec 2026): company, status and pay day
+  const [f, setF] = useState({ entity: "", status: "", from: "", to: "" });
+  const [ents, setEnts] = useState<{ id: number; name: string }[]>([]);
+  const qs = new URLSearchParams(Object.entries({ entity: f.entity, from: f.from, to: f.to }).filter(([, v]) => v)).toString();
+  const statusOf = (r: RunSummary) => r.status !== "draft" ? (r.remitted < r.suppliers ? "remit" : "paid") : !r.approved ? "approve" : r.wise ? "wise" : "approved";
+  const shown = runs?.filter(r => !f.status || statusOf(r) === f.status || (f.status === "paid" && statusOf(r) === "remit")) ?? null;
   useEffect(() => {
     let live = true;
-    fetch("/api/finance/payment-runs").then(async r => { const j = await r.json().catch(() => null); if (!live) return; if (!r.ok) setErr(j?.error ?? "Couldn't load the payment runs"); else setRuns(j); }).catch(() => { if (live) setErr("Couldn't load the payment runs"); });
+    fetch(`/api/finance/payment-runs${qs ? `?${qs}` : ""}`).then(async r => { const j = await r.json().catch(() => null); if (!live) return; if (!r.ok) setErr(j?.error ?? "Couldn't load the payment runs"); else { setRuns(j); if (!qs) setEnts([...new Map((j as RunSummary[]).filter(x => x.entityId && x.entity).map(x => [x.entityId!, { id: x.entityId!, name: x.entity! }])).values()].sort((a, b) => a.name.localeCompare(b.name))); } }).catch(() => { if (live) setErr("Couldn't load the payment runs"); });
     return () => { live = false; };
-  }, [tick, tick2]);
+  }, [tick, tick2, qs]);
+  const sel = `${inp} w-auto`;
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -53,15 +60,38 @@ function RunList({ tick, onNew, onOpen }: { tick: number; onNew: () => void; onO
       </div>
       <WeeklyTicks onChanged={() => setTick2(t => t + 1)} />
       {err && <p role="alert" className="text-sm text-red-400">{err}</p>}
-      {runs && !runs.length && <p className="text-sm rounded-lg border p-4" style={{ ...card, ...muted }}>No payment runs yet.</p>}
-      {!!runs?.length && (
+      <div className="flex flex-wrap items-end gap-2" role="group" aria-label="Filter payment runs">
+        <label className="text-xs space-y-1" style={muted}><span className="block">Company</span>
+          <select value={f.entity} onChange={e => setF({ ...f, entity: e.target.value })} className={sel} style={inpStyle}>
+            <option value="">All companies</option>
+            {ents.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+          </select></label>
+        <label className="text-xs space-y-1" style={muted}><span className="block">Status</span>
+          <select value={f.status} onChange={e => setF({ ...f, status: e.target.value })} className={sel} style={inpStyle}>
+            <option value="">Any status</option>
+            <option value="approve">Needs approving</option>
+            <option value="approved">Approved · Wise file to make</option>
+            <option value="wise">Wise file made · to pay</option>
+            <option value="paid">Paid</option>
+            <option value="remit">Paid · remittances to send</option>
+          </select></label>
+        <label className="text-xs space-y-1" style={muted}><span className="block">Pay day from</span>
+          <input type="date" value={f.from} onChange={e => setF({ ...f, from: e.target.value })} className={sel} style={inpStyle} /></label>
+        <label className="text-xs space-y-1" style={muted}><span className="block">to</span>
+          <input type="date" value={f.to} onChange={e => setF({ ...f, to: e.target.value })} className={sel} style={inpStyle} /></label>
+        {(f.entity || f.status || f.from || f.to) && <button type="button" onClick={() => setF({ entity: "", status: "", from: "", to: "" })} className="text-xs underline pb-2" style={muted}>Clear filters</button>}
+        {shown && runs && shown.length !== runs.length && <span className="text-xs pb-2" style={muted}>{shown.length} of {runs.length} runs</span>}
+      </div>
+      {runs && !runs.length && <p className="text-sm rounded-lg border p-4" style={{ ...card, ...muted }}>{qs ? "No payment runs match those filters." : "No payment runs yet."}</p>}
+      {runs && !!runs.length && shown && !shown.length && <p className="text-sm rounded-lg border p-4" style={{ ...card, ...muted }}>No payment runs with that status.</p>}
+      {!!shown?.length && (
         <div className="rounded-lg border overflow-x-auto" style={card}>
           <table className="w-full text-sm">
             <thead><tr className="text-left text-xs uppercase tracking-wider" style={muted}>
               <th className="px-4 py-2">Run</th><th className="px-4 py-2">Pay day</th><th className="px-4 py-2">Paid from</th><th className="px-4 py-2 text-right">Invoices</th><th className="px-4 py-2 text-right">Total</th><th className="px-4 py-2">Status</th>
             </tr></thead>
             <tbody>
-              {runs.map(r => (
+              {shown.map(r => (
                 <tr key={r.id} className="border-t cursor-pointer hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)" }} onClick={() => onOpen(r.id)}>
                   <td className="px-4 py-2 text-white"><button type="button" className="hover:underline" onClick={e => { e.stopPropagation(); onOpen(r.id); }}>{r.code ? `Run ${r.code}` : `Run ${r.number}`}</button>{r.standing && <span className="ml-2 text-xs px-1.5 py-0.5 rounded" style={{ backgroundColor: "rgba(255,255,255,0.08)", ...muted }} title={r.cutoffAt ? `Invoices in by ${cutoffText(r.cutoffAt)}` : undefined}>Weekly</span>}</td>
                   <td className="px-4 py-2 text-white">{fmtDate(r.payOn)}</td>

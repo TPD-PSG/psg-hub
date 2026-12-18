@@ -9,6 +9,11 @@ export const INLINE_IMAGES = [
   { file: "psg-white.png", cid: "psg-logo" },
   { file: "tws-logo.png", cid: "tws-logo" },
   { file: "psg-logo.png", cid: "psg-signature-logo" }, // the Finance signature on invoice emails (12 Dec 2026)
+  // the new Finance signatures (18 Dec 2026, Toby's "PSG email signatures_5"): attached too, so Outlook shows them
+  { file: "sig-psg-logo-navy.png", cid: "sig-psg-logo" },
+  { file: "sig-tws-logo.png", cid: "sig-tws-logo" },
+  { file: "sig-tws-logo-small.png", cid: "sig-tws-small" },
+  { file: "sig-psg-apps-small.png", cid: "sig-psg-apps" },
 ] as const;
 
 export type InlineAttachment = { name: string; contentType: string; base64: string; contentId: string };

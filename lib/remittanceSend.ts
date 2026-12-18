@@ -7,7 +7,7 @@ import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import { sendEmail } from "@/lib/mail";
 import { textToHtml } from "@/lib/moneyOwed";
-import { loadFile } from "@/lib/storage";
+import { loadFile, saveFile } from "@/lib/storage";
 import { invoiceEmailHtml } from "@/lib/invoiceEmail";
 import { signatureFor } from "@/lib/financeSignature";
 import { invoiceSettings } from "@/lib/salesInvoices";
@@ -61,7 +61,7 @@ async function payer(entityId: number | null) {
 }
 
 /** Sends one supplier's remittance (PDF attached) and marks it sent. Throws if the email can't go. */
-export async function sendRemittance(run: Run, g: Group, to: string[], subject: string, body: string, replyTo?: string | null, test = false) {
+export async function sendRemittance(run: Run, g: Group, to: string[], subject: string, body: string, replyTo?: string | null, test = false, byId: number | null = null) {
   const who = await payer(run.entity?.id ?? null);
   const invs = await prisma.companyInvoice.findMany({ where: { id: { in: g.lines.map(l => l.invoiceId) } }, select: { id: true, description: true, netAmount: true, vatAmount: true, supplier: { select: { address: true, accountRef: true } } } });
   const inv = (id: number) => invs.find(i => i.id === id);
@@ -89,6 +89,12 @@ export async function sendRemittance(run: Run, g: Group, to: string[], subject: 
     }
   }
   if (test) return; // a test to a member of staff (18 Dec 2026): the supplier's remittance still counts as not sent
+  // Keep a copy of what went (Toby, 18 Dec 2026): the PDF, who to, the subject and message
+  try {
+    const name = attachments[0].name;
+    const saved = await saveFile("remittances", name, Buffer.from(attachments[0].base64, "base64"), "application/pdf");
+    await prisma.remittanceCopy.create({ data: { runId: run.id, groupKey: g.key, party: g.party.slice(0, 200), sentTo: to.join(", ").slice(0, 500), subject: subject.slice(0, 300), body: body.slice(0, 10000), fileName: name, fileKey: saved.key, fileData: saved.base64, auto: !byId && !replyTo, sentById: byId } });
+  } catch (e) { console.error("[remittances] copy not kept", e instanceof Error ? e.message : e); }
   await prisma.paymentRunItem.updateMany({ where: { runId: run.id, invoiceId: { in: g.lines.map(l => l.invoiceId) } }, data: { remittanceSentAt: new Date(), remittanceTo: to.join(", ").slice(0, 500) } });
 }
 

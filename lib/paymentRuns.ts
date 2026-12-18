@@ -98,6 +98,9 @@ export async function loadRun(id: number) {
       entity: { select: { id: true, name: true } },
       createdBy: { select: { name: true } }, paidBy: { select: { name: true } },
       items: { include: { invoice: { select: INV_SELECT } } },
+      // Kept copies (18 Dec 2026): what went to each supplier, and each Wise file made
+      remittanceCopies: { orderBy: { sentAt: "desc" }, select: { id: true, groupKey: true, sentTo: true, subject: true, body: true, auto: true, sentById: true, sentAt: true } },
+      wiseFiles: { orderBy: { madeAt: "desc" }, select: { id: true, fileName: true, payments: true, total: true, madeById: true, madeAt: true } },
     },
   });
   if (!run) return null;
@@ -113,12 +116,13 @@ export async function loadRun(id: number) {
         const it = its.find(x => x.invoiceId === l.invoiceId)!;
         return { ...l, left: leftOn(it.invoice), paid: !!it.paymentId, status: it.invoice.status };
       }),
-      remittance: { ...remittanceEmail(g, run.payOn, company), sentAt: sent?.remittanceSentAt ?? null, sentTo: sent?.remittanceTo ?? null },
+      remittance: { ...remittanceEmail(g, run.payOn, company), sentAt: sent?.remittanceSentAt ?? null, sentTo: sent?.remittanceTo ?? null,
+        copies: run.remittanceCopies.filter(c => c.groupKey === g.key).map(c => ({ id: c.id, sentTo: c.sentTo, subject: c.subject, body: c.body, auto: c.auto, sentAt: c.sentAt })) },
       bank: g.supplierId ? banks.get(g.supplierId) ?? null : null, // account number masked
     };
   });
   const total = r2(run.items.reduce((s, it) => s + it.amount, 0));
-  const names = await prisma.user.findMany({ where: { id: { in: [run.approvedById, run.wiseById].filter((x): x is number => !!x) } }, select: { id: true, name: true } });
+  const names = await prisma.user.findMany({ where: { id: { in: [run.approvedById, run.wiseById, ...run.wiseFiles.map(w => w.madeById)].filter((x): x is number => !!x) } }, select: { id: true, name: true } });
   const nameOf = (id: number | null) => names.find(n => n.id === id)?.name ?? null;
   // Who'd hold up the Wise file (13 Dec 2026): new or changed bank details nobody has checked by phone yet
   const holds = groups.filter(g => g.bank?.needsCheck).map(g => g.party);
@@ -129,6 +133,7 @@ export async function loadRun(id: number) {
     id: run.id, number: run.number, code: runName(run), status: run.status, payOn: run.payOn, note: run.note, entity: run.entity, company,
     createdBy: run.createdBy?.name ?? null, createdAt: run.createdAt, paidAt: run.paidAt, paidBy: run.paidBy?.name ?? null,
     count: run.items.length, total, groups,
+    wiseFiles: run.wiseFiles.map(w => ({ id: w.id, fileName: w.fileName, payments: w.payments, total: w.total, madeAt: w.madeAt, madeBy: nameOf(w.madeById) })),
   };
 }
 

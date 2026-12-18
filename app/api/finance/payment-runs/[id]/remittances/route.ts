@@ -51,7 +51,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const sent: string[] = [], failed: { party: string; error: string }[] = [];
   for (const j of jobs) {
     try {
-      await sendRemittance(run, j.group, j.to, j.subject, j.body, me?.email ?? null);
+      await sendRemittance(run, j.group, j.to, j.subject, j.body, me?.email ?? null, false, who.userId);
       sent.push(j.group.party);
     } catch (e) {
       failed.push({ party: j.group.party, error: e instanceof Error ? e.message.slice(0, 200) : "email isn't set up" });

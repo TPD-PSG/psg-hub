@@ -80,6 +80,14 @@ export default () => run("supplier-bank-wise", async ({ db, users, login, result
     ok(r.status === 200 && (r.headers.get("content-type") ?? "").startsWith("text/csv") && (r.headers.get("content-disposition") ?? "").includes(`Wise payment run ${runNo}`), "then it downloads as a CSV named after the run");
     ok(rows.length === 4 && rows[0].startsWith("name,recipientEmail,"), "one payment per invoice, under Wise's header");
     ok(rows.includes("SB Test Timber Ltd,,SBT-1,,BUSINESS,source,120.00,GBP,GBP,112233,99887766") && rows.includes("SB Test Timber Ltd,,SBT-2,,BUSINESS,source,60.00,GBP,GBP,112233,99887766"), "a supplier with two invoices: two payments, each with its invoice number");
+    // A copy of each Wise file made is kept on the run (18 Dec 2026)
+    const kept = (await json(await a(`/api/finance/payment-runs/${runId}`))).wiseFiles ?? [];
+    ok(kept.length === 1 && kept[0].payments === 3 && kept[0].fileName.includes(runNo) && !JSON.stringify(kept).includes("99887766"), "a copy of the Wise file is kept on the run (the list shows no bank details)");
+    const logsBefore = await db.supplierBankChange.count({ where: { what: "exported" } });
+    ok(kept[0] && (await m(`/api/finance/payment-runs/${runId}/copies/${kept[0].id}?kind=wise`)).status === 403, "only Finance can open the copy");
+    const copyRes = kept[0] ? await a(`/api/finance/payment-runs/${runId}/copies/${kept[0].id}?kind=wise`) : null;
+    ok(copyRes?.status === 200 && (await copyRes.text()) === text, "the copy is the file exactly as it was made");
+    ok((await db.supplierBankChange.count({ where: { what: "exported" } })) > logsBefore, "opening the copy is logged on the suppliers' bank details");
     ok(rows.includes("Jo Painter,,SBP-1,,PERSON,source,12.00,GBP,GBP,010203,00112233"), "a person with one invoice: its number as the reference");
     r = await a(`/api/finance/suppliers/${s2.id}/bank`, { method: "DELETE" });
     ok(r.status === 200 && !(await db.supplierBank.findUnique({ where: { supplierId: s2.id } })) && !!(await db.supplierBankChange.findFirst({ where: { supplierId: s2.id, what: "removed" } })), "Finance can remove them, and that's logged too");

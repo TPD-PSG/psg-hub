@@ -104,6 +104,14 @@
   "summary": "PSG Apps now has a Dev schedule: apps down the side and weeks across, showing who gets the development time each week. A solid block is planned and a dashed block is pencilled in. Click a square to book a week, drag a block to move it, or close a whole week (a holiday, say). All apps shows this week's dev focus and the next PSG Hub freeze. From the same page you can set up a PSG Hub notice, such as \"emergency fixes only, 4–17 Jan\", with what still counts as an emergency. It shows as a band on Hub Home and the help pages for everyone from its start date, and posts to the Teams channels on its first day."
  },
  {
+  "key": "remittance-wise-copies",
+  "shippedAt": "2026-12-19T04:02:00.000Z",
+  "area": "finance",
+  "link": "/finance?tab=payruns",
+  "title": "Copies of sent remittances and Wise files kept",
+  "summary": "Every remittance sent to a supplier is now kept on its payment run: open the exact PDF they got, and see who it went to, the subject and message, and whether the Hub sent it by itself. A copy of each Wise file made is kept too, for Finance only, and each download is logged."
+ },
+ {
   "key": "remittance-bank-ref",
   "shippedAt": "2026-12-19T04:01:00.000Z",
   "area": "finance",

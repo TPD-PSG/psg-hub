@@ -11,9 +11,12 @@ import { londonToday } from "@/lib/today";
 type RunSummary = { id: number; number: number; code?: string; entityId?: number | null; wise?: boolean; held?: boolean; status: string; approved?: boolean; standing?: boolean; cutoffAt?: string | null; payOn: string; paidAt: string | null; entity: string | null; count: number; total: number; suppliers: number; remitted: number };
 type Line = RunLine & { due?: boolean; left?: number; paid?: boolean; status?: string };
 type Bank = { accountName: string; sortCode: string; masked: string; receiverType: string; changedAt: string; updatedBy: string | null; recent: boolean; needsCheck?: boolean };
-type Group = { key: string; supplierId: number | null; bank: Bank | null; party: string; email: string | null; total: number; lines: Line[]; remittance: { subject: string; body: string; sentAt: string | null; sentTo: string | null } };
+type Group = { key: string; supplierId: number | null; bank: Bank | null; party: string; email: string | null; total: number; lines: Line[]; remittance: { subject: string; body: string; sentAt: string | null; sentTo: string | null; copies?: RemitCopy[] } };
+// Kept copies (18 Dec 2026): what went to each supplier, and each Wise file made
+type RemitCopy = { id: number; sentTo: string; subject: string; body: string; auto: boolean; sentAt: string };
+type WiseCopy = { id: number; fileName: string; payments: number; total: number; madeAt: string; madeBy: string | null };
 type Run = { id: number; number: number; code?: string; status: string; payOn: string; note: string | null; entity: { id: number; name: string } | null; company: string; createdBy: string | null; paidAt: string | null; paidBy: string | null; count: number; total: number; groups: Group[];
-  approvedBy: string | null; approvedAt: string | null; wiseAt: string | null; wiseBy: string | null; holds: string[];
+  approvedBy: string | null; approvedAt: string | null; wiseAt: string | null; wiseBy: string | null; holds: string[]; wiseFiles?: WiseCopy[];
   remitDoneAt?: string | null; remitHeldAt?: string | null;
   standing?: boolean; cutoffAt?: string | null; waiting?: { id: number; party: string; reference: string | null; amount: number; queried: boolean }[] };
 /** "Wednesday 16 December, 12:00": a weekly run's cut-off (18 Dec 2026) */
@@ -361,7 +364,7 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
             {draft ? `${run.createdBy ? ` · made by ${run.createdBy}` : ""}${run.approvedAt ? ` · approved${run.approvedBy ? ` by ${run.approvedBy}` : ""}` : " · needs approving"}${run.wiseAt ? ` · Wise file made ${fmtDate(run.wiseAt)}` : ""}` : ` · paid${run.paidBy ? ` by ${run.paidBy}` : ""}${run.paidAt ? ` on ${fmtDate(run.paidAt)}` : ""}`}
           </p>
           {/* Automatic remittances (18 Dec 2026): 9am on the pay day, once the Wise file is made */}
-          {!run.remitDoneAt && (run.wiseAt || !draft) && new Date(run.payOn) >= new Date("2026-12-21") && (
+          {!run.remitDoneAt && (run.wiseAt || !draft) && new Date(run.payOn) >= new Date("2026-12-18") && (
             <p className="text-sm mt-1 flex flex-wrap items-center gap-2" style={{ color: run.remitHeldAt ? "#f59e0b" : "var(--psg-muted)" }}>
               {run.remitHeldAt
                 ? "Remittances held: the Hub won't mark this run paid or email the suppliers."
@@ -382,6 +385,19 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
         )}
       </div>
 
+      {!!run.wiseFiles?.length && (
+        <div className="text-xs space-y-1" style={muted} aria-label="Wise files made">
+          <span className="text-white font-semibold">Wise files made</span> (a copy of each, as it was downloaded; it has full bank details, so each download is logged)
+          <ul className="space-y-0.5">
+            {run.wiseFiles.map(w => (
+              <li key={w.id}>
+                <a href={`/api/finance/payment-runs/${run.id}/copies/${w.id}?kind=wise`} className="underline text-white">{w.fileName}</a>
+                {" "}· {w.payments} payment{w.payments === 1 ? "" : "s"}, {fmtMoney(w.total)} · {new Date(w.madeAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}{w.madeBy ? ` by ${w.madeBy}` : ""}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {draft && adding && run.entity && <AddToRun entityId={run.entity.id} payOn={run.payOn.slice(0, 10)} busy={busy} onAdd={ids => void addInvoices(ids)} />}
       {draft && missingBank > 0 && <p className="text-sm" style={{ color: "#fbbf24" }}>{missingBank} supplier{missingBank === 1 ? " needs" : "s need"} bank details before the Wise file can be made.</p>}
       {recentBank.length > 0 && <p className="text-sm" style={{ color: "#fbbf24" }}>Bank details changed in the last 14 days for {recentBank.join(", ")}. Ring them on a number you already had to check before paying.</p>}
@@ -463,6 +479,17 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
                     {g.remittance.sentAt ? `Sent ${fmtDate(g.remittance.sentAt)} to ${g.remittance.sentTo}` : g.email ? "Not sent yet" : "No email address on file"}
                   </span>
                 </label>
+                {!!g.remittance.copies?.length && (
+                  <ul className="text-xs space-y-1 pl-6" aria-label={`Copies of what went to ${g.party}`}>
+                    {g.remittance.copies.map(c => (
+                      <li key={c.id} style={muted}>
+                        <a href={`/api/finance/payment-runs/${run.id}/copies/${c.id}?kind=remittance`} target="_blank" rel="noreferrer" className="underline text-white">View sent remittance</a>
+                        {" "}· {new Date(c.sentAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })} to {c.sentTo}{c.auto ? " · sent by the Hub" : ""}
+                        <details className="inline-block ml-2"><summary className="cursor-pointer inline">the email</summary><div className="mt-1 whitespace-pre-wrap rounded border p-2" style={card}><strong className="text-white">{c.subject}</strong>{"\n\n"}{c.body}</div></details>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {m.send && (
                   <div className="space-y-2">
                     <label className="block text-xs" style={muted}>To<input className={inp} style={inpStyle} value={m.to} onChange={e => set({ to: e.target.value })} placeholder="accounts@supplier.co.uk" /></label>

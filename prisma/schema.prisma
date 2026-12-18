@@ -6093,8 +6093,47 @@ model PaymentRun {
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
   items       PaymentRunItem[]
+  remittanceCopies RemittanceCopy[]
+  wiseFiles        WiseFileCopy[]
 
   @@index([status])
+}
+
+// 18 Dec 2026 (Toby): a copy of every remittance that goes to a supplier (the PDF, who it went to, the
+// subject and message) and of every Wise file made, kept on the run. Tests to staff aren't kept.
+model RemittanceCopy {
+  id        Int        @id @default(autoincrement())
+  runId     Int
+  run       PaymentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  groupKey  String
+  party     String
+  sentTo    String
+  subject   String
+  body      String
+  fileName  String
+  fileKey   String?
+  fileData  String?
+  auto      Boolean    @default(false)
+  sentById  Int?
+  sentAt    DateTime   @default(now())
+
+  @@index([runId])
+}
+
+// The Wise file holds full bank account numbers: Finance editors only, and each download is logged
+model WiseFileCopy {
+  id        Int        @id @default(autoincrement())
+  runId     Int
+  run       PaymentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  fileName  String
+  fileKey   String?
+  fileData  String?
+  payments  Int
+  total     Float
+  madeById  Int?
+  madeAt    DateTime   @default(now())
+
+  @@index([runId])
 }
 
 model PaymentRunItem {

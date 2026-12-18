@@ -21,8 +21,8 @@ type Group = Run["groups"][number];
 
 /** Remittances go by themselves from 9am London on the pay day. */
 export const REMIT_HOUR = 9;
-/** Runs paying before this day never send by themselves (they were dealt with by hand before 18 Dec 2026). */
-export const AUTO_FROM = "2026-12-21";
+/** Runs paying before this day never send by themselves (Toby, 18 Dec 2026: from today's run on). */
+export const AUTO_FROM = "2026-12-18";
 
 const png = (buf: Buffer | null): LogoAsset => (buf && buf.length > 24 && buf.readUInt32BE(0) === 0x89504e47
   ? { dataUrl: `data:image/png;base64,${buf.toString("base64")}`, w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) } : null);
@@ -60,7 +60,7 @@ async function payer(entityId: number | null) {
 }
 
 /** Sends one supplier's remittance (PDF attached) and marks it sent. Throws if the email can't go. */
-export async function sendRemittance(run: Run, g: Group, to: string[], subject: string, body: string, replyTo?: string | null) {
+export async function sendRemittance(run: Run, g: Group, to: string[], subject: string, body: string, replyTo?: string | null, test = false) {
   const who = await payer(run.entity?.id ?? null);
   const invs = await prisma.companyInvoice.findMany({ where: { id: { in: g.lines.map(l => l.invoiceId) } }, select: { id: true, description: true, netAmount: true, vatAmount: true, supplier: { select: { address: true, accountRef: true } } } });
   const inv = (id: number) => invs.find(i => i.id === id);
@@ -86,6 +86,7 @@ export async function sendRemittance(run: Run, g: Group, to: string[], subject: 
       await sendEmail({ ...mail, replyTo: replyTo ?? finance ?? undefined });
     }
   }
+  if (test) return; // a test to a member of staff (18 Dec 2026): the supplier's remittance still counts as not sent
   await prisma.paymentRunItem.updateMany({ where: { runId: run.id, invoiceId: { in: g.lines.map(l => l.invoiceId) } }, data: { remittanceSentAt: new Date(), remittanceTo: to.join(", ").slice(0, 500) } });
 }
 
@@ -97,6 +98,12 @@ export function remitDue(r: { payOn: Date; status: string; approvedAt: Date | nu
   const today = londonDate(now);
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/London" }).format(now));
   return payDay < today || (payDay === today && hour >= REMIT_HOUR);
+}
+
+/** Straight after the Wise file is made or a run is marked paid (Toby, 18 Dec 2026: "should send straight away"):
+ *  if it's already due, it goes now rather than at the next hourly check. Never holds up the reply. */
+export function sendDueNow() {
+  setTimeout(() => { sendDueRemittances().catch(e => console.error("[remittances] send now", e instanceof Error ? e.message : e)); }, 2000);
 }
 
 /** The hourly job: marks Wise-scheduled runs paid on their pay day and sends their remittances. */

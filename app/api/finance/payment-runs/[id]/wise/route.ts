@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireFinanceEditor } from "@/lib/emailedInvoices";
 import { prisma } from "@/lib/prisma";
 import { loadRun } from "@/lib/paymentRuns";
+import { sendDueNow } from "@/lib/remittanceSend";
 import { banksFor, logBankLook } from "@/lib/supplierBank";
 import { buildWiseCsv, normSortCode, wisePayments, type ReceiverType } from "@/lib/wiseCsv";
 
@@ -31,6 +32,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   }));
   await logBankLook([...banks.keys()], who.userId, "exported", `Wise file for run ${run.code}${run.wiseAt ? " (made again)" : ""}`);
   await prisma.paymentRun.update({ where: { id: run.id }, data: { wiseAt: new Date(), wiseById: who.userId } });
+  if (!run.remitHeldAt) sendDueNow(); // on or after the pay day: paid and remittances straight away
   const name = `Wise payment run ${run.code} ${new Date(run.payOn).toISOString().slice(0, 10)}.csv`;
   return new NextResponse(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" } });
 }

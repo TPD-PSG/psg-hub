@@ -315,6 +315,11 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
     take(j.run); onChanged?.();
     if (j.skipped?.length) await alertDialog(`Already paid, so left off: ${j.skipped.join(", ")}`);
   }
+  async function testEmail() {
+    if (!run) return;
+    const j = await call(`/api/finance/payment-runs/${run.id}/remittances/test`, { method: "POST" });
+    if (j) await alertDialog(`Test sent to ${j.sentTo}: ${j.supplier}'s remittance, with the PDF, marked TEST. It hasn't gone to ${j.supplier}.`);
+  }
   async function hold(on: boolean) {
     if (!run) return;
     if (on && !(await confirmDialog("Hold this run's remittances? The Hub won't mark it paid or email the suppliers. Do this if a Wise payment failed or was cancelled.", { confirmLabel: "Hold them" }))) return;
@@ -361,6 +366,7 @@ function RunView({ id, onBack, onChanged }: { id: number; onBack: () => void; on
               <button type="button" disabled={busy} onClick={() => hold(!run.remitHeldAt)} className="text-xs underline" style={{ color: "#fff" }}>{run.remitHeldAt ? "Let them go" : "Hold remittances"}</button>
             </p>
           )}
+          {run.groups.length > 0 && <button type="button" disabled={busy} onClick={testEmail} className="text-xs underline mt-1" style={{ color: "var(--psg-muted)" }}>Email me a test remittance</button>}
         </div>
         {draft && (
           <div className="flex flex-wrap gap-2">

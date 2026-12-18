@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { NextRequest, NextResponse } from "next/server";
 import { requireFinanceEditor } from "@/lib/emailedInvoices";
 import { loadRun, markPaid } from "@/lib/paymentRuns";
+import { sendDueNow } from "@/lib/remittanceSend";
 
 export async function POST(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const who = await requireFinanceEditor();
@@ -15,5 +16,6 @@ export async function POST(_: NextRequest, { params }: { params: Promise<{ id: s
   if (run) { const lock = await closedBlock([run.payOn], who.admin); if (lock.error) return lock.error; }
   const r = await markPaid(id, who.userId);
   if ("error" in r) return NextResponse.json({ error: r.error }, { status: r.status });
+  sendDueNow(); // pay day reached: the remittances go now
   return NextResponse.json({ skipped: r.skipped, run: await loadRun(id) });
 }

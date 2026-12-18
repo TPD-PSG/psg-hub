@@ -3,6 +3,7 @@
 import { screenFeed } from "@/lib/tvScreen";
 import Link from "next/link";
 import TvView from "./TvView";
+import { liteScript } from "@/lib/tvLite";
 
 export const metadata = { title: "PSG Hub screen", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -21,5 +22,11 @@ export default async function TvPage({ params }: { params: Promise<{ token: stri
       </div>
     );
   }
-  return <TvView token={token} initial={feed} />;
+  return (
+    <>
+      <TvView token={token} initial={feed} />
+      {/* Old TV browsers that can't run the screen's app code: a plain script turns the pages instead (lib/tvLite.ts) */}
+      <script dangerouslySetInnerHTML={{ __html: liteScript({ secondsPerPage: feed.secondsPerPage, seasonal: feed.seasonal, seasonMode: feed.seasonMode, seasonIntensity: feed.seasonIntensity, today: new Date() }) }} />
+    </>
+  );
 }

@@ -46,6 +46,8 @@ export default function TvView({ token, initial }: { token: string; initial: Scr
     document.body.removeChild(d);
     if (!works) setNoFlexGap(true); // eslint-disable-line react-hooks/set-state-in-effect -- a one-off browser check
   }, []);
+  // The screen's app code is running: the plain backup script (lib/tvLite.ts) for old TV browsers stands down
+  useEffect(() => { (window as unknown as { __tvLive?: boolean }).__tvLive = true; }, []);
   // hub…/tv goes straight back to this screen next time (18 Dec 2026)
   useEffect(() => { try { localStorage.setItem("psg-tv-link", token); } catch { /* no storage: link again with a code */ } }, [token]);
 
@@ -108,8 +110,8 @@ export default function TvView({ token, initial }: { token: string; initial: Scr
         {noFlexGap && <style>{GAP_FALLBACK}</style>}
         {/* eslint-disable-next-line @next/next/no-img-element -- the screen's own logo route */}
         <img src={feed.look.logoUrl} alt={feed.look.company} style={{ ...ABOVE_SNOW, height: "10vh", width: "auto", opacity: 0.35, background: "#fff", padding: "1vh 1.5vh", borderRadius: 8 }} />
-        <div style={{ fontSize: "16vh", fontWeight: 200, fontVariantNumeric: "tabular-nums", color: "#8b93a3" }}>{time(now)}</div>
-        <div style={{ fontSize: "3vh" }}>{longDate(now)}</div>
+        <div data-tvtime="" style={{ fontSize: "16vh", fontWeight: 200, fontVariantNumeric: "tabular-nums", color: "#8b93a3" }}>{time(now)}</div>
+        <div data-tvdate="" style={{ fontSize: "3vh" }}>{longDate(now)}</div>
         {gone && <div style={{ fontSize: "2.2vh", color: "#f28b82" }}>This screen&apos;s link has been switched off</div>}
       </div>
     );
@@ -123,35 +125,40 @@ export default function TvView({ token, initial }: { token: string; initial: Scr
         {/* eslint-disable-next-line @next/next/no-img-element -- the screen's own logo route */}
         <img src={feed.look.logoUrl} alt={feed.look.company} style={{ ...ABOVE_SNOW, height: "6vh", width: "auto", background: "#fff", padding: "0.6vh 1vh", borderRadius: 6 }} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: "3.4vh", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{TV_PAGES.find(p => p.key === page)?.label ?? ""}</div>
+          <div data-tvlabel="" style={{ fontSize: "3.4vh", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{TV_PAGES.find(p => p.key === page)?.label ?? ""}</div>
           <div style={{ fontSize: "2vh", color: "rgba(255,255,255,0.65)" }}>{feed.name} · {feed.place}</div>
         </div>
         {/* The Welcome page has its own big clock, so the corner one steps aside there */}
-        {page !== "welcome" && <div style={{ textAlign: "right" }}>
-          <div style={{ fontSize: "6vh", fontWeight: 300, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{time(now)}</div>
-          <div style={{ fontSize: "2vh", color: "rgba(255,255,255,0.65)", marginTop: "0.6vh" }}>{longDate(now)}</div>
-        </div>}
+        <div data-tvcorner="" style={{ textAlign: "right", display: page === "welcome" ? "none" : undefined }}>
+          <div data-tvtime="" style={{ fontSize: "6vh", fontWeight: 300, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{time(now)}</div>
+          <div data-tvdate="" style={{ fontSize: "2vh", color: "rgba(255,255,255,0.65)", marginTop: "0.6vh" }}>{longDate(now)}</div>
+        </div>
       </header>
 
       <main style={{ flex: 1, minHeight: 0, padding: "4vh 3vw" }}>
-        {page === "welcome" && <Welcome feed={feed} now={now} />}
-        {page === "today" && <Today data={feed.data.today} />}
-        {page === "crew" && <Crew data={feed.data.crew} />}
-        {page === "builds" && <Builds data={feed.data.builds} />}
-        {page === "yard" && <Yard data={feed.data.yard} />}
-        {page === "announcements" && <Announcement data={feed.data.announcement} />}
-        {page === "hs" && <Hs data={feed.data.hs} />}
-        {page === "whatsnew" && <WhatsNew data={feed.data.whatsnew} />}
-        {page === "needs" && <Needs data={feed.data.needs} />}
-        {page === "money" && <Money data={feed.data.money} />}
-        {page === "apps" && <Apps data={feed.data.apps} />}
+        {/* Every page is drawn, only this one shown: an old TV browser's backup script (lib/tvLite.ts) can then turn them over */}
+        {pages.map(k => (
+          <div key={k} data-tvpage={k} data-tvname={TV_PAGES.find(p => p.key === k)?.label ?? ""} style={{ height: "100%", display: k === page ? undefined : "none" }}>
+            {k === "welcome" && <Welcome feed={feed} now={now} />}
+            {k === "today" && <Today data={feed.data.today} />}
+            {k === "crew" && <Crew data={feed.data.crew} />}
+            {k === "builds" && <Builds data={feed.data.builds} />}
+            {k === "yard" && <Yard data={feed.data.yard} />}
+            {k === "announcements" && <Announcement data={feed.data.announcement} />}
+            {k === "hs" && <Hs data={feed.data.hs} />}
+            {k === "whatsnew" && <WhatsNew data={feed.data.whatsnew} />}
+            {k === "needs" && <Needs data={feed.data.needs} />}
+            {k === "money" && <Money data={feed.data.money} />}
+            {k === "apps" && <Apps data={feed.data.apps} />}
+          </div>
+        ))}
       </main>
 
       {/* Bottom strip: which page of how many, when it last updated, any lost connection */}
       <footer data-g="row" style={{ display: "flex", alignItems: "center", gap: "2vw", ["--g" as string]: "2vw", padding: "1.6vh 3vw", fontSize: "1.8vh", color: "rgba(255,255,255,0.55)", borderTop: "1px solid rgba(255,255,255,0.08)" }}>
         {pages.length > 1 && (
           <div data-g="row" style={{ display: "flex", gap: "0.8vh", ["--g" as string]: "0.8vh" }}>
-            {pages.map((p, i) => <span key={p} style={{ width: "1.2vh", height: "1.2vh", borderRadius: 999, background: i === index % pages.length ? "#fff" : "rgba(255,255,255,0.25)" }} />)}
+            {pages.map((p, i) => <span key={p} data-tvdot="" style={{ width: "1.2vh", height: "1.2vh", borderRadius: 999, background: i === index % pages.length ? "#fff" : "rgba(255,255,255,0.25)" }} />)}
           </div>
         )}
         <div style={{ flex: 1 }} />
@@ -174,8 +181,8 @@ function Welcome({ feed, now }: { feed: ScreenFeed; now: Date }) {
       {/* eslint-disable-next-line @next/next/no-img-element -- the screen's own logo route */}
       <img src={feed.look.logoUrl} alt={feed.look.company} style={{ ...ABOVE_SNOW, height: "18vh", width: "auto", background: "#fff", padding: "2vh 3vh", borderRadius: 14 }} />
       <div style={{ fontSize: "7vh", fontWeight: 700 }}>{hello}</div>
-      <div style={{ fontSize: "20vh", fontWeight: 200, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{time(now)}</div>
-      <div style={{ fontSize: "4vh", color: "rgba(255,255,255,0.75)" }}>{longDate(now)}</div>
+      <div data-tvtime="" style={{ fontSize: "20vh", fontWeight: 200, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{time(now)}</div>
+      <div data-tvdate="" style={{ fontSize: "4vh", color: "rgba(255,255,255,0.75)" }}>{longDate(now)}</div>
     </div>
   );
 }

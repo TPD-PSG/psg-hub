@@ -52,7 +52,9 @@ async function payer(entityId: number | null) {
   return {
     sig, logo,
     from: tws
-      ? { name: p?.legalName || e?.name || "The Workshop Stoke", shortName: e?.shortName ?? "TWS", address: e?.address || p?.registeredAddress || null, companyNumber: p?.companyNumber ?? null, vatNumber: p?.vatNumber ?? null, email: "twsfinance@workshop-stoke.co.uk", phone: p?.phone || from.phone }
+      // TWS's own details from its company profile; until they're typed in, its name and address as the Hub's
+      // recruitment emails give them (company number and VAT number only from the profile: never guessed)
+      ? { name: p?.legalName || "The Workshop Stoke Limited", shortName: e?.shortName ?? "TWS", address: e?.address || p?.registeredAddress || "Unit 2\nCockshute Industrial Estate\nStoke on Trent\nST4 7AW", companyNumber: p?.companyNumber ?? null, vatNumber: p?.vatNumber ?? null, email: "twsfinance@workshop-stoke.co.uk", phone: p?.phone || from.phone }
       : { name: p?.legalName || from.name, shortName: e?.shortName ?? "PSG", address: from.address, companyNumber: p?.companyNumber || from.companyNumber || "15942797", vatNumber: from.vatNumber, email: process.env.FINANCE_INVOICES_MAILBOX?.trim() || from.email, phone: from.phone },
   };
 }

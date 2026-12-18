@@ -58,10 +58,12 @@ export default function TvView({ token, initial }: { token: string; initial: Scr
       if (r?.status === 404) { setGone(true); return; }
       const j = r?.ok ? await r.json().catch(() => null) : null;
       if (!j) { setLost(true); return; }
+      // A new Hub version has gone live: load it now rather than waiting for the nightly reload (18 Dec 2026)
+      if (j.version && initial.version && j.version !== initial.version) { location.reload(); return; }
       setLost(false); setGone(false); setFeed(j);
     }, REFRESH_MS);
     return () => clearInterval(t);
-  }, [token]);
+  }, [token, initial.version]);
 
   // A full reload once a night (after 3am, London), so a new Hub version reaches the screen
   useEffect(() => {

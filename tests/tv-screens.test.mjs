@@ -143,6 +143,7 @@ export default () => run("tv-screens", async ({ db, users, login, anon, results 
       await db.complianceItem.delete({ where: { id: comp.id } }).catch(() => null);
       await db.releaseNote.deleteMany({ where: { id: { in: notes.map(n => n.id) } } });
     }
+    ok(typeof (await (await anon(`/api/tv/${fresh}`)).json()).version === "string", "the feed says which Hub version sent it, so a screen reloads itself after an update");
     // Seasonal effects per screen (14 Dec 2026): all the time, now and then (default), or off
     let f8 = await (await anon(`/api/tv/${fresh}`)).json();
     ok(f8.seasonal === "limited" && "seasonMode" in f8, "a screen has seasonal effects now and then unless it's set otherwise, with the Hub's season in its feed");

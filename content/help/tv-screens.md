@@ -27,7 +27,7 @@ Go to **Admin → TV screens** and press **Set up a screen**.
 - **Allow money on this screen**: only offered for PSG London and PSG Stoke. See *Money* below.
 - **People who look after this screen**: they can put up announcements and change its pages (see below).
 
-Then put it on the TV. The easy way: in the TV's web browser, go to **hub.production-solutions.group/tv**. The TV shows a six-character code. In the Hub, press **Link a TV** on the screen, type the code, and the TV shows the screen within a few seconds. The TV remembers it, so typing hub.production-solutions.group/tv again goes straight back to its screen. (You can still press **Copy link** and open the long link instead.) Make it full screen and leave it there. The screen fetches fresh information every 5 minutes, and reloads itself overnight so it always has the newest Hub.
+Then put it on the TV. The easy way: in the TV's web browser, go to **hub.production-solutions.group/tv**. The TV shows a six-character code. In the Hub, press **Link a TV** on the screen, type the code, and the TV shows the screen within a few seconds. The TV remembers it, so typing hub.production-solutions.group/tv again goes straight back to its screen. (You can still press **Copy link** and open the long link instead.) Make it full screen and leave it there. The screen fetches fresh information every 5 minutes, and reloads itself within 5 minutes whenever the Hub is updated, so you never need to refresh a TV.
 
 The list in Admin says when each screen was last on. If one says it hasn't been seen for a while, check the TV is on and connected.
 

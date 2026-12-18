@@ -48,6 +48,9 @@ async function hubSeason() {
   return { seasonMode: v("seasonal_mode"), seasonIntensity: v("seasonal_intensity") };
 }
 
+/** This Hub version: the deployed commit on Railway, else when this server started (each deploy starts a new one). */
+const HUB_VERSION = process.env.RAILWAY_GIT_COMMIT_SHA || process.env.RAILWAY_DEPLOYMENT_ID || `boot-${Date.now()}`;
+
 export async function screenFeed(token: string, now = new Date()) {
   if (!validScreenToken(token)) return null;
   const s = await prisma.tvScreen.findUnique({ where: { token } });
@@ -98,6 +101,8 @@ export async function screenFeed(token: string, now = new Date()) {
     },
     pages: shown.length ? shown : ["welcome"],
     at: now.toISOString(),
+    // Which Hub version sent this: a screen that sees it change reloads itself
+    version: HUB_VERSION,
   };
 }
 export type ScreenFeed = NonNullable<Awaited<ReturnType<typeof screenFeed>>>;

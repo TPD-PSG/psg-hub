@@ -48,10 +48,10 @@ export function buildRemittancePDF(d: RemittancePdfData, logo?: LogoAsset, fonts
   // "Bank Ref" (18 Dec 2026): what each payment arrives under on their statement, as the Wise file sends it
   const withRef = !!d.bankRefs?.length;
   const cols = withRef
-    ? [{ k: "Inv. Date", x: TX, a: "l" }, { k: "Invoice No.", x: 36, a: "l" }, { k: "Bank Ref", x: 66, a: "l" }, { k: "Details", x: 100, a: "l" }, { k: "Invoice Total", x: 168, a: "r" }, { k: "Paid", x: 195, a: "r" }]
+    ? [{ k: "Inv. Date", x: TX, a: "l" }, { k: "Invoice No.", x: 39, a: "l" }, { k: "Bank Ref", x: 69, a: "l" }, { k: "Details", x: 106, a: "l" }, { k: "Invoice Total", x: 172, a: "r" }, { k: "Paid", x: 195, a: "r" }]
     : [{ k: "Inv. Date", x: TX, a: "l" }, { k: "Invoice No.", x: 38, a: "l" }, { k: "Details", x: 66, a: "l" }, { k: "Invoice Total", x: 168, a: "r" }, { k: "Paid", x: 195, a: "r" }];
   const dc = withRef ? 3 : 2, tc = dc + 1, pc = dc + 2;
-  const detailsWidth = 168 - 28 - cols[dc].x;
+  const detailsWidth = cols[tc].x - 26 - cols[dc].x;
   const noWidth = cols[2].x - cols[1].x - 2;
 
   function header(page: number) {
@@ -74,8 +74,7 @@ export function buildRemittancePDF(d: RemittancePdfData, logo?: LogoAsset, fonts
 
     const facts: [string, string][] = [
       ["Payment Date", day(d.payOn)],
-      // The reference on their bank statement; our run code is kept as "Our Ref" (18 Dec 2026)
-      ["Payment Ref", !d.bankRefs?.length ? d.runRef : d.bankRefs.length === 1 ? d.bankRefs[0] : "See Bank Ref below"],
+      // Each payment's bank reference is in the Bank Ref column, so no Payment Ref here (Toby, 18 Dec 2026)
       ["Our Ref", d.runRef],
       ["Paid By", "Bank transfer"],
       ["Amount Paid", `£${num(total)}`],

@@ -109,7 +109,7 @@
   "area": "finance",
   "link": "/finance?tab=payruns",
   "title": "Remittances show the reference on the supplier's bank statement",
-  "summary": "Remittance PDFs now give the Payment Ref the money arrives under in the supplier's bank (the invoice number, as sent to Wise), with a Bank Ref for each invoice. The run's own code (such as TWS 3) is shown as Our Ref."
+  "summary": "Remittance PDFs now show a Bank Ref for each invoice: the reference the money arrives under in the supplier's bank, exactly as sent to Wise. The run's own code (such as TWS 3) is shown as Our Ref."
  },
  {
   "key": "runs-move-next-week",

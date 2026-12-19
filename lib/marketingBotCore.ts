@@ -92,8 +92,11 @@ export function creditText(assets: OfferedAsset[]): string {
  * (or that belong to another show), too many posts, times outside the week.
  */
 export function cleanDrafts(raw: unknown, ctx: { weekStart: string; channels: string[]; sources: Source[]; assets: OfferedAsset[] }): CleanDraft[] {
-  const list = raw && typeof raw === "object" && Array.isArray((raw as { posts?: unknown }).posts) ? (raw as { posts: RawDraft[] }).posts : [];
   const byKey = new Map(ctx.sources.map(s => [s.key, s]));
+  // Posts for briefs and sent-back items are kept first, so the brand's limit never drops them
+  const mustDo = (d: RawDraft) => { const t = typeof d.source === "string" ? byKey.get(d.source)?.type : undefined; return t === "brief" || t === "sent_back"; };
+  const all = raw && typeof raw === "object" && Array.isArray((raw as { posts?: unknown }).posts) ? (raw as { posts: RawDraft[] }).posts : [];
+  const list = [...all.filter(mustDo), ...all.filter(d => !mustDo(d))];
   const assets = new Map(ctx.assets.map(a => [a.id, a]));
   const perSource = new Map<string, number>();
   const out: CleanDraft[] = [];
@@ -156,8 +159,8 @@ Rules you must follow:
 - Write in the brand's voice and follow its guidance.
 - Use only the channels listed for the brand, and suit each post to its channel (LinkedIn: professional, a few short paragraphs; Instagram: shorter, a few relevant hashtags; Facebook: friendly, short; Google Business Profile: plain and local; blog: a short draft with a headline).
 - Attach pictures only from the offered list for that item, and only when they fit. Never describe a picture you were not offered.
-- For an item sent back, rewrite it using the approver's note.
-- For a brief, do what the brief asks within these rules.
+- Briefs and sent-back items come first. Every brief gets at least one post, and the post must do exactly what the brief asks: its subject, angle, tone, length, call to action and channel if it names one. The brief's own words are facts you may use. Don't swap a brief's subject for another item, and don't water it down into a generic post.
+- For an item sent back, rewrite it the way the approver's note asks; the note may ask for a different post altogether.
 - Not every item needs a post on every channel. Up to ${MAX_PER_SOURCE} posts per item; spread them over the week at sensible UK times.
 - No emojis unless the brand guidance asks for them.`;
 
@@ -168,14 +171,25 @@ export function botPrompt(brand: { name: string; voice: string | null; guidance:
   if (brand.guidance?.trim()) lines.push(`Guidance: ${brand.guidance.trim()}`);
   lines.push(`Channels: ${brand.channels.join(", ")}`);
   lines.push(`Week: ${weekLabel(weekStart)} (day 0 is Monday ${weekStart})`);
-  lines.push("");
-  lines.push("Items to draft posts for:");
-  for (const s of sources) {
+  // Briefs and sent-back posts first, marked as must-dos, so they aren't lost among Hub items
+  const must = sources.filter(s => s.type === "brief" || s.type === "sent_back");
+  const rest = sources.filter(s => s.type !== "brief" && s.type !== "sent_back");
+  const item = (s: Source) => {
     const pics = assets.filter(a => a.productionId == null || a.productionId === s.productionId);
     lines.push(`- key: ${s.key}`);
     lines.push(`  what: ${SOURCE_LABEL[s.type] ?? s.type}: ${s.label}`);
     lines.push(`  facts: ${s.facts.replace(/\n+/g, " ")}`);
     if (pics.length) lines.push(`  pictures: ${pics.slice(0, 12).map(a => `#${a.id} "${a.title}"`).join(", ")}`);
+  };
+  if (must.length) {
+    lines.push("");
+    lines.push("MUST DO FIRST: briefs from the team and posts sent back by the approver. Write a post for every one of these, doing exactly what it asks:");
+    must.forEach(item);
+  }
+  if (rest.length) {
+    lines.push("");
+    lines.push(must.length ? "Then, if there's room, other things from the Hub worth a post:" : "Items to draft posts for:");
+    rest.forEach(item);
   }
   if (history.length) {
     lines.push("");

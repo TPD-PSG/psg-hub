@@ -56,6 +56,12 @@ export default () => run("marketing-reject", async ({ db, users, login, results 
     ok(p.status === "sent_back" && p.sentBackNote === "Make it about the get-in", "and the post stays sent back with the note, for the weekly run");
     ok((await db.marketingAudit.count({ where: { postId: noChannel.id, action: "sent_back" } })) === 1, "the send-back is recorded");
 
+    // A post already sent back (from the Approvals bar) can be redrafted now with a new note
+    r = await rej(a, noChannel.id, { redraft: true, note: "Thank the crew instead" });
+    p = await db.marketingPost.findUnique({ where: { id: noChannel.id } });
+    ok(r.status === 502 && p.status === "sent_back" && p.sentBackNote === "Thank the crew instead", "a sent-back post can be redrafted again with a new note");
+    ok((await rej(a, noChannel.id, { redraft: false })).status === 409, "but 'just reject' is only for posts still waiting or scheduled");
+
     // The named approver can reject their own brand's post
     r = await rej(m, t1.id, { redraft: false });
     ok(r.status === 200 && (await db.marketingPost.findUnique({ where: { id: t1.id } })).status === "cancelled", "the named approver rejects their brand's post");

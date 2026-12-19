@@ -114,12 +114,14 @@ export async function findSources(now = new Date()): Promise<Source[]> {
   // Briefs not yet drafted, and posts the approver sent back
   const briefs = await prisma.marketingBrief.findMany({ where: { usedAt: null }, select: { id: true, text: true, brandId: true, productionId: true, createdAt: true, createdBy: { select: { name: true } } }, orderBy: { id: "asc" } });
   for (const b of briefs) {
-    fresh.push({ key: `brief:${b.id}`, type: "brief", id: b.id, label: b.text.slice(0, 60), brandId: b.brandId ?? brands[0]?.id ?? null, productionId: b.productionId, when: iso(b.createdAt), facts: `Brief from ${b.createdBy?.name ?? "the team"}: ${b.text}` });
+    fresh.push({ key: `brief:${b.id}`, type: "brief", id: b.id, label: b.text.slice(0, 60), brandId: b.brandId ?? brands[0]?.id ?? null, productionId: b.productionId, when: iso(b.createdAt), facts: briefFacts(b.createdBy?.name, b.text) });
   }
   const back = await prisma.marketingPost.findMany({ where: { status: "sent_back" }, select: SENT_BACK_SELECT });
   for (const p of back) fresh.push(sentBackSource(p));
   return fresh.sort((a, b) => b.when.localeCompare(a.when));
 }
+
+const briefFacts = (who: string | null | undefined, text: string) => `Brief from ${who ?? "the team"} (do exactly what it asks): ${text}`;
 
 const SENT_BACK_SELECT = { id: true, title: true, caption: true, channel: true, brandId: true, productionId: true, sentBackNote: true, updatedAt: true } as const;
 type SentBackRow = { id: number; title: string; caption: string | null; channel: string | null; brandId: number | null; productionId: number | null; sentBackNote: string | null; updatedAt: Date };
@@ -224,6 +226,62 @@ export async function buildBatch(weekStart: string, opts: { userId?: number | nu
   }
   await prisma.marketingBatch.update({ where: { id: batch.id }, data: { builtAt: now, error: errors.length ? errors.join("\n").slice(0, 2000) : null } });
   return result;
+}
+
+export type BriefDraftResult = { ok: true; posts: number; batchId: number; weekStart: string } | { ok: false; error: string };
+
+/**
+ * Draft one brief straight away (19 Dec 2026), instead of waiting for Thursday. Its posts go into
+ * next week's batch to be approved like any other. If the bot fails, the brief stays waiting and
+ * Thursday's run drafts it.
+ */
+export async function draftBriefNow(briefId: number, opts: { now?: Date; draft?: Drafter } = {}): Promise<BriefDraftResult> {
+  const now = opts.now ?? new Date();
+  const draft = opts.draft ?? claudeDrafter;
+  const b = await prisma.marketingBrief.findUnique({ where: { id: briefId }, select: { id: true, text: true, brandId: true, productionId: true, usedAt: true, createdAt: true, createdBy: { select: { name: true } } } });
+  if (!b || b.usedAt) return { ok: false, error: "This brief has already been drafted" };
+  const brands = await activeBrands();
+  const brand = brands.find(x => x.id === b.brandId) ?? (b.brandId == null ? brands[0] : undefined);
+  if (!brand) return { ok: false, error: "The brief's brand isn't active, so the bot can't draft it" };
+  const channels = brand.channels.map(c => c.platform).filter(c => c !== "google_ads");
+  if (!channels.length) return { ok: false, error: `${brand.name} has no channels set up, so there's nowhere to draft it for` };
+  const weekStart = nextWeekStart(now);
+  const src: Source = { key: `brief:${b.id}`, type: "brief", id: b.id, label: b.text.slice(0, 60), brandId: brand.id, productionId: b.productionId, when: b.createdAt.toISOString(), facts: briefFacts(b.createdBy?.name, b.text) };
+  const assets: OfferedAsset[] = await prisma.marketingAsset.findMany({
+    where: { rights: "cleared", kind: { not: "video" }, OR: [{ brandId: brand.id, productionId: null }, ...(b.productionId ? [{ productionId: b.productionId }] : [])] },
+    select: { id: true, title: true, needsCredit: true, creditLine: true, productionId: true },
+    orderBy: { id: "desc" }, take: 60,
+  });
+  const history = (await prisma.marketingPost.findMany({ where: { brandId: brand.id, status: { in: ["posted", "scheduled", "approved"] } }, select: { caption: true }, orderBy: { id: "desc" }, take: 10 })).map(p => p.caption ?? "").filter(Boolean);
+  const campaigns = (await campaignsBetween(weekStart, addDaysYmd(weekStart, 6))).filter(c => c.brandIds.includes(brand.id));
+  let drafts;
+  try {
+    const raw = await draft(BOT_SYSTEM, botPrompt({ ...brand, channels }, weekStart, [src], assets, history, campaignLines(campaigns)));
+    drafts = cleanDrafts(raw, { weekStart, channels, sources: [src], assets });
+  } catch (e) {
+    return { ok: false, error: `The bot couldn't draft it just now (${e instanceof Error ? e.message : String(e)}). It's saved and will be drafted on Thursday.` };
+  }
+  if (!drafts.length) return { ok: false, error: "The bot didn't come back with a usable post. The brief is saved and will be drafted on Thursday." };
+  const batch = await prisma.marketingBatch.upsert({ where: { weekStart }, create: { weekStart }, update: {} });
+  const taken = await prisma.$transaction(async tx => {
+    // Only once, even if Thursday's run or a second press got there first
+    const n = await tx.marketingBrief.updateMany({ where: { id: b.id, usedAt: null }, data: { usedAt: now, batchId: batch.id } });
+    if (!n.count) return false;
+    for (const d of drafts) {
+      await tx.marketingPost.create({
+        data: {
+          title: d.title, caption: d.caption, channel: d.channel, status: "in_batch", scheduledAt: d.scheduledAt, brandId: brand.id, productionId: b.productionId,
+          batchId: batch.id, byBot: true, sourceType: "brief", sourceId: b.id, sourceLabel: src.label, notes: d.notes,
+          campaignId: matchCampaign(campaigns, { brandId: brand.id, channel: d.channel, day: ukDay(d.scheduledAt) }),
+          assets: { create: d.assetIds.map(assetId => ({ assetId })) },
+        },
+      });
+    }
+    await tx.marketingBatch.update({ where: { id: batch.id }, data: { approvedAt: null, approvedById: null } });
+    return true;
+  });
+  if (!taken) return { ok: false, error: "This brief has already been drafted" };
+  return { ok: true, posts: drafts.length, batchId: batch.id, weekStart };
 }
 
 export type RedraftResult = { ok: true; title: string } | { ok: false; error: string };

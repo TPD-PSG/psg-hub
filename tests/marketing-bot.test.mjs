@@ -35,7 +35,8 @@ export default () => run("marketing-bot", async ({ db, users, login, results }) 
     ...Array.from({ length: 5 }, (_, i) => ({ source: "show_closed:1", channel: "instagram", caption: `extra ${i}` })),
   ];
   const clean = cleanDrafts({ posts }, { weekStart: "2026-12-14", channels: ["linkedin", "instagram"], sources, assets });
-  const first = clean[0];
+  const first = clean.find(c => c.sourceKey === "show_closed:1" && c.channel === "linkedin");
+  ok(clean[0]?.sourceKey === "brief:2", "posts for briefs come first, so the brand's limit never drops them");
   ok(first?.assetIds.join() === "10,12", "only offered pictures from the same show (or the brand's own) are kept");
   ok(first?.caption.endsWith("Set design: A. Designer"), "the designer credit is added by code");
   ok(first?.notes === "Ask first", "the approver's reminder goes on the post");
@@ -47,6 +48,7 @@ export default () => run("marketing-bot", async ({ db, users, login, results }) 
   ok(creditText([assets[0], assets[0]]) === "Set design: A. Designer", "a credit appears once");
   const prompt = botPrompt({ name: "PSG", voice: "Direct", guidance: null, channels: ["linkedin"] }, "2026-12-14", sources, assets, []);
   ok(prompt.includes("show_closed:1") && prompt.includes("#10") && !prompt.includes("#11"), "the bot is offered only that show's pictures");
+  ok(prompt.indexOf("brief:2") < prompt.indexOf("show_closed:1") && prompt.includes("MUST DO FIRST"), "briefs are listed first, as must-dos");
   const mail = batchEmail({ weekStart: "2026-12-14", link: "https://x.test/m", brands: [{ name: "<b>PSG</b>", posts: 3 }] });
   ok(mail.subject.includes("3 posts") && mail.html.includes("&lt;b&gt;PSG") && !mail.html.includes("<b>PSG"), "the Friday email counts the posts and escapes names");
 

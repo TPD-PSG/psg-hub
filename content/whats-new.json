@@ -1,5 +1,14 @@
 [
   {
+    "key": "marketing-briefs-now",
+    "shippedAt": "2026-12-19",
+    "area": "business",
+    "access": "module:marketing",
+    "link": "/marketing?tab=overview",
+    "title": "Marketing: the bot now follows your briefs, and drafts them straight away",
+    "summary": "The marketing bot now treats your briefs as must-dos: every brief gets a post that does exactly what you wrote, before anything else the Hub found. In Brief the bot, press Draft it now and the posts appear in next week's batch for you to approve; Save for Thursday leaves it for the weekly run. On Approvals, Redraft unticked now has the bot rewrite the unticked posts straight away from your note."
+  },
+  {
     "key": "events-public-info",
     "shippedAt": "2026-12-19",
     "area": "productions",

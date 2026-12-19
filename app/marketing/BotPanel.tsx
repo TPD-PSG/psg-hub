@@ -69,7 +69,8 @@ export function IdeasAndBriefs() {
   const [text, setText] = useState("");
   const [brandId, setBrandId] = useState("");
   const [err, setErr] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState<"now" | "later" | null>(null);
+  const [done, setDone] = useState<{ text: string; batchId?: number } | null>(null);
 
   const load = useCallback(() => {
     fetch("/api/marketing/ideas").then(r => (r.ok ? r.json() : [])).then(setIdeas).catch(() => setIdeas([]));
@@ -80,12 +81,17 @@ export function IdeasAndBriefs() {
     fetch("/api/marketing/brands").then(r => (r.ok ? r.json() : null)).then((x: { brands?: BrandOpt[] } | null) => { const live = (x?.brands ?? []).filter(b => b.active); setBrands(live); if (live[0]) setBrandId(String(live[0].id)); }).catch(() => {});
   }, []);
 
-  const add = async () => {
-    setErr(null); setSaving(true);
-    const r = await fetch("/api/marketing/briefs", { method: "POST", body: JSON.stringify({ text, brandId: brandId || null }) });
-    setSaving(false);
-    if (!r.ok) { setErr((await r.json().catch(() => ({}))).error ?? "Couldn't save the brief"); return; }
+  // Draft it now (19 Dec 2026): the bot writes the brief's posts straight away into next week's batch
+  const add = async (now: boolean) => {
+    setErr(null); setDone(null); setSaving(now ? "now" : "later");
+    const r = await fetch("/api/marketing/briefs", { method: "POST", body: JSON.stringify({ text, brandId: brandId || null, draftNow: now }) });
+    setSaving(null);
+    const x = await r.json().catch(() => ({})) as { error?: string; drafted?: { posts: number; batchId: number } | null };
+    if (!r.ok) { setErr(x.error ?? "Couldn't save the brief"); return; }
     setText("");
+    if (!now) setDone({ text: "Saved. The bot will draft it on Thursday." });
+    else if (x.drafted) setDone({ text: `Drafted ${x.drafted.posts} post${x.drafted.posts === 1 ? "" : "s"} into next week's batch.`, batchId: x.drafted.batchId });
+    else setErr(x.error ?? "The bot couldn't draft it now. It's saved for Thursday.");
     load();
   };
   const remove = async (id: number) => {
@@ -113,15 +119,17 @@ export function IdeasAndBriefs() {
 
       <div className="border p-5 space-y-3" style={card}>
         <h3 className="font-semibold text-white">Brief the bot</h3>
-        <p className="text-xs" style={muted}>Tell it what you&apos;d like posted and it&apos;ll draft it in the next batch. It uses only what you write and what&apos;s in the Hub; it never makes up facts.</p>
+        <p className="text-xs" style={muted}>Tell it what you&apos;d like posted, and it drafts it straight away into next week&apos;s batch for you to approve. It does what you write and uses only what you write and what&apos;s in the Hub; it never makes up facts.</p>
         <textarea value={text} onChange={e => setText(e.target.value)} rows={3} className={inp} style={inpStyle} placeholder="e.g. Post about the new paint shop at the Stoke workshop, with photos from the library" aria-label="Brief" />
         <div className="flex flex-wrap gap-2 items-center">
           <select value={brandId} onChange={e => setBrandId(e.target.value)} className="rounded px-3 py-2 text-sm text-white border" style={inpStyle} aria-label="Brand">
             {brands.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
-          <button onClick={add} disabled={saving || !text.trim()} className="text-sm px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50">Add brief</button>
+          <button onClick={() => add(true)} disabled={!!saving || !text.trim()} className="text-sm px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50">{saving === "now" ? "Drafting…" : "Draft it now"}</button>
+          <button onClick={() => add(false)} disabled={!!saving || !text.trim()} className="text-sm px-3 py-2 border disabled:opacity-50" style={{ borderColor: "var(--psg-card-border)", color: "var(--psg-muted)" }}>{saving === "later" ? "Saving…" : "Save for Thursday"}</button>
         </div>
         {err && <p className="text-xs" style={{ color: "#fca5a5" }}>{err}</p>}
+        {done && <p className="text-xs" style={{ color: "#86efac" }}>{done.text}{done.batchId ? <> <a href={`/marketing?tab=approvals&batch=${done.batchId}`} className="underline">Open it in Approvals</a></> : null}</p>}
         {briefs.length > 0 && (
           <ul className="space-y-2 pt-1">
             {briefs.map(b => (

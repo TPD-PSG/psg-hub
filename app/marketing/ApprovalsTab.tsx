@@ -69,7 +69,20 @@ export default function ApprovalsTab({ initialBatch }: { initialBatch: number | 
     const x = await r.json().catch(() => ({}));
     setBusy(false);
     if (!r.ok) { setMsg({ ok: false, text: x.error ?? "Couldn't save" }); return; }
-    setMsg({ ok: true, text: [x.approved ? `${x.approved} scheduled` : null, x.sentBack ? `${x.sentBack} sent back to the bot` : null, x.briefs ? `${x.briefs} website brief${x.briefs === 1 ? "" : "s"} made` : null].filter(Boolean).join(", ") + "." });
+    const done = [x.approved ? `${x.approved} scheduled` : null, x.briefs ? `${x.briefs} website brief${x.briefs === 1 ? "" : "s"} made` : null].filter(Boolean);
+    // The unticked ones are redrafted straight away from the note, all at once (19 Dec 2026)
+    const back = body.sendBack;
+    if (back.length) {
+      setBusy(true);
+      setMsg({ ok: true, text: [...done, `the bot is redrafting ${back.length} post${back.length === 1 ? "" : "s"} now…`].join(", ") });
+      load(d.id);
+      const res = await Promise.all(back.map(id => fetch(`/api/marketing/${id}/reject`, { method: "POST", body: JSON.stringify({ note, redraft: true }) }).then(r => r.ok).catch(() => false)));
+      setBusy(false);
+      const good = res.filter(Boolean).length;
+      done.push(`${good} redrafted${good ? ": check them and tick to approve" : ""}`);
+      if (good < back.length) done.push(`${back.length - good} couldn't be redrafted now and will be in the weekly run`);
+      setMsg({ ok: good === back.length, text: done.join(", ") + "." });
+    } else setMsg({ ok: true, text: done.join(", ") + "." });
     setNote("");
     load(d.id);
   };
@@ -176,9 +189,9 @@ export default function ApprovalsTab({ initialBatch }: { initialBatch: number | 
         <div className="sticky bottom-0 z-30 border" style={{ backgroundColor: "var(--psg-blue)", borderColor: "rgba(255,255,255,0.2)" }}>
           <div className="px-4 py-3 flex flex-wrap items-center gap-3">
             <div className="text-sm text-white"><b>{ticked.size} of {mine.length}</b> selected · each goes out at its set time</div>
-            {unticked.length > 0 && <input value={note} onChange={e => setNote(e.target.value)} className={`${inp} flex-1 min-w-[12rem]`} style={inpStyle} placeholder="Note for the bot: what to change in the unticked posts" aria-label="Note for the bot" />}
-            <div className="flex gap-2 ml-auto">
-              {unticked.length > 0 && <button disabled={busy} onClick={() => decide(false)} className="text-sm px-4 py-2 border text-white" style={{ borderColor: "rgba(255,255,255,0.6)" }}>Send unticked back to bot</button>}
+            {unticked.length > 0 && <input value={note} onChange={e => { setNote(e.target.value); if (msg && !msg.ok) setMsg(null); }} className={`${inp} flex-1 min-w-[12rem]`} style={inpStyle} placeholder="What do you want instead? The bot redrafts the unticked posts straight away" aria-label="What you want instead of the unticked posts" />}
+            <div className="flex flex-wrap gap-2 ml-auto">
+              {unticked.length > 0 && <button disabled={busy} onClick={() => decide(false)} className="text-sm px-4 py-2 border text-white" style={{ borderColor: "rgba(255,255,255,0.6)" }}>{busy ? "Redrafting…" : "Redraft unticked now"}</button>}
               <button disabled={busy || ticked.size === 0} onClick={() => decide(true)} className="text-sm px-4 py-2 font-semibold bg-white disabled:opacity-50" style={{ color: "#0b1437" }}>Approve &amp; schedule {ticked.size}</button>
             </div>
           </div>

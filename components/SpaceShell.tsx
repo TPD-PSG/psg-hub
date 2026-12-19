@@ -194,8 +194,9 @@ export default function SpaceShell({ space, staff = true, appsManage = false, ma
   return (
     <div className="tws-shell min-h-screen flex flex-col" style={{ background: "var(--tws-ground)", color: "var(--tws-ink)" }}>
       {/* Top bar */}
-      <header className="h-16 shrink-0 sticky top-0 z-40 flex items-center justify-between gap-3 px-3 sm:px-6"
-        style={{ background: "var(--tws-night)", borderBottom: "4px solid var(--tws-accent)" }}>
+      {/* Pushed below the phone's clock bar when the Hub is opened from the Home Screen, so the menu button can be tapped (19 Dec 2026) */}
+      <header className="shrink-0 sticky top-0 z-40 flex items-center justify-between gap-3 px-3 sm:px-6"
+        style={{ background: "var(--tws-night)", borderBottom: "4px solid var(--tws-accent)", paddingTop: "env(safe-area-inset-top, 0px)", height: "calc(4rem + env(safe-area-inset-top, 0px))" }}>
         <div className="flex items-center gap-3 min-w-0">
           <button type="button" onClick={() => setMenu(m => !m)} aria-label="Open menu" aria-expanded={menu} className="md:hidden flex flex-col justify-center items-center w-10 h-10 gap-1.5">
             {[0, 1, 2].map(i => <span key={i} className="w-5 h-0.5" style={{ background: "var(--tws-nav-ink)" }} />)}
@@ -233,7 +234,7 @@ export default function SpaceShell({ space, staff = true, appsManage = false, ma
         </aside>
         {menu && (
           <div className="md:hidden fixed inset-0 z-50 flex" role="dialog" aria-modal="true" aria-label="Menu">
-            <div className="w-[260px] max-w-[85vw] h-full overflow-y-auto" style={{ background: "var(--tws-night)" }}>{nav}</div>
+            <div className="w-[260px] max-w-[85vw] h-full overflow-y-auto" style={{ background: "var(--tws-night)", paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>{nav}</div>
             <button type="button" aria-label="Close menu" className="flex-1" style={{ background: "rgba(0,0,0,0.5)" }} onClick={() => setMenu(false)} />
           </div>
         )}

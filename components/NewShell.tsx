@@ -120,7 +120,8 @@ export default function NewShell({ spaces, children }: { spaces: ShellSpace[]; c
 
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top strip: logo on phones, search, notifications, you */}
-        <header className="sticky top-0 z-40 flex items-center gap-3 px-4 h-14" style={{ background: "var(--nl-nav)", borderBottom: "1px solid var(--nl-border)" }}>
+        {/* Pushed below the phone's clock bar when the Hub is opened from the Home Screen, so it can be tapped (19 Dec 2026) */}
+        <header className="sticky top-0 z-40 flex items-center gap-3 px-4" style={{ background: "var(--nl-nav)", borderBottom: "1px solid var(--nl-border)", paddingTop: "env(safe-area-inset-top, 0px)", height: "calc(3.5rem + env(safe-area-inset-top, 0px))" }}>
           <Link href="/" className="nl-phone-only flex items-center gap-2 shrink-0" aria-label="PSG Hub home">
             <Image src="/psg-logo.png" alt="" width={32} height={32} style={{ background: "#fff" }} />
             <span className="nl-caps" style={{ color: "var(--nl-text)" }}>PSG Hub</span>
@@ -191,7 +192,7 @@ function PhoneMenu({ onClose, children }: { onClose: () => void; children: React
   const box = useRef<HTMLDivElement>(null);
   useDialogFocus(box, onClose);
   return (
-    <div ref={box} className="nl-phone-only fixed inset-0 z-50 overflow-y-auto flex-col" role="dialog" aria-modal="true" aria-label="Menu" style={{ background: "var(--nl-nav)" }}
+    <div ref={box} className="nl-phone-only fixed inset-0 z-50 overflow-y-auto flex-col" role="dialog" aria-modal="true" aria-label="Menu" style={{ background: "var(--nl-nav)", paddingTop: "env(safe-area-inset-top, 0px)" }}
       onClickCapture={e => { if ((e.target as HTMLElement).closest("a")) onClose(); }}>
       <div className="flex items-center justify-between px-4 h-14" style={{ borderBottom: "1px solid var(--nl-border)" }}>
         <span className="nl-caps" style={{ color: "var(--nl-text)" }}>Menu</span>

@@ -1,5 +1,14 @@
 [
   {
+    "key": "phone-menu-under-clock",
+    "shippedAt": "2026-12-19",
+    "area": "hub",
+    "access": "everyone",
+    "link": "/",
+    "title": "Menu button works again on iPhone Home Screen",
+    "summary": "If you open the Hub from an icon on your iPhone's Home Screen, the top bar sat underneath the phone's clock and battery, so the menu button couldn't be tapped. The top bar and the menu now start below the clock."
+  },
+  {
     "key": "recruitment-job-preview",
     "shippedAt": "2026-12-19",
     "area": "hub",

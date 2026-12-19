@@ -1,5 +1,14 @@
 [
   {
+    "key": "psg-apps-newsletter",
+    "shippedAt": "2026-12-19",
+    "area": "business",
+    "access": "module:marketing",
+    "link": "/marketing?tab=email#apps-newsletter",
+    "title": "Marketing: the monthly PSG Apps newsletter",
+    "summary": "On the 1st of each month the Hub drafts a PSG Apps newsletter from each app's release notes for the month before. An app with no releases gets a short Coming soon line from the Now and Next cards on its roadmap. It's in Marketing › Email, where you can change the words, take an app's part out and send yourself a test. When the app brands' approver approves it, it goes out within 5 minutes, and each person only gets the parts for the apps they've ticked. It sends from the news@production-solutions.app mailbox, so it can't be approved until that's set up."
+  },
+  {
     "key": "events-live-issues",
     "shippedAt": "2026-12-19",
     "area": "productions",

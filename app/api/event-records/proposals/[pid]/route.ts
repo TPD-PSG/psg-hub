@@ -37,6 +37,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ pid:
     data.eventDate = b.eventDate ? new Date(`${b.eventDate}T12:00:00Z`) : null;
   }
   if (b.guests !== undefined) { const g = b.guests === "" || b.guests === null ? null : Math.round(Number(b.guests)); if (g != null && !(g > 0 && g < 1e6)) return NextResponse.json({ error: "Guests needs to be a number" }, { status: 400 }); data.guests = g; }
+  if (b.depositPercent !== undefined) { const d = Math.round(Number(b.depositPercent)); if (!(d >= 0 && d <= 100)) return NextResponse.json({ error: "The first payment is a % from 0 to 100" }, { status: 400 }); data.depositPercent = d; }
   if (b.sections !== undefined) {
     const c = cleanSections(b.sections);
     if ("error" in c) return NextResponse.json({ error: c.error }, { status: 400 });

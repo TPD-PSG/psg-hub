@@ -41,7 +41,8 @@ export async function eventFromQuote(v: EventViewer, quoteId: number, body: Reco
   for (const l of q.lines) if (!l.leaveOut) sections.set(l.section?.trim() || "General", (sections.get(l.section?.trim() || "General") ?? 0) + l.quantity * l.unitCost);
   const ev = await prisma.eventRecord.findUnique({ where: { id: made.id }, select: { productionId: true } });
   if (ev && sections.size) {
-    await prisma.budgetLine.createMany({ data: [...sections].map(([dept, cost]) => ({ productionId: ev.productionId, department: dept, description: `From quote ${q.number}`, budgeted: Math.round(cost * 100) / 100 })) });
+    // (a section with no cost, such as an accepted proposal's fee line, makes no budget line)
+    await prisma.budgetLine.createMany({ data: [...sections].filter(([, cost]) => cost > 0).map(([dept, cost]) => ({ productionId: ev.productionId, department: dept, description: `From quote ${q.number}`, budgeted: Math.round(cost * 100) / 100 })) });
   }
   return made;
 }

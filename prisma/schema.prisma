@@ -10339,8 +10339,45 @@ model EventProposal {
   createdById Int?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+  // Stage 2.8: sent as a link; tracked; the client picks an option, accepts and signs
+  depositPercent Int       @default(50) // the first payment on signing, as a % of the chosen option
+  code           String?   @unique
+  sentAt         DateTime?
+  sentTo         String?
+  sentById       Int?
+  emailed        Boolean   @default(false)
+  openedAt       DateTime?
+  lastOpenedAt   DateTime?
+  alertedAt      DateTime? // the last "opened" alert to the team (at most one every 6 hours)
+  chosenOption   String?
+  chosenPrice    Float?
+  termsVersion   Int?
+  acceptedAt     DateTime?
+  signedName     String?
+  signedPosition String?
+  signedEmail    String?
+  signature      String?
+  signedIp       String?
+  eventRecordId  Int?
+  replacedById   Int?
+  views          EventProposalView[]
 
   @@index([enquiryId])
+}
+
+// Stage 2.8: one visit to a proposal link (a browser's own random id): time spent, per section and per option.
+model EventProposalView {
+  id         Int           @id @default(autoincrement())
+  proposalId Int
+  proposal   EventProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  visitor    String
+  startedAt  DateTime      @default(now())
+  lastAt     DateTime      @default(now())
+  seconds    Int           @default(0)
+  sections   String        @default("{}") // { sectionId: seconds }
+  options    String        @default("{}") // { option name: seconds in view + 10 a click }
+
+  @@unique([proposalId, visitor])
 }
 
 // Events stage 2.6 (19 Dec 2026, mock-up "Enquiries and venue holds"): new events work, from the PSG website's

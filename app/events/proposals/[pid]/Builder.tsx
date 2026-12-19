@@ -9,12 +9,19 @@ import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Plus, Sparkles, Trash2 } from "lucide-react";
 import { Button, Chip, Panel } from "@/components/nl";
 import { Modal } from "@/components/Modal";
-import { SECTION_KINDS, SECTION_STATUS, blankSection, sectionChip, type Section, type SectionKind } from "@/lib/eventProposalCore";
+import { SECTION_KINDS, SECTION_STATUS, blankSection, sectionChip, timeSpent, type Section, type SectionKind } from "@/lib/eventProposalCore";
 import { inputStyle } from "../../eventUi";
 import ProposalView, { type Library } from "../ProposalView";
 import { PROPOSAL_STATUS } from "../ProposalsView";
 
-export type Proposal = { id: number; title: string; clientName: string; venue: string | null; eventDate: string | null; guests: number | null; version: number; status: string; quoteId: number | null; enquiry: { id: number; name: string; organisation: string | null; message: string | null } | null; sections: (Section & { chip: string })[]; gaps: string[]; canEdit: boolean };
+export type Proposal = {
+  id: number; title: string; clientName: string; venue: string | null; eventDate: string | null; guests: number | null; version: number; status: string; quoteId: number | null; quoteNumber: string | null;
+  enquiry: { id: number; name: string; organisation: string | null; email: string | null; message: string | null } | null; sections: (Section & { chip: string })[]; gaps: string[]; canEdit: boolean;
+  depositPercent: number; link: string | null; sentAt: string | null; sentTo: string | null; emailed: boolean; openedAt: string | null; lastOpenedAt: string | null; replacedById: number | null; eventRecordId: number | null;
+  accepted: { option: string | null; price: number | null; at: string; name: string | null; position: string | null } | null;
+  tracking: { opens: number; seconds: number; mostViewed: string | null; topOption: string | null };
+};
+const when = (d: string | null) => (d ? new Date(d).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" }) : "–");
 const muted = { color: "var(--nl-text-muted)" } as const;
 const field = { ...inputStyle, width: "100%", boxSizing: "border-box" } as const;
 const area = { ...field, minHeight: 0, padding: "8px 10px", lineHeight: 1.5 } as const;
@@ -22,14 +29,15 @@ const area = { ...field, minHeight: 0, padding: "8px 10px", lineHeight: 1.5 } as
 export default function Builder({ initial }: { initial: Proposal }) {
   const router = useRouter();
   const [p, setP] = useState(initial);
-  const [head, setHead] = useState({ title: initial.title, clientName: initial.clientName, venue: initial.venue ?? "", eventDate: initial.eventDate ?? "", guests: initial.guests == null ? "" : String(initial.guests) });
+  const [head, setHead] = useState({ title: initial.title, clientName: initial.clientName, venue: initial.venue ?? "", eventDate: initial.eventDate ?? "", guests: initial.guests == null ? "" : String(initial.guests), depositPercent: String(initial.depositPercent) });
+  const [send, setSend] = useState({ to: initial.sentTo ?? initial.enquiry?.email ?? "", email: true, message: "" });
   const [sections, setSections] = useState<Section[]>(initial.sections);
   const [sel, setSel] = useState(initial.sections[0]?.id ?? "");
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [lib, setLib] = useState<Library>({ cases: [], cvs: [], photos: [] });
   const [drag, setDrag] = useState<string | null>(null);
-  const [modal, setModal] = useState<"preview" | "add" | "photos" | null>(null);
+  const [modal, setModal] = useState<"preview" | "add" | "photos" | "send" | null>(null);
   const [drafting, setDrafting] = useState(false);
   const ro = !p.canEdit || p.status !== "draft";
   useEffect(() => { fetch("/api/event-records/proposals/library").then(r => (r.ok ? r.json() : null)).then(j => j && setLib(j)).catch(() => null); }, []);
@@ -61,6 +69,29 @@ export default function Builder({ initial }: { initial: Proposal }) {
     setDrafting(false);
     if (!r.ok) setMsg({ ok: false, text: j.error ?? "Couldn't draft it" }); else { edit({ body: j.text }); setMsg({ ok: true, text: "Drafted: check it, then Save" }); }
   }
+  async function sendIt() {
+    if (dirty && !(await save())) { setModal(null); return; }
+    setMsg(null);
+    const r = await fetch(`/api/event-records/proposals/${p.id}/send`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(send) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { setMsg({ ok: false, text: j.error ?? "It didn't send" }); setModal(null); return; }
+    setP(j); setModal(null);
+    setMsg({ ok: true, text: j.emailed ? `Sent to ${send.to}` : "The link is ready: Copy link and send it yourself" });
+  }
+  async function takeBack() {
+    const r = await fetch(`/api/event-records/proposals/${p.id}/send`, { method: "DELETE" });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) setMsg({ ok: false, text: j.error ?? "That didn't work" }); else { setP(j); setMsg({ ok: true, text: "Taken back: it's a draft again and the link has stopped working" }); }
+  }
+  async function newVersion() {
+    const r = await fetch(`/api/event-records/proposals/${p.id}/version`, { method: "POST" });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) setMsg({ ok: false, text: j.error ?? "That didn't work" }); else router.push(`/events/proposals/${j.id}`);
+  }
+  async function copyLink() {
+    if (!p.link) return;
+    try { await navigator.clipboard.writeText(`${window.location.origin}${p.link}`); setMsg({ ok: true, text: "Link copied" }); } catch { setMsg({ ok: false, text: `Copy this link: ${window.location.origin}${p.link}` }); }
+  }
   async function remove() {
     if (!window.confirm("Delete this draft proposal?")) return;
     const r = await fetch(`/api/event-records/proposals/${p.id}`, { method: "DELETE" });
@@ -86,7 +117,13 @@ export default function Builder({ initial }: { initial: Proposal }) {
         <div className="ml-auto flex flex-wrap gap-2">
           <Button kind="outline" onClick={() => setModal("preview")}>Preview</Button>
           <Button kind="outline" onClick={() => void download()}>Download PDF</Button>
-          {!ro && <Button disabled={!dirty} onClick={() => void save()}>{dirty ? "Save" : "Saved"}</Button>}
+          {!ro && <Button kind="outline" disabled={!dirty} onClick={() => void save()}>{dirty ? "Save" : "Saved"}</Button>}
+          {!ro && <Button onClick={() => { setSend(x => ({ ...x, message: x.message || `Dear ${head.clientName},\n\nThank you for asking us to plan your event. Here is our proposal, with the options to choose from. You can accept and sign it online.\n\nKind regards` })); setModal("send"); }}>Send link</Button>}
+          {p.canEdit && p.status === "sent" && <Button kind="outline" onClick={() => void copyLink()}>Copy link</Button>}
+          {p.canEdit && p.status === "sent" && !p.openedAt && <Button kind="outline" onClick={() => void takeBack()}>Take back</Button>}
+          {p.canEdit && (p.status === "sent" || p.status === "declined") && <Button kind="outline" onClick={() => void newVersion()}>New version</Button>}
+          {p.eventRecordId && <Button href={`/events/${p.eventRecordId}`}>Open the event</Button>}
+          {p.replacedById && <Button kind="outline" href={`/events/proposals/${p.replacedById}`}>The newer version</Button>}
         </div>
       </div>
       {msg && <p role={msg.ok ? "status" : "alert"} className="text-sm m-0" style={{ color: msg.ok ? "var(--nl-good)" : "var(--nl-bad)" }}>{msg.text}</p>}
@@ -212,7 +249,12 @@ export default function Builder({ initial }: { initial: Proposal }) {
                 </div>
               )}
 
-              {cur.kind === "terms" && <p className="text-xs m-0" style={muted}>The client accepts and signs online against the PSG Event T&amp;Cs (Events › Set up).</p>}
+              {cur.kind === "terms" && (
+                <div className="flex flex-col gap-2">
+                  <label className="flex flex-col text-xs gap-1" style={{ maxWidth: 260 }}>First payment on signing (% of the option)<input type="number" min={0} max={100} style={field} disabled={ro} value={head.depositPercent} onChange={e => { setHead({ ...head, depositPercent: e.target.value }); setDirty(true); setMsg(null); }} /></label>
+                  <p className="text-xs m-0" style={muted}>The client accepts and signs online against the PSG Event T&amp;Cs (Events › Set up). Then the quote is won, the event is set up with a signed contract, and Finance are asked to invoice the first payment; the rest falls due four weeks before the event.</p>
+                </div>
+              )}
               {!ro && cur.kind !== "cover" && <div className="mt-2"><button type="button" className="text-xs" style={{ ...muted, background: "none", border: 0, cursor: "pointer", padding: 0, textDecoration: "underline" }} onClick={() => { const next = sections.filter(x => x.id !== cur.id); change(next); setSel(next[0]?.id ?? ""); }}>Remove this section</button></div>}
             </div>
           )}
@@ -221,7 +263,19 @@ export default function Builder({ initial }: { initial: Proposal }) {
 
         <div className="flex flex-col gap-4" style={{ flex: "1 1 240px", maxWidth: 320 }}>
           <Panel title="Tracking">
-            <p className="text-sm m-0" style={muted}>Once it&apos;s sent, this shows when it was opened, how often, time spent and the option looked at most, with a Teams alert to the events lead.</p>
+            {!p.sentAt ? <p className="text-sm m-0" style={muted}>Once it&apos;s sent, this shows when it was opened, how often, time spent and the option looked at most, with a Teams alert to the events lead.</p> : (
+              <div className="flex flex-col text-sm">
+                {([
+                  ["Sent", `${when(p.sentAt)}${p.sentTo ? ` to ${p.sentTo}` : ""}${p.emailed ? "" : " (link copied)"}`],
+                  ["Opened", p.openedAt ? `${when(p.openedAt)}${p.lastOpenedAt && p.lastOpenedAt !== p.openedAt ? `, last ${when(p.lastOpenedAt)}` : ""}` : "Not yet"],
+                  ["Visits", String(p.tracking.opens)],
+                  ["Time spent", p.tracking.seconds ? timeSpent(p.tracking.seconds) : "–"],
+                  ["Most viewed", p.tracking.mostViewed ?? "–"],
+                  ["Option looked at most", p.tracking.topOption ?? "–"],
+                ] as const).map(([k, v]) => <div key={k} className="flex justify-between gap-3 py-1" style={{ borderTop: "1px solid var(--nl-border)" }}><span style={muted}>{k}</span><span className="text-right">{v}</span></div>)}
+                {p.accepted && <div className="mt-2"><Chip tone="good">{`Accepted: ${p.accepted.option}`}</Chip><p className="text-xs m-0 mt-1" style={muted}>{`Signed by ${p.accepted.name}${p.accepted.position ? `, ${p.accepted.position}` : ""} on ${when(p.accepted.at)}.${p.quoteNumber ? ` Quote ${p.quoteNumber} is won.` : ""}`}</p></div>}
+              </div>
+            )}
           </Panel>
           <Panel title="From the library">
             <p className="text-xs m-0 mb-2" style={muted}>Shared with Tenders: case studies, CVs, answers, photos.</p>
@@ -239,6 +293,17 @@ export default function Builder({ initial }: { initial: Proposal }) {
         </div>
       </div>
 
+      {modal === "send" && (
+        <Modal title="Send the proposal" onClose={() => setModal(null)}>
+          <div className="nl-scope flex flex-col gap-3">
+            <label className="flex flex-col text-xs gap-1">Client&apos;s email<input type="email" style={field} value={send.to} onChange={e => setSend({ ...send, to: e.target.value })} /></label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={send.email} onChange={e => setSend({ ...send, email: e.target.checked })} />Email it from the Hub (untick to copy the link and send it yourself)</label>
+            {send.email && <label className="flex flex-col text-xs gap-1">Message<textarea rows={7} style={area} value={send.message} onChange={e => setSend({ ...send, message: e.target.value })} /></label>}
+            <p className="text-xs m-0" style={muted}>Once it&apos;s sent it can&apos;t be changed: make a new version instead. You&apos;ll get an alert when the client opens it.</p>
+            <div className="flex justify-end gap-2"><Button kind="outline" onClick={() => setModal(null)}>Cancel</Button><Button onClick={() => void sendIt()}>{send.email ? "Send" : "Make the link"}</Button></div>
+          </div>
+        </Modal>
+      )}
       {modal === "preview" && <Modal title="Preview: as the client will see it" onClose={() => setModal(null)}><div style={{ maxHeight: "75vh", overflowY: "auto" }}><ProposalView p={preview} lib={lib} /></div></Modal>}
       {modal === "add" && (
         <Modal title="Add a section" onClose={() => setModal(null)}>

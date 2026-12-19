@@ -107,6 +107,10 @@ export const NOTIFY_KINDS = [
   { key: "app_down", label: "A PSG app stops answering, or is back up (if you can act in the apps)", area: "PSG Apps", audience: "staff", needs: { module: "apps" }, email: true, teams: true },
   { key: "hub_notice", label: "A PSG Hub notice starts, e.g. emergency fixes only (also shown as a band on Hub Home)", area: "PSG Apps", audience: "staff", hub: false },
   { key: "designer_added", label: "You're added as the designer on a build", area: "Your builds", audience: "client" },
+  // Events stage 2.8 (19 Dec 2026): proposals sent to clients
+  { key: "event_proposal_opened", label: "A client opens an events proposal you sent", area: "Events", audience: "staff", needs: { module: "events" }, teams: true },
+  { key: "event_proposal_accepted", label: "A client accepts and signs an events proposal you sent", area: "Events", audience: "staff", needs: { module: "events" }, email: true, teams: true },
+  { key: "event_fee_to_invoice", label: "An events proposal is accepted: raise the first fee invoice (Finance)", area: "Events", audience: "staff", needs: { module: "events" }, email: true },
 ] as const satisfies readonly KindDef[];
 
 export type NotifyKind = (typeof NOTIFY_KINDS)[number]["key"];

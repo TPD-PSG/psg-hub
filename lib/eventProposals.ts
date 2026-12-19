@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { safeJson } from "@/lib/parse";
 import { typeLabel } from "@/lib/eventsCore";
-import { cleanSections, proposalGaps, sectionChip, starterSections, type Section } from "@/lib/eventProposalCore";
+import { cleanSections, proposalGaps, sectionChip, starterSections, trackingSummary, type Section } from "@/lib/eventProposalCore";
 
 export { canEditEnquiries as canEditProposals } from "@/lib/eventEnquiries";
 
@@ -39,9 +39,16 @@ export async function proposalJson(id: number) {
   if (!p) return null;
   const sections = readSections(p.sections);
   const enquiry = p.enquiryId ? await prisma.eventEnquiry.findUnique({ where: { id: p.enquiryId }, select: { id: true, name: true, organisation: true, email: true, eventType: true, guests: true, whenText: true, eventDate: true, message: true } }) : null;
+  const visits = p.status === "draft" ? [] : await prisma.eventProposalView.findMany({ where: { proposalId: p.id }, select: { seconds: true, sections: true, options: true } });
+  const quote = p.quoteId ? await prisma.quote.findUnique({ where: { id: p.quoteId }, select: { number: true } }) : null;
   return {
     id: p.id, title: p.title, clientName: p.clientName, venue: p.venue, eventDate: p.eventDate?.toISOString().slice(0, 10) ?? null, guests: p.guests, version: p.version, status: p.status,
-    quoteId: p.quoteId, enquiry, sections: sections.map(x => ({ ...x, chip: sectionChip(x) })), gaps: proposalGaps(sections), updatedAt: p.updatedAt,
+    quoteId: p.quoteId, quoteNumber: quote?.number ?? null, enquiry, sections: sections.map(x => ({ ...x, chip: sectionChip(x) })), gaps: proposalGaps(sections), updatedAt: p.updatedAt,
+    // Stage 2.8
+    depositPercent: p.depositPercent, link: p.code && p.status !== "draft" ? `/event-proposal/${p.code}` : null, sentAt: p.sentAt, sentTo: p.sentTo, emailed: p.emailed,
+    openedAt: p.openedAt, lastOpenedAt: p.lastOpenedAt, replacedById: p.replacedById, eventRecordId: p.eventRecordId,
+    accepted: p.acceptedAt ? { option: p.chosenOption, price: p.chosenPrice, at: p.acceptedAt, name: p.signedName, position: p.signedPosition } : null,
+    tracking: trackingSummary(visits.map(v => ({ seconds: v.seconds, sections: safeJson<Record<string, number>>(v.sections, {}), options: safeJson<Record<string, number>>(v.options, {}) })), sections),
   };
 }
 

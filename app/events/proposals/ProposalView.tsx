@@ -11,13 +11,15 @@ const NAVY = "#000c3b", BLUE = "#2b3ba8", TINT = "#eef1fb", MUTED = "#4a5280";
 const caps = { fontFamily: "var(--nl-font-caps, 'Josefin Sans'), sans-serif", letterSpacing: "0.12em", textTransform: "uppercase" as const, fontSize: 12, color: MUTED };
 const gbp = (n: number) => `£${n.toLocaleString("en-GB", { maximumFractionDigits: 2 })}`;
 
-export default function ProposalView({ p, lib }: { p: P; lib: Library }) {
+// On the client's link (stage 2.8) the options can be chosen and "Accept and sign" opens the signing form; each
+// section and option carries data-track-* so the page can count the time spent on it.
+export default function ProposalView({ p, lib, chosen, onChoose, onAccept }: { p: P; lib: Library; chosen?: string | null; onChoose?: (name: string) => void; onAccept?: () => void }) {
   const date = p.eventDate ? new Date(`${p.eventDate}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : null;
   return (
     <div style={{ background: "#fff", color: NAVY, fontFamily: "var(--nl-font-body, Montserrat), sans-serif", borderTop: `6px solid ${BLUE}`, padding: 24, display: "flex", flexDirection: "column", gap: 28 }}>
       {p.sections.filter(sectionHasContent).map(s => {
         if (s.kind === "cover") return (
-          <header key={s.id} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <header key={s.id} data-track-section={s.id} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <div style={caps}>A proposal for {p.clientName}</div>
             <h1 style={{ margin: 0, fontSize: 30, lineHeight: 1.15 }}>{p.title}</h1>
             <div style={{ color: MUTED }}>{[p.venue, date, p.guests ? `${p.guests.toLocaleString("en-GB")} guests` : null].filter(Boolean).join(" · ")}</div>
@@ -25,7 +27,7 @@ export default function ProposalView({ p, lib }: { p: P; lib: Library }) {
           </header>
         );
         return (
-          <section key={s.id} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <section key={s.id} data-track-section={s.id} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <h2 style={{ margin: 0, fontSize: 20 }}>{s.kind === "prices" ? "Choose your option" : s.kind === "cases" ? "We have done this before" : s.kind === "team" ? "Your team" : s.title}</h2>
             {s.body && <p style={{ margin: 0, whiteSpace: "pre-wrap", lineHeight: 1.55 }}>{s.body}</p>}
             {s.images.length > 0 && (
@@ -46,15 +48,16 @@ export default function ProposalView({ p, lib }: { p: P; lib: Library }) {
               <>
                 <div style={{ display: "grid", gridTemplateColumns: `repeat(auto-fit, minmax(190px, 1fr))`, gap: 10 }}>
                   {s.options.map(o => (
-                    <div key={o.name} style={{ border: `${o.recommended ? 3 : 1}px solid ${o.recommended ? BLUE : "#d5dbf0"}`, padding: 14, display: "flex", flexDirection: "column", gap: 8 }}>
-                      {o.recommended && <div style={{ ...caps, color: BLUE }}>Recommended</div>}
+                    <div key={o.name} data-track-option={o.name} style={{ border: `${o.recommended || chosen === o.name ? 3 : 1}px solid ${chosen === o.name ? NAVY : o.recommended ? BLUE : "#d5dbf0"}`, padding: 14, display: "flex", flexDirection: "column", gap: 8 }}>
+                      {o.recommended && <div style={{ ...caps, color: BLUE }}>Most chosen</div>}
                       <strong style={{ fontSize: 18 }}>{o.name}</strong>
                       <div style={{ fontSize: 24, fontWeight: 800 }}>{o.price != null ? gbp(o.price) : "£[price]"}</div>
-                      <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.5 }}>{o.items.map((it, i) => <li key={i}>{it}</li>)}</ul>
+                      <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.5, flex: 1 }}>{o.items.map((it, i) => <li key={i}>{it}</li>)}</ul>
+                      {(onChoose || chosen === o.name) && <button type="button" disabled={!onChoose} aria-pressed={chosen === o.name} onClick={() => onChoose?.(o.name)} style={{ marginTop: 4, padding: "10px 12px", fontWeight: 700, fontSize: 15, fontFamily: "inherit", border: `2px solid ${NAVY}`, background: chosen === o.name ? NAVY : "#fff", color: chosen === o.name ? "#fff" : NAVY, cursor: onChoose ? "pointer" : "default" }}>{chosen === o.name ? `✓ ${o.name} chosen` : `Choose ${o.name}`}</button>}
                     </div>
                   ))}
                 </div>
-                <p style={{ margin: 0, fontSize: 13, color: MUTED }}>Prices exclude VAT.</p>
+                <p style={{ margin: 0, fontSize: 13, color: MUTED }}>Prices exclude VAT. Event management fee invoiced before the event, as set out in the terms.</p>
               </>
             )}
             {s.kind === "cases" && (
@@ -75,7 +78,12 @@ export default function ProposalView({ p, lib }: { p: P; lib: Library }) {
                 {s.timeline.map((t, i) => <div key={i} style={{ borderTop: `3px solid ${BLUE}`, paddingTop: 6 }}><div style={caps}>{t.label}</div><strong>{t.when || "[date]"}</strong></div>)}
               </div>
             )}
-            {s.kind === "terms" && <div style={{ background: NAVY, color: "#fff", padding: 16 }}><strong>Ready to go ahead?</strong><div style={{ opacity: 0.85, marginTop: 4 }}>Choose an option, read the PSG Event T&amp;Cs and sign online.</div></div>}
+            {s.kind === "terms" && (
+              <div style={{ background: NAVY, color: "#fff", padding: 16, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
+                <div style={{ flex: "1 1 240px" }}><strong>Ready to go ahead?</strong><div style={{ opacity: 0.85, marginTop: 4 }}>Choose an option, read the PSG Event T&amp;Cs and sign online.</div></div>
+                {onAccept && <button type="button" onClick={onAccept} style={{ background: "#fff", color: NAVY, border: 0, padding: "12px 18px", fontWeight: 800, fontSize: 15, fontFamily: "inherit", cursor: "pointer" }}>Accept and sign</button>}
+              </div>
+            )}
           </section>
         );
       })}

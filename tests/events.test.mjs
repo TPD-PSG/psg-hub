@@ -1,7 +1,7 @@
 import { run } from "./lib.mjs";
 import { eventsRoleOf, visibleGroups, sectionOn, hiddenProdSections, eventNumber, datesLine, shortDates, eventDays, cleanTeamRoles, teamRowStatus, splitEventFee, weeklyFeePayments, checklistDue, checklistStatus, checklistOwner, cleanTemplateItems, roleSees, cleanRules, certSummary, bookingStatus, cleanPower, cleanPasses, passTotal, supplierSchedule, planHeadcount, empTemplate, cleanEmp, empLabel, cleanNumbers, licenceWhen, readLicence, cleanCancellation, cancellationRows, feeSummary, cleanInsurance, insuranceRows, isEventsEnquiry, cleanEnquiry, enquiryStatus, holdEnds } from "../lib/eventsCore.ts";
 import { BASE } from "./lib.mjs";
-import { cleanSections, starterSections, sectionChip, proposalGaps, sectionHasContent } from "../lib/eventProposalCore.ts";
+import { cleanSections, starterSections, sectionChip, proposalGaps, sectionHasContent, cleanBeat, trackingSummary, timeSpent, acceptPayments } from "../lib/eventProposalCore.ts";
 
 // Events (build plan, 18 Dec 2026). Stage 1.1: who gets Events and which events, New event, the list, an
 // event's page and sections, its production kept out of Productions, and the events roles on the shared
@@ -69,6 +69,14 @@ export default () => run("events", async ({ db, users, login, check, results }) 
   ok(st0.map(x => x.kind).join() === "cover,concept,venue,prices,cases,team,timeline,terms" && st0[3].options.map(o => o.name).join() === "Good,Better,Best" && st0[3].options[1].recommended && st0[5].team[0]?.role === "Events lead", "a proposal starts with the mock-up's sections and Good, Better, Best");
   ok(sectionChip({ ...st0[4], caseStudyIds: [1, 2, 3] }) === "3 from library" && sectionChip(st0[7]) === "From T&Cs" && sectionChip({ ...st0[0], status: "done" }) === "Done", "section chips read like the mock-up");
   ok(!sectionHasContent(st0[4]) && sectionHasContent(st0[3]) && sectionHasContent(st0[0]) && !sectionHasContent(starterSections({ venue: null, leadName: null })[2]), "empty sections are left out of what the client sees");
+  // Stage 2.8: tracking and payments
+  ok(cleanBeat({ visitor: "short" }, [], []) === null && cleanBeat({ visitor: "abcdefgh12", seconds: 999, sections: { s1: 20, nope: 5 }, options: { Good: -3, Best: 7 } }, ["s1"], ["Good", "Best"]).seconds === 120 && JSON.stringify(cleanBeat({ visitor: "abcdefgh12", sections: { s1: 20, nope: 5 }, options: { Good: -3, Best: 7 } }, ["s1"], ["Good", "Best"]).sections) === '{"s1":20}', "tracking beats are checked: a real browser id, at most 2 minutes, known sections and options only");
+  const tsum = trackingSummary([{ seconds: 100, sections: { a: 60, b: 10 }, options: { Good: 5, Better: 20 } }, { seconds: 50, sections: { b: 40 }, options: { Better: 3 } }], [{ id: "a", title: "Concept" }, { id: "b", title: "Price options" }]);
+  ok(tsum.opens === 2 && tsum.seconds === 150 && tsum.mostViewed === "Concept" && tsum.topOption === "Better" && timeSpent(40) === "40 s" && timeSpent(720) === "12 min" && timeSpent(3900) === "1 h 5 min", "Tracking: visits, time spent, most viewed section and option");
+  const today = new Date("2026-12-19T10:00:00Z");
+  const pay = acceptPayments(26000, 50, new Date("2027-11-05T12:00:00Z"), today);
+  ok(pay.length === 2 && pay[0].amount === 13000 && pay[0].dueDate.toISOString().slice(0, 10) === "2026-12-19" && pay[1].amount === 13000 && pay[1].dueDate.toISOString().slice(0, 10) === "2027-10-08", "accepting: half on signing, the balance four weeks before the event");
+  ok(acceptPayments(1000, 100, null, today).length === 1 && acceptPayments(1000, 30, new Date("2026-12-25T12:00:00Z"), today)[1].dueDate.toISOString().slice(0, 10) === "2026-12-19", "all on signing at 100%; never due before today");
   ok("error" in cleanSections([{ kind: "nope" }]) && "error" in cleanSections("x") && cleanSections([{ kind: "prices", options: [{ name: "Good", price: "-5", items: ["a", ""] }] }]).sections[0].options[0].price === null && cleanSections([{ kind: "prices", options: [{ name: "Good", price: "-5", items: ["a", ""] }] }]).sections[0].options[0].items.length === 1, "sections are checked: real kinds only, no negative prices, empty lines dropped");
   ok(proposalGaps(st0).includes("Price every option") && proposalGaps(st0).includes("Write the concept") && proposalGaps(st0.map(x => ({ ...x, status: "done", body: x.kind === "concept" ? "A warm evening" : x.body, options: x.options.map(o => ({ ...o, price: 1000 })) }))).length === 0, "Before it goes lists what's missing, and nothing once it's ready");
   ok(bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 0 }).label === "To book" && bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 1 }).label === "Quote in" && bookingStatus({ status: "to_book", purchaseOrderId: 5, quotes: 2 }).label === "Booked" && bookingStatus({ status: "cancelled", purchaseOrderId: 5, quotes: 0 }).label === "Cancelled", "bookings read like the mock-up: to book, quote in, booked");
@@ -493,6 +501,59 @@ export default () => run("events", async ({ db, users, login, check, results }) 
       madeEnq.proposalId = pr.id;
       enq = await (await m2(`/api/event-records/enquiries/${teamRow?.id}`, { method: "PUT", body: JSON.stringify({ action: "close" }) })).json();
       ok(enq.enquiries?.find(e => e.id === teamRow?.id)?.open === false && enq.enquiries.find(e => e.id === teamRow?.id)?.status.label === "Closed", "an enquiry can be closed");
+
+      // Stage 2.8: send, track, a new version, accept and sign
+      await check("member", "sending needs the client's email", m2(`/api/event-records/proposals/${pr.id}/send`, { method: "POST", body: JSON.stringify({ to: "nope" }) }), 400);
+      r = await m2(`/api/event-records/proposals/${pr.id}/send`, { method: "POST", body: JSON.stringify({ to: "test-charity@example.test", email: false }) });
+      prop = await r.json();
+      const code1 = prop.link?.split("/").pop();
+      ok(r.status === 200 && prop.status === "sent" && !!code1 && prop.sentTo === "test-charity@example.test" && prop.emailed === false, "sent: the link is made (copied, not emailed)");
+      await check("member", "a sent proposal can't be changed", m2(`/api/event-records/proposals/${pr.id}`, { method: "PUT", body: JSON.stringify({ title: "x" }) }), 409);
+      r = await fetch(`${BASE}/api/event-proposal/${code1}`);
+      let pub = await r.json();
+      ok(r.status === 200 && pub.title === prop.title && pub.status === "sent" && !("enquiry" in pub) && !("quoteId" in pub) && !JSON.stringify(pub).includes("Gala dinner"), "the client's link opens with no login, and none of the team's notes");
+      ok((await fetch(`${BASE}/api/event-proposal/not-a-real-code-at-all-xx`)).status === 404, "a made-up link doesn't open");
+      ok((await fetch(`${BASE}/api/event-proposal/${code1}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ visitor: "x" }) })).status === 400, "a bad tracking beat is refused");
+      const visitor = `testvisitor${Date.now()}`;
+      await fetch(`${BASE}/api/event-proposal/${code1}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ visitor }) });
+      const conceptId = prop.sections.find(x => x.kind === "concept").id;
+      await fetch(`${BASE}/api/event-proposal/${code1}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ visitor, seconds: 30, sections: { [conceptId]: 30 }, options: { Better: 30 } }) });
+      prop = await (await m2(`/api/event-records/proposals/${pr.id}`)).json();
+      ok(!!prop.openedAt && prop.tracking.opens === 1 && prop.tracking.seconds > 0 && prop.tracking.seconds <= 30 && prop.tracking.mostViewed === "Concept and mood board" && prop.tracking.topOption === "Better", "Tracking shows the open, time spent (never more than has passed), most viewed and the option looked at most");
+      const leadUser = { id: member.id };
+      ok(!leadUser || (await db.notification.count({ where: { userId: leadUser.id, title: { contains: "Test Charity Trust opened the proposal" } } })) === 1, "the team is told it's been opened");
+      await check("member", "once opened it can't be taken back", m2(`/api/event-records/proposals/${pr.id}/send`, { method: "DELETE" }), 409);
+      r = await m2(`/api/event-records/proposals/${pr.id}/version`, { method: "POST" });
+      const v2 = await r.json();
+      madeEnq.proposalIds = [pr.id, v2.id];
+      prop = await (await m2(`/api/event-records/proposals/${v2.id}`)).json();
+      ok(r.status === 201 && prop.version === 2 && prop.status === "draft" && prop.sections.length === 8, "a new version is a draft copy, v2");
+      pub = await (await fetch(`${BASE}/api/event-proposal/${code1}`)).json();
+      ok(pub.replaced === true && !pub.sections, "the old link says there's a newer version");
+      r = await m2(`/api/event-records/proposals/${v2.id}`, { method: "PUT", body: JSON.stringify({ depositPercent: 50 }) });
+      await check("member", "the first payment is a %", m2(`/api/event-records/proposals/${v2.id}`, { method: "PUT", body: JSON.stringify({ depositPercent: 150 }) }), 400);
+      r = await m2(`/api/event-records/proposals/${v2.id}/send`, { method: "POST", body: JSON.stringify({ to: "test-charity@example.test", email: false }) });
+      const code2 = (await r.json()).link?.split("/").pop();
+      const accept = b => fetch(`${BASE}/api/event-proposal/${code2}/accept`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
+      const SIG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+      ok((await accept({ agree: true, name: "Test Signer", signature: SIG })).status === 400, "accepting needs an option");
+      ok((await accept({ option: "Better", name: "Test Signer", signature: SIG })).status === 400, "accepting needs the T&Cs ticked");
+      ok((await accept({ option: "Better", agree: true, name: "Test Signer" })).status === 400, "accepting needs a signature");
+      r = await accept({ option: "Better", agree: true, name: "Test Signer", position: "Chair", email: "test-signer@example.test", signature: SIG });
+      pub = await r.json();
+      ok(r.status === 200 && pub.status === "accepted" && pub.accepted?.option === "Better" && pub.accepted.price === 2000 && pub.accepted.name === "Test Signer", "the client picks Better, accepts and signs");
+      ok((await accept({ option: "Better", agree: true, name: "Test Signer", signature: SIG })).status === 409, "it can't be accepted twice");
+      prop = await (await m2(`/api/event-records/proposals/${v2.id}`)).json();
+      const evId = prop.eventRecordId;
+      if (evId) made.push(evId);
+      const evRec = evId ? await db.eventRecord.findUnique({ where: { id: evId }, include: { production: { select: { name: true, feeStages: { where: { kind: "event" }, orderBy: { sortOrder: "asc" } } } }, contracts: true } }) : null;
+      const wonQ = await db.quote.findUnique({ where: { id: teamRow?.quote?.id ?? 0 }, include: { lines: true } });
+      ok(prop.status === "accepted" && prop.accepted?.option === "Better" && wonQ?.status === "accepted" && wonQ.lines.length === 1 && wonQ.lines[0].unitPrice === 2000, "it becomes the quote: won, with the chosen option as its line");
+      ok(!!evRec && evRec.quoteId === wonQ?.id && evRec.eventType === "charity" && evRec.feeType === "set" && evRec.fee === 2000 && evRec.production.feeStages.length === 2 && evRec.production.feeStages[0].amount === 1000 && evRec.production.feeStages[1].amount === 1000, "then the event, with the fee and its payments (half now, the rest before the event)");
+      ok(evRec?.contracts.some(c => c.kind === "contract" && c.status === "signed" && c.partySignedName === "Test Signer" && c.partyPosition === "Chair"), "the contract is on the event, signed");
+      ok((await db.eventEnquiry.findUnique({ where: { id: teamRow?.id ?? 0 } }))?.eventRecordId === evId, "the enquiry shows Event set up");
+      ok(!leadUser || (await db.notification.count({ where: { userId: leadUser.id, title: { contains: "Test Charity Trust accepted the proposal" } } })) === 1, "the team is told it's accepted");
+      await check("member", "an accepted proposal can't have a new version", m2(`/api/event-records/proposals/${v2.id}/version`, { method: "POST" }), 409);
     }
 
     // ── Stage 1.4: from a won quote or tender, and Copy an event ───────────────
@@ -576,6 +637,7 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await check("member", "Finance: sees enquiries", m4("/api/event-records/enquiries"), 200);
     await check("member", "Finance can't add enquiries", m4("/api/event-records/enquiries", { method: "POST", body: JSON.stringify({ name: "x" }) }), 403);
     await check("member", "Finance: sees proposals", m4("/api/event-records/proposals"), 200);
+    await check("member", "Finance can't send a proposal", m4("/api/event-records/proposals/1/send", { method: "POST", body: JSON.stringify({ to: "x@example.test" }) }), 403);
     await check("member", "Finance can't start a proposal", m4("/api/event-records/proposals", { method: "POST", body: JSON.stringify({ enquiryId: 1 }) }), 403);
     await check("member", "Finance can't hold venues", m4("/api/event-records/holds", { method: "POST", body: JSON.stringify({ venueName: "x", forWhat: "x" }) }), 403);
     await check("member", "Finance can't add licences", m4(`/api/event-records/${ev.id}/safety/licences`, { method: "POST", body: JSON.stringify({ what: "x" }) }), 403);
@@ -604,6 +666,7 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await check("freelancer", "crew: not the T&Cs", f2("/api/event-records/terms"), 403);
     await check("freelancer", "crew: not enquiries", f2("/api/event-records/enquiries"), 403);
     await check("freelancer", "crew: not proposals", f2("/api/event-records/proposals"), 403);
+    await check("freelancer", "crew can't send proposals", f2("/api/event-records/proposals/1/send", { method: "POST", body: JSON.stringify({ to: "x@example.test" }) }), 403);
     await check("freelancer", "crew: not the proposal library", f2("/api/event-records/proposals/library"), 403);
     await check("freelancer", "crew: not the checklist", f2(`/api/event-records/${ev.id}/checklist`), 403);
     await check("freelancer", "crew can't set up events", f2("/api/event-records", { method: "POST", body: JSON.stringify({ name: "x", eventType: "outdoor" }) }), 403);
@@ -624,6 +687,8 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     if (made.client) await db.client.delete({ where: { id: made.client.id } }).catch(() => {});
     await db.eventVenueHold.deleteMany({ where: { id: { in: madeEnq.holds } } }).catch(() => {});
     if (madeEnq.proposalId) await db.eventProposal.delete({ where: { id: madeEnq.proposalId } }).catch(() => {});
+    for (const pid of madeEnq.proposalIds ?? []) await db.eventProposal.delete({ where: { id: pid } }).catch(() => {});
+    await db.notification.deleteMany({ where: { OR: [{ title: { contains: "Test Charity Trust" } }, { title: { contains: "Raise the first fee invoice: Test Charity" } }] } }).catch(() => {});
     await db.eventEnquiry.deleteMany({ where: { id: { in: madeEnq.enquiries } } }).catch(() => {});
     await db.quote.deleteMany({ where: { id: { in: madeEnq.quotes } } }).catch(() => {});
     await db.marketingLead.deleteMany({ where: { id: { in: madeEnq.leads } } }).catch(() => {});

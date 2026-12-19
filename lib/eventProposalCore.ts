@@ -101,3 +101,64 @@ export function sectionHasContent(x: Section): boolean {
   if (x.kind === "cover" || x.kind === "terms") return true;
   return !!x.body.trim() || x.images.length > 0 || x.venues.length > 0 || x.options.length > 0 || x.caseStudyIds.length > 0 || x.cvIds.length > 0 || x.team.length > 0 || x.timeline.length > 0;
 }
+
+// ---- Stage 2.8: tracking and accepting ----
+
+export type Beat = { visitor: string; seconds: number; sections: Record<string, number>; options: Record<string, number> };
+
+/** A tracking beat from the client's page: a browser id, up to 2 minutes since the last beat, and the seconds per
+ *  section and option in that time (anything else is dropped). */
+export function cleanBeat(raw: unknown, sectionIds: string[], optionNames: string[]): Beat | null {
+  const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  if (typeof o.visitor !== "string" || !/^[A-Za-z0-9_-]{8,40}$/.test(o.visitor)) return null;
+  const secs = (x: unknown) => { const n = Math.round(Number(x)); return Number.isFinite(n) && n > 0 ? Math.min(n, 120) : 0; };
+  const pick = (x: unknown, keys: string[]) => {
+    const out: Record<string, number> = {};
+    if (x && typeof x === "object") for (const [k, v] of Object.entries(x as Record<string, unknown>)) if (keys.includes(k) && secs(v)) out[k] = secs(v);
+    return out;
+  };
+  return { visitor: o.visitor, seconds: secs(o.seconds), sections: pick(o.sections, sectionIds), options: pick(o.options, optionNames) };
+}
+
+/** Add a beat's seconds onto what a visit has so far. */
+export function addSeconds(so: Record<string, number>, more: Record<string, number>): Record<string, number> {
+  const out = { ...so };
+  for (const [k, v] of Object.entries(more)) out[k] = Math.min((out[k] ?? 0) + v, 86400);
+  return out;
+}
+
+/** The Tracking panel: visits, time spent, the section read longest and the option looked at most. */
+export function trackingSummary(visits: { seconds: number; sections: Record<string, number>; options: Record<string, number> }[], sections: { id: string; title: string }[]) {
+  const total = (k: "sections" | "options") => visits.reduce((a, v) => addSeconds(a, v[k]), {} as Record<string, number>);
+  const top = (m: Record<string, number>) => Object.entries(m).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  const sec = top(total("sections"));
+  return {
+    opens: visits.length,
+    seconds: visits.reduce((a, v) => a + v.seconds, 0),
+    mostViewed: sec ? sections.find(s => s.id === sec)?.title ?? null : null,
+    topOption: top(total("options")),
+  };
+}
+
+/** "12 min", "1 h 5 min", "40 s" */
+export function timeSpent(s: number): string {
+  if (s < 60) return `${s} s`;
+  const m = Math.round(s / 60);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;
+}
+
+/** The fee payments when a client accepts: the first on signing (today), the balance four weeks before the event
+ *  (never after it: the fee isn't invoiced after the event; today if that's already past). */
+export function acceptPayments(price: number, depositPercent: number, eventDate: Date | null, today: Date) {
+  const pct = Math.min(100, Math.max(0, Math.round(depositPercent)));
+  const first = Math.round(price * pct) / 100;
+  const day = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12));
+  const out = [{ label: pct === 100 ? "Event management fee, on signing" : `First payment (${pct}%), on signing`, amount: first, dueDate: day(today) }];
+  const rest = Math.round((price - first) * 100) / 100;
+  if (rest > 0) {
+    let due = eventDate ? day(new Date(eventDate.getTime() - 28 * 86400000)) : day(today);
+    if (due < day(today)) due = day(today);
+    out.push({ label: `Balance (${100 - pct}%), four weeks before the event`, amount: rest, dueDate: due });
+  }
+  return out.filter(p => p.amount > 0);
+}

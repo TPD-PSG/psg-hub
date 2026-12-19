@@ -12,7 +12,7 @@ import { inputStyle } from "../eventUi";
 export type ProposalList = { proposals: { id: number; title: string; clientName: string; eventDate: string | null; version: number; status: string; enquiryId: number | null; updatedAt: string }[]; canEdit: boolean };
 type OpenEnquiry = { id: number; name: string; organisation: string | null; line: string; when: string | null };
 const muted = { color: "var(--nl-text-muted)" } as const;
-export const PROPOSAL_STATUS: Record<string, { label: string; tone: "good" | "warn" | "bad" | undefined }> = { draft: { label: "Draft", tone: undefined }, sent: { label: "Sent", tone: "warn" }, accepted: { label: "Accepted", tone: "good" }, declined: { label: "Declined", tone: undefined } };
+export const PROPOSAL_STATUS: Record<string, { label: string; tone: "good" | "warn" | "bad" | undefined }> = { draft: { label: "Draft", tone: undefined }, sent: { label: "Sent", tone: "warn" }, accepted: { label: "Accepted", tone: "good" }, declined: { label: "Declined", tone: undefined }, replaced: { label: "Replaced", tone: undefined } };
 
 export default function ProposalsView({ list, enquiries }: { list: ProposalList; enquiries: OpenEnquiry[] }) {
   const router = useRouter();

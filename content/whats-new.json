@@ -1,5 +1,14 @@
 [
   {
+    "key": "events-proposal-send-accept",
+    "shippedAt": "2026-12-19",
+    "area": "productions",
+    "access": "module:events",
+    "link": "/events/proposals",
+    "title": "Events: send a proposal, see it read, and let the client accept and sign",
+    "summary": "Press Send link on a proposal to email the client a branded web page (or copy the link yourself). Tracking shows when they opened it, how often, time spent, the section read most and the option looked at most, and you get an alert when they open it. The client chooses Good, Better or Best, reads the PSG Event T&Cs and signs online. That wins the quote, sets up the event with a signed contract and the fee payments (part on signing, set on the Terms section; the rest four weeks before the event), and asks Finance to raise the first invoice. To change a sent proposal, make a New version."
+  },
+  {
   "key": "tv-screens-sharper-logos",
   "shippedAt": "2026-12-19T14:00:00Z",
   "area": "admin",

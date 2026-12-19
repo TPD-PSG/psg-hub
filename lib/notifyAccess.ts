@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { canAccess, parsePerms } from "@/lib/permissions";
 import { spacesFor } from "@/lib/spaces";
 import { kindDef, type KindDef } from "@/lib/notifyKinds";
+import { eventsRoleOf } from "@/lib/eventsCore";
 
 type Who = { id: number; role: string; permissions: string | null };
 
@@ -18,7 +19,8 @@ async function checker(u: Who, settings = true) {
   return async (k: KindDef) => {
     if (settings && !audienceOk(u, k)) return false;
     if (!k.needs || u.role === "admin") return true;
-    if (k.needs.module && !canAccess(perms, k.needs.module, u.role)) return false;
+    // Events goes by the events role: the Finance tick counts as Finance there (Events stage 5.2)
+    if (k.needs.module === "events" ? !eventsRoleOf(u.role, u.permissions) : k.needs.module && !canAccess(perms, k.needs.module, u.role)) return false;
     if (k.needs.space) {
       spaceKinds ??= new Set((await spacesFor({ id: u.id, role: u.role })).map(s => s.kind ?? "workshop"));
       if (!spaceKinds.has(k.needs.space)) return false;

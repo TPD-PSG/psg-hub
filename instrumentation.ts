@@ -72,6 +72,12 @@ export async function register() {
   const eventFees = () => import("./lib/eventFeeWarn").then(m => m.runEventFeeWarnings()).catch(e => console.error("[event fee warnings]", e));
   setTimeout(eventFees, 185e3);
   setInterval(eventFees, 6 * 3600e3);
+  // Events 5.2: checklist items overdue, booked suppliers' certificates missing, invoices waiting on the client (once each)
+  const eventAlerts = () => import("./lib/eventAlerts").then(m => m.runEventAlerts())
+    .then(n => { if (n) console.log(`[event alerts] ${n} sent`); })
+    .catch(e => console.error("[event alerts]", e instanceof Error ? e.message : e));
+  setTimeout(eventAlerts, 195e3);
+  setInterval(eventAlerts, 6 * 3600e3);
   // Apps development stage 4 (15 Dec 2026): once an hour, post Hub notices whose start date has come to Teams (once each)
   const hubNotices = () => import("./lib/devApps").then(m => m.postDueNotices())
     .then(n => { if (n) console.log(`[hub notices] posted ${n} to Teams`); })

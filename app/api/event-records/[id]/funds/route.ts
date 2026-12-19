@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 import { fundsJson, loadFunds, readFundFile, saveFundFile } from "@/lib/eventFunds";
 import { gbp, needsClient, readCall, readPayment, statementCsv } from "@/lib/eventFundsCore";
 import { notify } from "@/lib/clientPortal";
-import { clientUserIds } from "@/lib/eventClient";
+import { clientUserIds, eventTeamIds } from "@/lib/eventClient";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const got = await loadFunds((await params).id, false);
@@ -59,6 +59,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (file) await saveFundFile(made.id, "invoice", file);
     // Stage 4.2: the client approves it from their login
     if (made.status === "client") await notify(await clientUserIds(got.event.id), { kind: "event_for_client", title: `An invoice to approve: ${made.payee} · ${gbp(made.amount)}`, body: got.event.production.name, link: `/my-events?e=${got.event.id}` });
+    // Stage 5.2: and the events team know it's waiting on the client (not whoever added it)
+    if (made.status === "client") { const to = (await eventTeamIds(got.event.id)).filter(u => u !== got.v.userId); if (to.length) await notify(to, { kind: "event_funds_waiting", title: `Waiting on the client: ${made.payee} · ${gbp(made.amount)}`.slice(0, 160), body: `${got.event.production.name}: over the approval limit, so the client approves it from their login before it's paid.`, link: `/events/${got.event.id}?section=funds` }); }
   } else return NextResponse.json({ error: "Add a funds call or a payment" }, { status: 400 });
   return NextResponse.json(await fundsJson(got.event.id, got.v.eventsRole), { status: 201 });
 }

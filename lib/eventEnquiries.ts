@@ -77,7 +77,7 @@ export async function remindHolds(now = new Date()) {
   const leads = await eventsLeadIds();
   for (const h of due) {
     const ends = holdEnds({ status: "held", expiresAt: h.expiresAt!.toISOString() }, today);
-    await notify([h.createdById, ...leads], { title: `Venue hold ${ends.days! < 0 ? "has ended" : "ends soon"}: ${h.venueName}`.slice(0, 160), body: `${h.forWhat} · ${ends.label}. Confirm it or release it.`, link: "/events/enquiries" }).catch(() => null);
+    await notify([h.createdById, ...leads], { kind: "event_hold_expiring", title: `Venue hold ${ends.days! < 0 ? "has ended" : "ends soon"}: ${h.venueName}`.slice(0, 160), body: `${h.forWhat} · ${ends.label}. Confirm it or release it.`, link: "/events/enquiries" }).catch(() => null);
     await prisma.eventVenueHold.update({ where: { id: h.id }, data: { remindedAt: now } });
   }
   return due.length;

@@ -10337,6 +10337,7 @@ model EventRecord {
   closeMargin     Float? // the margin when it closed, in %
   rebookId        Int? // next year's pencilled event
   ratings         EventRating[]
+  alertsSent      EventAlert[]
   eventsLeadId Int? // a User; no relation, so the User model stays as it is
   createdById  Int?
   createdAt    DateTime   @default(now())
@@ -10671,6 +10672,18 @@ model EventFundraise {
   updatedAt     DateTime    @updatedAt
 
   @@index([eventRecordId])
+}
+
+// Events stage 5.2 (19 Dec 2026): an alert already sent for an event (a checklist item overdue, a certificate
+// missing, an invoice waiting on the client), so each goes once.
+model EventAlert {
+  id            Int         @id @default(autoincrement())
+  eventRecordId Int
+  eventRecord   EventRecord @relation(fields: [eventRecordId], references: [id], onDelete: Cascade)
+  key           String // "check:12", "cert:4", "wait:9"
+  sentAt        DateTime    @default(now())
+
+  @@unique([eventRecordId, key])
 }
 
 // Events stage 4.5 (19 Dec 2026): supplier and crew ratings at wrap-up. A supplier in the Hub's list also gets a

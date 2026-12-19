@@ -5,6 +5,9 @@ import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { fundsJson, loadFunds } from "@/lib/eventFunds";
 import { readCall } from "@/lib/eventFundsCore";
+import { notify } from "@/lib/clientPortal";
+import { eventTeamIds } from "@/lib/eventClient";
+import { financeUserIds } from "@/lib/eventFeeWarn";
 
 type P = { params: Promise<{ id: string; cid: string }> };
 async function load(p: P["params"]) {
@@ -26,6 +29,9 @@ export async function PUT(req: NextRequest, { params }: P) {
     const at = typeof b.receivedAt === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.receivedAt) ? new Date(`${b.receivedAt}T12:00:00Z`) : new Date();
     await prisma.eventFundCall.update({ where: { id: got.call.id }, data: { status: "received", receivedAmount: Math.round(amt * 100) / 100, receivedAt: at, reference: typeof b.reference === "string" ? b.reference.trim().slice(0, 80) || got.call.reference : got.call.reference } });
     await audit({ area: "budget", action: "event_fund_received", targetType: "production", targetId: got.event.productionId, label: `Client funds: ${got.call.label} received`, detail: `£${amt}`, productionId: got.event.productionId });
+    // Stage 5.2: the events team and Finance hear funds are in (not whoever marked it)
+    const to = [...new Set([...(await eventTeamIds(got.event.id)), ...(await financeUserIds())])].filter(u => u !== got.v.userId);
+    if (to.length) await notify(to, { kind: "event_funds_received", title: `Client funds in: ${got.event.production.name}`.slice(0, 160), body: `${got.call.label}: £${(Math.round(amt * 100) / 100).toLocaleString("en-GB", { minimumFractionDigits: 2 })} received.`, link: `/events/${got.event.id}?section=funds` });
   } else if (b.status === "sent" || b.status === "draft") {
     if (got.call.status === "received") return NextResponse.json({ error: "It's been received: it stays on the statement" }, { status: 400 });
     await prisma.eventFundCall.update({ where: { id: got.call.id }, data: { status: b.status, sentAt: b.status === "sent" ? new Date() : null } });

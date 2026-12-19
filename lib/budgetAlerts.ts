@@ -26,7 +26,7 @@ export async function checkBudgetAlerts(productionId: number): Promise<AlertSent
   const p = await prisma.production.findUnique({
     where: { id: productionId },
     select: {
-      id: true, name: true, budgetAlertLevel: true,
+      id: true, name: true, budgetAlertLevel: true, eventRecord: { select: { id: true } },
       budgetLines: { select: { id: true, department: true, description: true, budgeted: true, alertLevel: true, expenses: { select: { phase: true, description: true, estimated: true, committed: true, spent: true, supplier: true, poNumber: true, paymentDue: true, issuedForPayment: true, vatExempt: true, notes: true, isPSGExpense: true } } } },
       haulageMovements: { select: { haulageCompany: true, fromLocation: true, toLocation: true, departureAt: true, cargo: true, estimatedCost: true, actualCost: true, rechargeable: true, budgetLineId: true } },
       tourStops: { select: { stopNumber: true, contraEstimate: true, contraActual: true, venue: { select: { name: true } } } },
@@ -40,11 +40,13 @@ export async function checkBudgetAlerts(productionId: number): Promise<AlertSent
   );
 
   const sent: AlertSent[] = [];
-  const link = `/productions/${p.id}?section=budget`;
+  // An event's budget (Events stage 5.2) goes as an Events alert, to the event's budget section
+  const link = p.eventRecord ? `/events/${p.eventRecord.id}?section=budget` : `/productions/${p.id}?section=budget`;
+  const kind = p.eventRecord ? ("event_over_budget" as const) : ("budget_alert" as const);
   let users: number[] | null = null;
   const notify = async (lineId: number | null, level: number, title: string, body: string) => {
     users ??= await recipients(p.id);
-    if (users.length) await deliver(users.map(userId => ({ userId, title, body, link, kind: "budget_alert" as const })));
+    if (users.length) await deliver(users.map(userId => ({ userId, title, body, link, kind })));
     sent.push({ lineId, level, title });
   };
 

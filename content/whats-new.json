@@ -1,5 +1,14 @@
 [
   {
+    "key": "events-teams-alerts",
+    "shippedAt": "2026-12-19",
+    "area": "productions",
+    "access": "module:events",
+    "link": "/notifications?tab=settings",
+    "title": "Events: alerts, in Teams too",
+    "summary": "The events team now hear, in the Hub and in Microsoft Teams, when client funds come in, when a supplier invoice goes to the client to approve (and again if it's still waiting after two days), when a venue hold is about to end, when a booked supplier's certificate is missing or out of date three weeks before the event, when a checklist item goes past its date, when crew pass 12 hours, and when an event's budget is nearly spent or a line goes over. Each goes once. Change how you get each one in My notifications › Settings. People with the Finance tick now get the Events alerts meant for Finance."
+  },
+  {
     "key": "phone-menu-under-clock",
     "shippedAt": "2026-12-19",
     "area": "hub",

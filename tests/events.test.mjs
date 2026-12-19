@@ -1,5 +1,5 @@
 import { run } from "./lib.mjs";
-import { eventsRoleOf, visibleGroups, sectionOn, hiddenProdSections, eventNumber, datesLine, shortDates, eventDays, cleanTeamRoles, teamRowStatus, splitEventFee, weeklyFeePayments, checklistDue, checklistStatus, checklistOwner, cleanTemplateItems, roleSees, cleanRules, certSummary, bookingStatus } from "../lib/eventsCore.ts";
+import { eventsRoleOf, visibleGroups, sectionOn, hiddenProdSections, eventNumber, datesLine, shortDates, eventDays, cleanTeamRoles, teamRowStatus, splitEventFee, weeklyFeePayments, checklistDue, checklistStatus, checklistOwner, cleanTemplateItems, roleSees, cleanRules, certSummary, bookingStatus, cleanPower, cleanPasses, passTotal, supplierSchedule, planHeadcount } from "../lib/eventsCore.ts";
 
 // Events (build plan, 18 Dec 2026). Stage 1.1: who gets Events and which events, New event, the list, an
 // event's page and sections, its production kept out of Productions, and the events roles on the shared
@@ -9,7 +9,7 @@ export default () => run("events", async ({ db, users, login, check, results }) 
   const member = users.find(u => u.role === "member"), freelancer = users.find(u => u.role === "freelancer"), admin = users.find(u => u.role === "admin");
   const setPerms = (u, p) => db.user.update({ where: { id: u.id }, data: { permissions: JSON.stringify(p) } });
   const made = [];
-  const madeSuppliers = [];
+  const madeSuppliers = [], madeEntities = [], madeHotels = [];
 
   // ── The rules ──────────────────────────────────────────────────────────────
   // Stage 1.2: the Overview's week and Team box
@@ -48,6 +48,13 @@ export default () => run("events", async ({ db, users, login, check, results }) 
   // Supplier rules (stage 2.1)
   ok(certSummary([{ kind: "Electrical certificate", receivedAt: null, expiresAt: null }], { expiresAt: "2027-12-01" }, "2027-03-01").label === "Electrical certificate missing" && certSummary([], { expiresAt: "2027-04-20" }, "2027-03-01").label === "PLI expires Apr" && certSummary([{ kind: "Wind rating", receivedAt: "2027-01-01", expiresAt: "2026-12-01" }], null, "2027-03-01").label === "Wind rating expired" && certSummary([{ kind: "SIA licences", receivedAt: "2027-01-01", expiresAt: null }], { expiresAt: "2028-01-01" }, "2027-03-01").label === "All in date", "certificates read like the directory: missing, expired, expiring, all in date");
   ok(bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 0 }).label === "To book" && bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 1 }).label === "Quote in" && bookingStatus({ status: "to_book", purchaseOrderId: 5, quotes: 2 }).label === "Booked" && bookingStatus({ status: "cancelled", purchaseOrderId: 5, quotes: 0 }).label === "Cancelled", "bookings read like the mock-up: to book, quote in, booked");
+  // Power plan, passes and supplier schedule rules (stage 2.2)
+  ok(cleanPower({ generators: " 2 x 100 kVA ", fuel: 5, extra: "x" }).generators === "2 x 100 kVA" && cleanPower({ fuel: 5 }).fuel === "" && !("extra" in cleanPower({ extra: 1 })), "the power plan keeps its own text fields only");
+  const pz = cleanPasses({ groups: [{ group: "Crew", count: "16", access: "All areas" }, { group: "", count: 3 }, { group: "Artists", count: -2 }], issuedWith: "nonsense" });
+  ok(pz.groups.length === 2 && pz.groups[0].count === 16 && pz.groups[1].count === null && pz.issuedWith === "wristbands" && passTotal(pz) === 16, "passes: groups need a name, counts are whole and not negative, wristbands by default");
+  const sch = supplierSchedule([{ what: "Stage", supplier: "A", arriveAt: "2027-06-07T06:00:00Z", leaveAt: "2027-06-14T10:00:00Z" }, { what: "Loos", supplier: null, arriveAt: "2027-06-08T09:00:00Z", leaveAt: null, cancelled: true }], [{ departureAt: "2027-06-07T05:00:00Z", cargo: null, company: "Night Run" }]);
+  ok(sch.length === 3 && sch[0].kind === "haulage" && sch[0].what === "Haulage" && sch[1].kind === "arrive" && sch[2].kind === "leave", "the supplier schedule runs in time order, without cancelled bookings");
+  ok(planHeadcount({ roles: [{ id: "a" }, { id: "b" }], days: [{ id: "1" }, { id: "2" }], cells: { "a:1": { count: 2 }, "a:2": { count: 4 }, "b:2": { count: 1 } } }) === 5, "crew needed from a crew booking: the busiest day of each role");
   // Countdown checklist rules (stage 1.5)
   ok(checklistDue("2027-06-07", 12, null)?.toISOString().startsWith("2027-03-15") && checklistDue("2027-06-07", 12, "2027-03-20")?.toISOString().startsWith("2027-03-20") && checklistDue(null, 4, null) === null, "a checklist date counts back from the build, unless it has its own date");
   ok(checklistStatus("2027-03-15", null, "2027-03-18").label === "3 days late" && checklistStatus("2027-03-29", null, "2027-03-24").label === "Due in 5 days" && checklistStatus("2027-04-12", null, "2027-03-24").label === "To do" && checklistStatus("2027-03-15", "2027-03-10", "2027-03-18").label === "Done", "late, due in N days, to do and done read like the mock-up");
@@ -285,6 +292,30 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     r = await m2(`/api/event-records/suppliers/${power.id}`, { method: "PUT", body: JSON.stringify({ status: null }) });
     ok(r.status === 200 && (await db.supplier.findUnique({ where: { id: power.id } }))?.eventsStatus === null, "taking a supplier off the events list leaves it in the Hub's list");
 
+    // ── Stage 2.2: kit, crew, hotels, haulage, power plan, passes ─────────────
+    const tag22 = Date.now().toString(36);
+    const rentEnt = await db.entity.create({ data: { name: `ZZ Events Rentals ${tag22}`, slug: `zz-ev-rentals-${tag22}`, hasSpace: true, spaceKind: "rentals" } });
+    madeEntities.push(rentEnt.id);
+    const prod22 = await db.rentalProduct.create({ data: { entityId: rentEnt.id, name: `ZZ Generator ${tag22}`, category: "Power" } });
+    const hire22 = await db.rentalHire.create({ data: { entityId: rentEnt.id, number: `ZZ-H-EV-${tag22}`, title: "Test event kit", status: "confirmed", outDate: new Date("2027-06-06"), returnDate: new Date("2027-06-15"), productionId: rec.productionId, lines: { create: { productId: prod22.id, quantity: 3 } }, subHires: { create: { description: "Generators", quantity: 2, supplierName: "Test Gen Hire" } } } });
+    await db.crewJob.create({ data: { productionId: rec.productionId, role: "Stagehand", date: new Date("2027-06-07"), places: 4 } });
+    const hotel22 = await db.hotel.create({ data: { name: `Test Hotel ${tag22}` } });
+    madeHotels.push(hotel22.id);
+    for (let i = 0; i < 2; i++) await db.hotelBooking.create({ data: { hotelId: hotel22.id, productionId: rec.productionId, guestName: `Test guest ${i}`, checkIn: new Date("2027-06-06"), checkOut: new Date("2027-06-15") } });
+    await db.haulageMovement.create({ data: { productionId: rec.productionId, haulageCompany: "Night Run", vehicleInfo: "13.6 m", fromLocation: "Unit 2", toLocation: "Site", departureAt: new Date("2027-06-07T05:00:00Z"), cargo: "Stage and PSG kit in" } });
+    let kit = await (await m2(`/api/event-records/${ev.id}/kit`)).json();
+    const k1 = kit.kit?.find(h => h.id === hire22.id);
+    ok(k1?.items === 3 && k1.clashes.length >= 1 && /warehouse\?hire=/.test(k1.pullSheet), "kit from Rentals: items, clashes (more than we own) and the pull sheet");
+    ok(kit.subHires?.some(x => x.what === "Generators" && x.quantity === 2 && x.from === "Test Gen Hire"), "sub-hires on the event's hires show");
+    ok(kit.crew?.needed >= 4 && kit.crew.booked === 0, "crew needed from the event's crew offers");
+    ok(kit.hotels?.some(h => h.name === hotel22.name && h.rooms === 2 && h.from === "2027-06-06" && h.to === "2027-06-15"), "hotels grouped from Accommodation: rooms and dates");
+    ok(kit.haulage?.some(m => m.what === "Stage and PSG kit in" && m.with === "Night Run · 13.6 m"), "load-in and load-out from Haulage");
+    ok(kit.schedule?.some(x => x.kind === "haulage") && kit.schedule.some(x => x.kind === "arrive" && x.what === "Test main stage 12 x 10 m"), "the supplier schedule has bookings and haulage");
+    r = await m2(`/api/event-records/${ev.id}/kit`, { method: "PUT", body: JSON.stringify({ power: { generators: "2 x 100 kVA + backup", fuel: "400 litres a day", refuel: "07:00" }, passes: { groups: [{ group: "Crew", count: 16, access: "All areas, backstage" }, { group: "Suppliers", count: 20, access: "Build only" }], issuedWith: "laminate" } }) });
+    kit = await r.json();
+    ok(r.status === 200 && kit.power.generators === "2 x 100 kVA + backup" && kit.power.refuel === "07:00" && kit.passes.groups.length === 2 && kit.passes.issuedWith === "laminate", "save the power plan and passes");
+    await check("member", "nothing to save is refused", m2(`/api/event-records/${ev.id}/kit`, { method: "PUT", body: "{}" }), 400);
+
     // ── Stage 1.4: from a won quote or tender, and Copy an event ───────────────
     const qClient = await db.client.findFirst({ select: { id: true } });
     const quote = await db.quote.create({ data: { number: `S-TEST-${Date.now()}`, title: "Test Awards Night quote", jobType: "events", status: "accepted", decidedAt: new Date(), clientId: qClient.id,
@@ -355,6 +386,8 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await check("member", "Finance: sees the bookings", m4(`/api/event-records/${ev.id}/bookings`), 200);
     await check("member", "Finance can't book suppliers", m4(`/api/event-records/${ev.id}/bookings`, { method: "POST", body: JSON.stringify({ what: "x" }) }), 403);
     await check("member", "Finance: sees the supplier directory", m4("/api/event-records/suppliers"), 200);
+    await check("member", "Finance: sees kit and crew", m4(`/api/event-records/${ev.id}/kit`), 200);
+    await check("member", "Finance can't change the power plan", m4(`/api/event-records/${ev.id}/kit`, { method: "PUT", body: JSON.stringify({ power: {} }) }), 403);
     await check("member", "Finance can't change templates", m4("/api/event-records/templates", { method: "POST", body: JSON.stringify({ name: "x" }) }), 403);
     await check("member", "Finance can't set up events", m4("/api/event-records", { method: "POST", body: JSON.stringify({ name: "x", eventType: "outdoor" }) }), 403);
 
@@ -372,6 +405,7 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await check("freelancer", "crew: not Set up", f2("/api/event-records/settings"), 403);
     await check("freelancer", "crew: not the bookings", f2(`/api/event-records/${ev.id}/bookings`), 403);
     await check("freelancer", "crew: not the supplier directory", f2("/api/event-records/suppliers"), 403);
+    await check("freelancer", "crew: not kit and crew", f2(`/api/event-records/${ev.id}/kit`), 403);
     await check("freelancer", "crew: not the checklist", f2(`/api/event-records/${ev.id}/checklist`), 403);
     await check("freelancer", "crew can't set up events", f2("/api/event-records", { method: "POST", body: JSON.stringify({ name: "x", eventType: "outdoor" }) }), 403);
   } finally {
@@ -379,11 +413,13 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     for (const st of savedSettings) await db.setting.create({ data: { key: st.key, value: st.value } }).catch(() => {});
     await db.eventChecklistTemplate.deleteMany({ where: { name: { startsWith: "Test " } } }).catch(() => {});
     for (const sid of madeSuppliers) await db.supplier.delete({ where: { id: sid } }).catch(() => {});
+    for (const eid of madeEntities) { await db.rentalHire.deleteMany({ where: { entityId: eid } }).catch(() => {}); await db.rentalProduct.deleteMany({ where: { entityId: eid } }).catch(() => {}); await db.entity.delete({ where: { id: eid } }).catch(() => {}); }
     for (const id of made) {
       const e = await db.eventRecord.findUnique({ where: { id }, select: { productionId: true } });
       if (e) await db.purchaseOrder.deleteMany({ where: { productionId: e.productionId } }).catch(() => {});
       if (e) await db.companyInvoice.deleteMany({ where: { productionId: e.productionId } }).catch(() => {});
       if (e) await db.production.delete({ where: { id: e.productionId } }).catch(() => {});
     }
+    for (const hid of madeHotels) await db.hotel.delete({ where: { id: hid } }).catch(() => {});
   }
 });

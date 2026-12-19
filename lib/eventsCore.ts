@@ -423,3 +423,47 @@ export function weeklyFeePayments(weekly: number, every: number, inAdvance: bool
   }
   return out;
 }
+
+// ── Stage 2.2 (19 Dec 2026, mock-up "Suppliers and kit"): power plan, accreditation, supplier schedule ──
+export type PowerPlan = { generators: string; fuel: string; refuel: string; distribution: string; notes: string };
+const txt = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+/** The power plan from a request body or the stored JSON: short text fields, all optional. */
+export function cleanPower(raw: unknown): PowerPlan {
+  const b = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  return { generators: txt(b.generators, 200), fuel: txt(b.fuel, 200), refuel: txt(b.refuel, 100), distribution: txt(b.distribution, 300), notes: txt(b.notes, 1000) };
+}
+export const PASS_GROUPS = ["Crew", "Artists", "Suppliers", "Guests", "Volunteers", "Traders", "Press"] as const;
+export const PASS_ISSUERS = { wristbands: "Wristbands", paper: "Printed passes", laminate: "The Laminate (when ready)" } as const;
+export type Passes = { groups: { group: string; count: number | null; access: string }[]; issuedWith: keyof typeof PASS_ISSUERS };
+/** Accreditation: up to 20 groups with a count and where they can go; who issues them. Empty groups drop out. */
+export function cleanPasses(raw: unknown): Passes {
+  const b = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const groups = (Array.isArray(b.groups) ? b.groups : []).slice(0, 20).map(g => {
+    const o = g && typeof g === "object" ? (g as Record<string, unknown>) : {};
+    const n = o.count === "" || o.count == null ? null : Math.round(Number(o.count));
+    return { group: txt(o.group, 60), count: n != null && Number.isFinite(n) && n >= 0 && n <= 100000 ? n : null, access: txt(o.access, 200) };
+  }).filter(g => g.group);
+  const iw = typeof b.issuedWith === "string" && b.issuedWith in PASS_ISSUERS ? (b.issuedWith as Passes["issuedWith"]) : "wristbands";
+  return { groups, issuedWith: iw };
+}
+export const passTotal = (p: Passes) => p.groups.reduce((s, g) => s + (g.count ?? 0), 0);
+
+export type ScheduleRow = { at: string; kind: "arrive" | "leave" | "haulage"; what: string; who: string };
+/** The supplier schedule: every booking's arrival and departure and every haulage movement, in time order (cancelled left out). */
+export function supplierSchedule(bookings: { what: string; supplier: string | null; arriveAt: Date | string | null; leaveAt: Date | string | null; cancelled?: boolean }[], moves: { departureAt: Date | string; cargo: string | null; company: string }[]): ScheduleRow[] {
+  const iso = (d: Date | string) => new Date(d).toISOString();
+  const rows: ScheduleRow[] = [];
+  for (const b of bookings) {
+    if (b.cancelled) continue;
+    if (b.arriveAt) rows.push({ at: iso(b.arriveAt), kind: "arrive", what: b.what, who: b.supplier ?? "No supplier yet" });
+    if (b.leaveAt) rows.push({ at: iso(b.leaveAt), kind: "leave", what: b.what, who: b.supplier ?? "No supplier yet" });
+  }
+  for (const m of moves) rows.push({ at: iso(m.departureAt), kind: "haulage", what: m.cargo || "Haulage", who: m.company });
+  return rows.sort((a, b) => a.at.localeCompare(b.at));
+}
+
+/** Crew from a crew booking's plan: the most people any role needs on one day, summed over roles. */
+export function planHeadcount(content: { roles: { id: string }[]; days: { id: string }[]; cells: Record<string, { count: number }> }): number {
+  return content.roles.reduce((s, r) => s + Math.max(0, ...content.days.map(d => content.cells[`${r.id}:${d.id}`]?.count ?? 0)), 0);
+}
+export const PICK_BOOKED = new Set(["confirmed", "sheet_sent", "times_confirmed"]);

@@ -10242,6 +10242,8 @@ model EventRecord {
   copiedFromId Int?
   checklist    EventChecklistItem[] // the countdown checklist (stage 1.5)
   bookings     EventBooking[] // Suppliers and kit (stage 2.1)
+  powerPlan    String? // JSON { generators, fuel, refuel, distribution, notes }: Suppliers and kit power plan (stage 2.2)
+  passes       String? // JSON { groups: [{ group, count, access }], issuedWith }: accreditation and wristbands (stage 2.2)
   eventsLeadId Int? // a User; no relation, so the User model stays as it is
   createdById  Int?
   createdAt    DateTime   @default(now())

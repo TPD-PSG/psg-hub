@@ -8,6 +8,7 @@ import { Button, Chip, Panel } from "@/components/nl";
 import { Modal } from "@/components/Modal";
 import { money, inputStyle } from "../eventUi";
 import { SupplierPicker, type Picked } from "../SupplierPicker";
+import KitPanels from "./Kit";
 
 type Quote = { id: number; supplierId: number | null; supplierName: string | null; amount: number; note: string | null; chosen: boolean };
 type Booking = {
@@ -27,6 +28,7 @@ export default function SuppliersPanel({ eventId }: { eventId: number }) {
   const [error, setError] = useState("");
   const [open, setOpen] = useState<number | "new" | null>(null);
   const [comparing, setComparing] = useState(false);
+  const [refresh, setRefresh] = useState(0);
   useEffect(() => {
     fetch(base).then(async r => { const d = await r.json().catch(() => ({})); if (r.ok) setData(d); else setError(d.error ?? "Couldn't load the bookings"); }).catch(() => setError("Couldn't load the bookings"));
   }, [base]);
@@ -36,6 +38,7 @@ export default function SuppliersPanel({ eventId }: { eventId: number }) {
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { setError(d.error ?? "That didn't save"); return false; }
     setData(d);
+    setRefresh(n => n + 1);
     return true;
   }
   const rows = data?.bookings ?? [];
@@ -78,8 +81,9 @@ export default function SuppliersPanel({ eventId }: { eventId: number }) {
             </table>
           </div>
         )}
-        <p className="text-xs m-0 mt-3" style={{ color: "var(--nl-text-muted)" }}>Purchase orders go to Finance for approval, then on to Sage. Approved, they show as committed on the budget line.</p>
+        <p className="text-xs m-0 mt-3" style={{ color: "var(--nl-text-muted)" }}>Purchase orders go to Sage through Finance. Hotels come from crew bookings and Accommodation. Haulage is booked with Night Run.</p>
       </Panel>
+      <KitPanels eventId={eventId} refreshKey={refresh} />
       {open && <BookingModal booking={open === "new" ? null : current} data={data!} base={base} send={send} onClose={() => setOpen(null)} />}
       {comparing && (
         <Modal title="Compare quotes" onClose={() => setComparing(false)}>

@@ -1,5 +1,14 @@
 [
  {
+  "key": "events-kit",
+  "shippedAt": "2026-12-20T00:30:00Z",
+  "area": "productions",
+  "access": "module:events",
+  "link": "/events",
+  "title": "Events: kit, crew, hotels, haulage, power and passes in one place",
+  "summary": "An event's Suppliers and kit section now gathers everything booked for it elsewhere in the Hub: kit on its Rentals hires (with clashes and the pull sheet), sub-hires, crew booked against crew needed, hotels from Accommodation and crew bookings, and the load-in and load-out from Haulage. Add the event's power plan (generators, fuel, distribution) and its passes (how many for each group, where they can go, and whether they're wristbands or printed). A supplier schedule lists every arrival, departure and haulage movement in time order."
+ },
+ {
   "key": "events-suppliers",
   "shippedAt": "2026-12-19T23:30:00Z",
   "area": "productions",

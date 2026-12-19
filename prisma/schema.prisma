@@ -10320,6 +10320,53 @@ model EventBookingQuote {
   @@index([bookingId])
 }
 
+// Events stage 2.6 (19 Dec 2026, mock-up "Enquiries and venue holds"): new events work, from the PSG website's
+// enquiry form (Events option) or added by the team. Each lands with a draft quote (jobType "events"), like Rentals.
+// quoteId, leadId and eventRecordId have no relations so other models stay untouched.
+model EventEnquiry {
+  id            Int       @id @default(autoincrement())
+  source        String    @default("team") // website | team
+  leadId        Int?      @unique // the Marketing lead a website enquiry also made
+  quoteId       Int?      @unique // its draft quote
+  eventRecordId Int? // the event it became
+  name          String
+  organisation  String?
+  email         String?
+  phone         String?
+  eventType     String? // an EVENT_TYPES key
+  eventDate     DateTime? // the date asked for, if they gave one
+  whenText      String? // or roughly: "August 2027"
+  guests        Int?
+  message       String?
+  seenAt        DateTime? // New until someone on the events team opens it
+  closedAt      DateTime? // closed without a quote going out
+  createdById   Int?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([createdAt])
+}
+
+// A venue held for an enquiry or event, with when the hold ends; reminders go out before it does.
+model EventVenueHold {
+  id            Int       @id @default(autoincrement())
+  venueId       Int? // the Hub's venue, if it's in the list
+  venueName     String
+  forWhat       String // "[Charity] gala · 5 Nov"
+  enquiryId     Int?
+  eventRecordId Int?
+  heldDate      DateTime? // the date held
+  expiresAt     DateTime? // when the hold ends
+  status        String    @default("held") // held | confirmed | released
+  notes         String?
+  remindedAt    DateTime? // the reminder before it ends went out
+  createdById   Int?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status, expiresAt])
+}
+
 // Events stage 2.5 (19 Dec 2026, mock-up "Contract and insurance"): the PSG Event T&Cs, one row per published version.
 // No row: the Hub's starter wording (lib/eventTermsText.ts), to be checked in Events › Set up before anyone signs.
 // cancellation: JSON [{ fromWeeks, pct }]: what the client pays if they cancel that many weeks or more before the build.

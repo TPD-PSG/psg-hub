@@ -38,6 +38,7 @@ import { runCompetitors, thisWeek } from "@/lib/marketingCompetitors";
 import { runAwardReminders } from "@/lib/marketingAwards";
 import { checkSwitchOver } from "@/lib/marketingSwitch";
 import { thursdayOffers } from "@/lib/rentalOffers";
+import { remindHolds } from "@/lib/eventEnquiries";
 import { thursdayEmails } from "@/lib/rentalEmail";
 import { dailyDraft, dailyLate } from "@/lib/intercompanyMonths";
 import { settledWeek } from "@/lib/marketingSeoCore";
@@ -592,6 +593,8 @@ async function runDaily(req: NextRequest): Promise<Response> {
     if (await prisma.marketingKeywordWeek.findFirst({ where: { week: week.start }, select: { id: true } })) return;
     await runSeo(now, { week });
   });
+  // Events stage 2.6: a reminder before a venue hold ends
+  await section("events venue holds", async () => { await remindHolds(now); });
   // Stage 3d-1: competitor watch, once a week (Monday, catching up to Wednesday), live server only
   await section("marketing competitors", async () => {
     if (process.env.NODE_ENV !== "production" || process.env.MARKETING_COMPETITORS === "off" || ukWeekday(now) > 2) return;

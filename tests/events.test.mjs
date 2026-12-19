@@ -1,5 +1,5 @@
 import { run } from "./lib.mjs";
-import { eventsRoleOf, visibleGroups, sectionOn, hiddenProdSections, eventNumber, datesLine, shortDates, eventDays, cleanTeamRoles, teamRowStatus, splitEventFee, weeklyFeePayments, checklistDue, checklistStatus, checklistOwner, cleanTemplateItems, roleSees, cleanRules, certSummary, bookingStatus, cleanPower, cleanPasses, passTotal, supplierSchedule, planHeadcount, empTemplate, cleanEmp, empLabel, cleanNumbers, licenceWhen, readLicence, cleanCancellation, cancellationRows, feeSummary, cleanInsurance, insuranceRows } from "../lib/eventsCore.ts";
+import { eventsRoleOf, visibleGroups, sectionOn, hiddenProdSections, eventNumber, datesLine, shortDates, eventDays, cleanTeamRoles, teamRowStatus, splitEventFee, weeklyFeePayments, checklistDue, checklistStatus, checklistOwner, cleanTemplateItems, roleSees, cleanRules, certSummary, bookingStatus, cleanPower, cleanPasses, passTotal, supplierSchedule, planHeadcount, empTemplate, cleanEmp, empLabel, cleanNumbers, licenceWhen, readLicence, cleanCancellation, cancellationRows, feeSummary, cleanInsurance, insuranceRows, isEventsEnquiry, cleanEnquiry, enquiryStatus, holdEnds } from "../lib/eventsCore.ts";
 import { BASE } from "./lib.mjs";
 
 // Events (build plan, 18 Dec 2026). Stage 1.1: who gets Events and which events, New event, the list, an
@@ -11,6 +11,7 @@ export default () => run("events", async ({ db, users, login, check, results }) 
   const setPerms = (u, p) => db.user.update({ where: { id: u.id }, data: { permissions: JSON.stringify(p) } });
   const made = [];
   const madeSuppliers = [], madeEntities = [], madeHotels = [];
+  const madeEnq = { enquiries: [], quotes: [], leads: [], holds: [], brand: null };
 
   // ── The rules ──────────────────────────────────────────────────────────────
   // Stage 1.2: the Overview's week and Team box
@@ -55,6 +56,13 @@ export default () => run("events", async ({ db, users, login, check, results }) 
   const insR = insuranceRows({ insurer: "Test Insurer", cover: "£10m", expires: "2027-06-30" }, cleanInsurance({ cancellation: { status: "quote", insurer: "Test Cover", amount: 50000 } }), { total: 5, ok: 4 }, "2027-03-01");
   ok(insR.map(r => r.status).join("|") === "In date|Quote in|Missing|1 missing" && insR[0].detail.includes("to 30 Jun 2027"), "the insurance table reads like the mock-up");
   ok(insuranceRows(null, cleanInsurance({}), { total: 0, ok: 0 }, "2027-03-01")[0].tone === "bad" && insuranceRows({ insurer: "", cover: "£5m", expires: "2027-01-01" }, cleanInsurance({}), { total: 0, ok: 0 }, "2027-03-01")[0].status === "Expired", "PSG's cover shows when it isn't set or has run out");
+  // Stage 2.6: enquiries and venue holds
+  ok(isEventsEnquiry({ service: "Events" }) && isEventsEnquiry({ enquiryType: "event" }) && !isEventsEnquiry({ service: "rentals" }) && !isEventsEnquiry({}), "the website form's Events option is spotted");
+  const ce = cleanEnquiry({ name: " Test Bride ", email: "BRIDE@example.test", eventType: "Wedding", eventDate: "2027-08", guests: "120", message: "Barn wedding" });
+  ok("e" in ce && ce.e.eventType === "private" && ce.e.whenText === "August 2027" && ce.e.eventDate === null && ce.e.guests === 120 && ce.e.email === "bride@example.test", "a website wedding enquiry reads as a private event in August 2027 for 120");
+  ok("error" in cleanEnquiry({ email: "x@example.test" }) && "error" in cleanEnquiry({ name: "x", email: "nope" }) && "e" in cleanEnquiry({ name: "x", eventType: "conference", eventDate: "2027-09-14" }) && cleanEnquiry({ name: "x", eventType: "Exhibition" }).e.eventType === "stand", "enquiries need a name and a real email; types and dates are read");
+  ok(enquiryStatus({ seenAt: null, closedAt: null, eventRecordId: null }, { status: "draft" }).label === "New" && enquiryStatus({ seenAt: new Date(), closedAt: null, eventRecordId: null }, { status: "draft" }).label === "Draft quote" && enquiryStatus({ seenAt: new Date(), closedAt: null, eventRecordId: null }, { status: "sent" }).label === "Quote sent" && enquiryStatus({ seenAt: null, closedAt: null, eventRecordId: 3 }, { status: "accepted" }).label === "Event set up", "an enquiry's status reads like the mock-up");
+  ok(holdEnds({ status: "held", expiresAt: "2027-03-04" }, "2027-03-01").label === "In 3 days" && holdEnds({ status: "held", expiresAt: "2027-03-11" }, "2027-03-01").label === "In 10 days" && holdEnds({ status: "confirmed", expiresAt: null }, "2027-03-01").label === "Confirmed" && holdEnds({ status: "held", expiresAt: "2027-02-27" }, "2027-03-01").label === "Ended 2 days ago" && holdEnds({ status: "held", expiresAt: "2027-03-04" }, "2027-03-01").tone === "bad", "hold ends read like the mock-up, red within 3 days");
   ok(bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 0 }).label === "To book" && bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 1 }).label === "Quote in" && bookingStatus({ status: "to_book", purchaseOrderId: 5, quotes: 2 }).label === "Booked" && bookingStatus({ status: "cancelled", purchaseOrderId: 5, quotes: 0 }).label === "Cancelled", "bookings read like the mock-up: to book, quote in, booked");
   // Power plan, passes and supplier schedule rules (stage 2.2)
   ok(cleanPower({ generators: " 2 x 100 kVA ", fuel: 5, extra: "x" }).generators === "2 x 100 kVA" && cleanPower({ fuel: 5 }).fuel === "" && !("extra" in cleanPower({ extra: 1 })), "the power plan keeps its own text fields only");
@@ -425,6 +433,41 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await db.notification.deleteMany({ where: { title: { contains: "Event management contract signed" } } }).catch(() => {});
 
 
+    // ── Stage 2.6: enquiries and venue holds ─────────────────────────────────
+    {
+      const brand = (await db.marketingBrand.findFirst({ where: { active: true }, select: { id: true } })) ?? (madeEnq.brand = await db.marketingBrand.create({ data: { name: "Test Events Brand", active: true }, select: { id: true } }));
+      r = await fetch(`${BASE}/api/marketing/enquiry`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brand: brand.id, name: "Test Website Bride", email: "test-bride@example.test", service: "events", eventType: "Wedding", eventDate: "2027-08", guests: 120, message: "Test barn wedding" }) });
+      ok(r.status === 201, "the website form takes an events enquiry");
+      const webEnq = await db.eventEnquiry.findFirst({ where: { email: "test-bride@example.test" }, orderBy: { id: "desc" } });
+      if (webEnq) { madeEnq.enquiries.push(webEnq.id); if (webEnq.quoteId) madeEnq.quotes.push(webEnq.quoteId); if (webEnq.leadId) madeEnq.leads.push(webEnq.leadId); }
+      const webQuote = webEnq?.quoteId ? await db.quote.findUnique({ where: { id: webEnq.quoteId } }) : null;
+      ok(webEnq?.source === "website" && !!webEnq.leadId && webQuote?.jobType === "events" && webQuote.status === "draft" && !!webQuote.internalNotes?.includes("Test barn wedding"), "it lands as an enquiry with a draft events quote, and the Marketing lead stays");
+      let enq = await (await m2("/api/event-records/enquiries")).json();
+      const webRow = enq.enquiries?.find(e => e.id === webEnq?.id);
+      ok(enq.canEdit === true && webRow?.status.label === "New" && webRow.line === "Private event, 120 guests" && webRow.when === "August 2027" && webRow.quote?.link === `/bd/quotes/${webEnq?.quoteId}`, "Events › Enquiries shows it New, with its event, when, and its quote");
+      enq = await (await m2(`/api/event-records/enquiries/${webEnq?.id}`, { method: "PUT", body: JSON.stringify({ action: "seen" }) })).json();
+      ok(enq.enquiries?.find(e => e.id === webEnq?.id)?.status.label === "Draft quote", "opening it turns New into Draft quote");
+      await check("member", "a team enquiry needs a name", m2("/api/event-records/enquiries", { method: "POST", body: JSON.stringify({ email: "x@example.test" }) }), 400);
+      r = await m2("/api/event-records/enquiries", { method: "POST", body: JSON.stringify({ name: "Test Charity", organisation: "Test Charity Trust", eventType: "charity", eventDate: "2027-11-05", guests: 300, message: "Gala dinner" }) });
+      enq = await r.json();
+      const teamRow = enq.enquiries?.find(e => e.id === enq.made);
+      if (enq.made) madeEnq.enquiries.push(enq.made);
+      if (teamRow?.quote) madeEnq.quotes.push(teamRow.quote.id);
+      ok(r.status === 201 && teamRow?.status.label === "Draft quote" && teamRow.when === "Nov 2027", "the team adds an enquiry, with its draft quote");
+      r = await m2("/api/event-records/holds", { method: "POST", body: JSON.stringify({ venueName: "Test Hotel A", forWhat: "Test Charity gala · 5 Nov", expiresAt: new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10), enquiryId: enq.made }) });
+      enq = await r.json();
+      const hA = enq.holds?.find(h => h.venueName === "Test Hotel A");
+      if (hA) madeEnq.holds.push(hA.id);
+      ok(r.status === 201 && hA?.ends.label === "In 2 days" && hA.ends.tone === "bad", "a venue hold shows when it ends, red when close");
+      await check("member", "a hold needs a venue", m2("/api/event-records/holds", { method: "POST", body: JSON.stringify({ forWhat: "x" }) }), 400);
+      await check("member", "a hold needs real dates", m2("/api/event-records/holds", { method: "POST", body: JSON.stringify({ venueName: "x", forWhat: "x", expiresAt: "soon" }) }), 400);
+      enq = await (await m2(`/api/event-records/holds/${hA?.id}`, { method: "PUT", body: JSON.stringify({ status: "confirmed" }) })).json();
+      ok(enq.holds?.find(h => h.id === hA?.id)?.ends.label === "Confirmed", "a hold is confirmed");
+      enq = await (await m2(`/api/event-records/enquiries/${teamRow?.id}`, { method: "PUT", body: JSON.stringify({ action: "close" }) })).json();
+      ok(enq.enquiries?.find(e => e.id === teamRow?.id)?.open === false && enq.enquiries.find(e => e.id === teamRow?.id)?.status.label === "Closed", "an enquiry can be closed");
+    }
+
+    // ── Stage 1.4: from a won quote or tender, and Copy an event ───────────────
     const qClient = await db.client.findFirst({ select: { id: true } }); // the fee checks above make one on an empty database
     const quote = await db.quote.create({ data: { number: `S-TEST-${Date.now()}`, title: "Test Awards Night quote", jobType: "events", status: "accepted", decidedAt: new Date(), clientId: qClient.id,
       lines: { create: [{ section: "Staging", description: "Stage", quantity: 1, unitCost: 4000, unitPrice: 6000 }, { section: "Staging", description: "Lights", quantity: 2, unitCost: 500, unitPrice: 900 }, { section: "Crew", description: "Crew days", quantity: 10, unitCost: 200, unitPrice: 300 }, { section: "Extras", description: "Left out", quantity: 1, unitCost: 999, unitPrice: 999, leaveOut: true }] } } });
@@ -502,6 +545,9 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await check("member", "Finance can't make a variation", m4(`/api/event-records/${ev.id}/contracts`, { method: "POST", body: JSON.stringify({ kind: "variation", description: "x" }) }), 403);
     await check("member", "Finance can't change the insurance", m4(`/api/event-records/${ev.id}/insurance`, { method: "PUT", body: "{}" }), 403);
     await check("member", "Finance: reads the T&Cs", m4("/api/event-records/terms"), 200);
+    await check("member", "Finance: sees enquiries", m4("/api/event-records/enquiries"), 200);
+    await check("member", "Finance can't add enquiries", m4("/api/event-records/enquiries", { method: "POST", body: JSON.stringify({ name: "x" }) }), 403);
+    await check("member", "Finance can't hold venues", m4("/api/event-records/holds", { method: "POST", body: JSON.stringify({ venueName: "x", forWhat: "x" }) }), 403);
     await check("member", "Finance can't add licences", m4(`/api/event-records/${ev.id}/safety/licences`, { method: "POST", body: JSON.stringify({ what: "x" }) }), 403);
     await check("member", "Finance can't change the power plan", m4(`/api/event-records/${ev.id}/kit`, { method: "PUT", body: JSON.stringify({ power: {} }) }), 403);
     await check("member", "Finance can't change templates", m4("/api/event-records/templates", { method: "POST", body: JSON.stringify({ name: "x" }) }), 403);
@@ -526,6 +572,7 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await check("freelancer", "crew: not the sign-off pack", f2(`/api/event-records/${ev.id}/signoff`), 403);
     await check("freelancer", "crew: not the contract", f2(`/api/event-records/${ev.id}/contracts`), 403);
     await check("freelancer", "crew: not the T&Cs", f2("/api/event-records/terms"), 403);
+    await check("freelancer", "crew: not enquiries", f2("/api/event-records/enquiries"), 403);
     await check("freelancer", "crew: not the checklist", f2(`/api/event-records/${ev.id}/checklist`), 403);
     await check("freelancer", "crew can't set up events", f2("/api/event-records", { method: "POST", body: JSON.stringify({ name: "x", eventType: "outdoor" }) }), 403);
   } finally {
@@ -543,5 +590,11 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     }
     for (const hid of madeHotels) await db.hotel.delete({ where: { id: hid } }).catch(() => {});
     if (made.client) await db.client.delete({ where: { id: made.client.id } }).catch(() => {});
+    await db.eventVenueHold.deleteMany({ where: { id: { in: madeEnq.holds } } }).catch(() => {});
+    await db.eventEnquiry.deleteMany({ where: { id: { in: madeEnq.enquiries } } }).catch(() => {});
+    await db.quote.deleteMany({ where: { id: { in: madeEnq.quotes } } }).catch(() => {});
+    await db.marketingLead.deleteMany({ where: { id: { in: madeEnq.leads } } }).catch(() => {});
+    await db.notification.deleteMany({ where: { title: { contains: "Test Website Bride" } } }).catch(() => {});
+    if (madeEnq.brand) await db.marketingBrand.delete({ where: { id: madeEnq.brand.id } }).catch(() => {});
   }
 });

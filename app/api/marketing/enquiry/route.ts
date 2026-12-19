@@ -1,12 +1,15 @@
 // The website's enquiry form posts here (stage 2e, 6 Dec 2026). Public: no sign-in. JSON or a plain
 // form post with name, email/phone, organisation, message, page, channel (or utm_source) and
-// campaignId, plus brand (a brand id) unless the page's origin is a brand's website. Bots are turned
+// campaignId, plus brand (a brand id) unless the page's origin is a brand's website. service "events" (with
+// eventType, eventDate, guests) also makes an Events enquiry with a draft quote (Events stage 2.6). Bots are turned
 // away by a hidden "website" field and a 2-second minimum; each address may send 5 an hour.
 import { clientIp } from "@/lib/clientIp";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { leadInput, looksLikeBot } from "@/lib/marketingLeadCore";
 import { createLead } from "@/lib/marketingLeads";
+import { cleanEnquiry, isEventsEnquiry } from "@/lib/eventsCore";
+import { createEnquiry } from "@/lib/eventEnquiries";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +57,11 @@ export async function POST(req: NextRequest) {
   if ("error" in r) return cors(NextResponse.json({ error: r.error }, { status: 400 }), allowed);
   sent.set(ip, [...recent, now]);
   if (!r.lead.page && req.headers.get("referer")) r.lead.page = req.headers.get("referer")!.slice(0, 300);
-  await createLead(r.lead, { source: "website", brandId: found.brand.id });
+  const lead = await createLead(r.lead, { source: "website", brandId: found.brand.id });
+  // Events option on the form (Events stage 2.6): it also lands in Events › Enquiries with a draft quote
+  if (isEventsEnquiry(b)) {
+    const ev = cleanEnquiry({ ...b, page: r.lead.page });
+    if ("e" in ev) await createEnquiry(ev.e, { source: "website", leadId: lead.id }).catch(e => console.error("[events enquiry]", e instanceof Error ? e.message : e));
+  }
   return cors(NextResponse.json({ ok: true }, { status: 201 }), allowed);
 }

@@ -1,5 +1,14 @@
 [
   {
+    "key": "events-enquiries-venue-holds",
+    "shippedAt": "2026-12-19",
+    "area": "productions",
+    "access": "module:events",
+    "link": "/events/enquiries",
+    "title": "Events: enquiries and venue holds",
+    "summary": "Events now has an Enquiries page (the Enquiries button on Events). Enquiries from the PSG website's form, once it has an Events option, land here with a draft quote ready to price, like Rentals, and the events lead is told. The team can add enquiries they take by phone or email too. Each shows its event, when and where it's up to: New, Draft quote, Quote sent, Won. Venue holds list each venue held and when the hold ends, and you and the events lead get a reminder 3 days before it does."
+  },
+  {
     "key": "events-contract-insurance",
     "shippedAt": "2026-12-19",
     "area": "productions",

@@ -644,3 +644,53 @@ export function insuranceRows(psg: PsgCover | null, ins: EventInsurance, certs: 
     { cover: "Supplier certificates", detail: certs.total ? `${certs.ok} of ${certs.total} in date` : "No suppliers booked yet", status: certs.total === 0 ? "–" : certs.ok === certs.total ? "All in" : `${certs.total - certs.ok} missing`, tone: certs.total === 0 ? null : certs.ok === certs.total ? "good" : "bad" },
   ];
 }
+
+// ── Stage 2.6 (19 Dec 2026, mock-up "Enquiries and venue holds") ──
+/** A website form post that's for the events team: service, enquiryType or interest "events". */
+export const isEventsEnquiry = (b: Record<string, unknown>) => ["service", "enquiryType", "interest"].some(k => typeof b[k] === "string" && /^events?$/i.test((b[k] as string).trim()));
+export type EnquiryInput = { name: string; organisation: string | null; email: string | null; phone: string | null; eventType: string | null; eventDate: string | null; whenText: string | null; guests: number | null; message: string | null };
+/** The events bits of an enquiry: the type (a key or a label like "Wedding"), the date (YYYY-MM-DD, or YYYY-MM / words kept as words) and guests. */
+export function cleanEnquiry(b: Record<string, unknown>): { error: string } | { e: EnquiryInput } {
+  const s = (x: unknown, n: number) => (typeof x === "string" && x.trim() ? x.trim().slice(0, n) : null);
+  const name = s(b.name, 120);
+  if (!name) return { error: "Who is it from? A name is needed" };
+  const email = s(b.email, 200)?.toLowerCase() ?? null;
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "That email address doesn't look right" };
+  const phone = s(b.phone, 40);
+  const rawType = s(b.eventType, 60)?.toLowerCase() ?? null;
+  const typeByWord: Record<string, string> = { wedding: "private", party: "private", gala: "charity", fundraiser: "charity", charity: "charity", festival: "outdoor", outdoor: "outdoor", fair: "community", community: "community", council: "community", dinner: "awards", award: "awards", conference: "conference", exhibition: "stand", stand: "stand" };
+  const eventType = rawType ? EVENT_TYPES.find(t => t.key === rawType || t.label.toLowerCase() === rawType)?.key ?? Object.entries(typeByWord).find(([w]) => rawType.includes(w))?.[1] ?? null : null;
+  const rawDate = s(b.eventDate ?? b.date, 60);
+  const eventDate = rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) && !Number.isNaN(Date.parse(rawDate)) ? rawDate : null;
+  const month = rawDate && /^\d{4}-\d{2}$/.test(rawDate) ? new Date(`${rawDate}-01T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }) : null;
+  const g = Math.round(Number(b.guests));
+  const what = rawType && !eventType ? s(b.eventType, 60) : null; // a kind we don't have: kept in the message
+  const message = [what ? `Event: ${what}` : null, s(b.message ?? b.enquiry, 5000)].filter(Boolean).join("\n") || null;
+  return { e: { name, organisation: s(b.organisation ?? b.company, 160), email, phone, eventType, eventDate, whenText: eventDate ? null : month ?? rawDate, guests: Number.isFinite(g) && g > 0 && g < 1_000_000 ? g : null, message } };
+}
+/** "Wedding, 120 guests" / "Conference, 2 days" style line for the list. */
+export function enquiryLine(e: { eventType: string | null; guests: number | null; organisation: string | null }) {
+  const t = e.eventType ? EVENT_TYPES.find(x => x.key === e.eventType)?.label ?? "Event" : "Event";
+  return [t, e.guests ? `${e.guests.toLocaleString("en-GB")} guests` : null].filter(Boolean).join(", ");
+}
+/** The list's status: New (not opened), Draft quote, Quote sent, Won, Lost, Event set up, Closed. */
+export function enquiryStatus(e: { seenAt: Date | string | null; closedAt: Date | string | null; eventRecordId: number | null }, quote: { status: string } | null): { label: string; tone: "good" | "warn" | "bad" | null } {
+  if (e.eventRecordId) return { label: "Event set up", tone: "good" };
+  if (quote?.status === "accepted") return { label: "Won", tone: "good" };
+  if (quote?.status === "declined") return { label: "Lost", tone: null };
+  if (e.closedAt) return { label: "Closed", tone: null };
+  if (quote?.status === "sent") return { label: "Quote sent", tone: "warn" };
+  if (!e.seenAt) return { label: "New", tone: "bad" };
+  return { label: "Draft quote", tone: null };
+}
+export const HOLD_STATUS = { held: "Held", confirmed: "Confirmed", released: "Released" } as const;
+export const HOLD_REMIND_DAYS = 3;
+/** When a hold ends, as the list shows it: "In 3 days", "Tomorrow", "Today", "Ended 2 days ago", "Confirmed". */
+export function holdEnds(h: { status: string; expiresAt: string | null }, today: string): { label: string; tone: "good" | "warn" | "bad" | null; days: number | null } {
+  if (h.status === "confirmed") return { label: "Confirmed", tone: "good", days: null };
+  if (h.status === "released") return { label: "Released", tone: null, days: null };
+  if (!h.expiresAt) return { label: "No end date", tone: "warn", days: null };
+  const days = Math.round((Date.parse(`${h.expiresAt.slice(0, 10)}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 864e5);
+  const label = days < 0 ? `Ended ${-days} day${days === -1 ? "" : "s"} ago` : days === 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${days} days`;
+  return { label, tone: days <= HOLD_REMIND_DAYS ? "bad" : days <= 10 ? "warn" : null, days };
+}

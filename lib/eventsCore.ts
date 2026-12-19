@@ -82,7 +82,7 @@ export const ALL_SECTIONS = EVENT_GROUPS.flatMap(g => g.sections);
 export const sectionByKey = (k: string) => ALL_SECTIONS.find(s => s.key === k);
 
 // Sections built so far: the rest stay out of the menu until their stage is done (stage 1.1, 19 Dec 2026)
-export const BUILT_SECTIONS = new Set(["overview", "checklist", "schedule", "advancing", "rider", "crew", "contacts", "accommodation", "budget", "haulage", "documents", "links"]);
+export const BUILT_SECTIONS = new Set(["overview", "checklist", "suppliers", "schedule", "advancing", "rider", "crew", "contacts", "accommodation", "budget", "haulage", "documents", "links"]);
 
 // Sections that depend on the event type (mock-up 23). Every other section is on for every type.
 // Defaults per type; any event can switch a section on or off (EventRecord.sections).
@@ -199,6 +199,47 @@ export function cleanRules(raw: unknown): EventsRules {
     }
   }
   return out;
+}
+
+// ── Suppliers (stage 2.1, mock-ups "Suppliers and kit" and "Supplier directory") ──────────────
+export const SUPPLIER_STATUSES = [
+  { key: "preferred", label: "Preferred", tone: "good" },
+  { key: "approved", label: "Approved", tone: null },
+  { key: "review", label: "Review", tone: "warn" },
+  { key: "blocked", label: "Don't use", tone: "bad" },
+] as const;
+export type SupplierStatus = (typeof SUPPLIER_STATUSES)[number]["key"];
+export const isSupplierStatus = (v: unknown): v is SupplierStatus => SUPPLIER_STATUSES.some(s => s.key === v);
+export const CERT_KINDS = ["Public liability", "Structural calcs", "Wind rating", "Electrical certificate", "Gas safety", "SIA licences", "Food hygiene", "Fire certificate", "Risk assessment and method statement"];
+
+type Tone = "good" | "warn" | "bad" | null;
+const MONTH = (d: Date) => d.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
+
+/** A supplier's certificates in one line: missing, expired, expiring within 60 days, or all in date. */
+export function certSummary(
+  certs: { kind: string; receivedAt: Date | string | null; expiresAt: Date | string | null }[],
+  insurance: { expiresAt: Date | string | null } | null,
+  today: Date | string,
+): { label: string; tone: Tone } {
+  const t = dayOf(today), soon = t + 60 * DAY;
+  const all = [...(insurance ? [{ kind: "PLI", receivedAt: insurance.expiresAt, expiresAt: insurance.expiresAt }] : []), ...certs];
+  if (!all.length) return { label: "None on file", tone: "warn" };
+  const short = (k: string) => (k === "Public liability" ? "PLI" : k);
+  const missing = all.filter(c => !c.receivedAt);
+  if (missing.length) return { label: missing.length === 1 ? `${short(missing[0].kind)} missing` : `${missing.length} missing`, tone: "bad" };
+  const expired = all.filter(c => c.expiresAt && dayOf(c.expiresAt) < t);
+  if (expired.length) return { label: expired.length === 1 ? `${short(expired[0].kind)} expired` : `${expired.length} expired`, tone: "bad" };
+  const expiring = all.filter(c => c.expiresAt && dayOf(c.expiresAt) <= soon).sort((a, b) => dayOf(a.expiresAt!) - dayOf(b.expiresAt!));
+  if (expiring.length) return { label: `${short(expiring[0].kind)} expires ${MONTH(new Date(expiring[0].expiresAt!))}`, tone: "warn" };
+  return { label: "All in date", tone: "good" };
+}
+
+/** A booking's status as the mock-up shows it: Booked, Quote in, To book, Cancelled. */
+export function bookingStatus(b: { status: string; purchaseOrderId: number | null; quotes: number }): { label: string; tone: Tone } {
+  if (b.status === "cancelled") return { label: "Cancelled", tone: null };
+  if (b.status === "booked" || b.purchaseOrderId) return { label: "Booked", tone: "good" };
+  if (b.quotes > 0) return { label: b.quotes === 1 ? "Quote in" : `${b.quotes} quotes in`, tone: "warn" };
+  return { label: "To book", tone: null };
 }
 
 // ── Countdown checklist (stage 1.5, mock-up "Checklist") ──────────────────────

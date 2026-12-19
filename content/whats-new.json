@@ -1,5 +1,14 @@
 [
  {
+  "key": "events-suppliers",
+  "shippedAt": "2026-12-19T23:30:00Z",
+  "area": "productions",
+  "access": "module:events",
+  "link": "/events/suppliers",
+  "title": "Events: supplier directory, and bookings with quotes and POs",
+  "summary": "Events › Suppliers lists every events supplier with its rating, certificates and the events it's done. It uses the Hub's one supplier list: add a supplier that's already there and it's simply marked as an events supplier (preferred, approved, review or don't use), and a new one goes into the main list for Finance to finish. Certificates such as structural calcs, wind ratings and electrical certificates show as in, missing or expiring. Each event's Suppliers and kit section lists what's booked: add quotes to compare, choose one, and Raise PO sends a normal purchase order on the event's budget line to Finance, approved by their usual limits."
+ },
+ {
   "key": "events-setup",
   "shippedAt": "2026-12-19T23:00:00Z",
   "area": "productions",

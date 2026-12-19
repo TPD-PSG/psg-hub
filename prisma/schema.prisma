@@ -2544,6 +2544,12 @@ model Supplier {
   insuranceExpiry   DateTime?
   // Preferred (14 Dec 2026): the ones to use first; listed first in pickers
   preferred         Boolean @default(false)
+  // Events supplier directory (Events stage 2.1, 19 Dec 2026): on the events list with a status, what they
+  // supply for events, their certificates, and what events have booked from them
+  eventsStatus      String? // preferred | approved | review | blocked; null: not on the events list
+  eventsWhat        String? // "Stages, structures"
+  certificates      SupplierCertificate[]
+  eventBookings     EventBooking[]
 }
 
 model InvoiceTodo {
@@ -10235,12 +10241,70 @@ model EventRecord {
   tenderId     Int?      @unique
   copiedFromId Int?
   checklist    EventChecklistItem[] // the countdown checklist (stage 1.5)
+  bookings     EventBooking[] // Suppliers and kit (stage 2.1)
   eventsLeadId Int? // a User; no relation, so the User model stays as it is
   createdById  Int?
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
   @@index([status])
+}
+
+// Events stage 2.1: a supplier's certificates (structural calcs, wind rating, electrical, SIA licences and so
+// on). Their public liability stays on the supplier record. No date in: still to come.
+model SupplierCertificate {
+  id           Int       @id @default(autoincrement())
+  supplierId   Int
+  supplier     Supplier  @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  kind         String // "Structural calcs", "Wind rating", "Electrical certificate", "SIA licences"...
+  reference    String?
+  receivedAt   DateTime? // null: asked for, not in yet
+  expiresAt    DateTime?
+  windLimitMph Int? // for a wind rating: the gust limit, used by the weather check (stage 2.3)
+  notes        String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([supplierId])
+}
+
+// Events stage 2.1 (mock-up "Suppliers and kit"): what an event books from a supplier. Quotes are compared on
+// it; the chosen one sets the supplier and price; its PO is a normal purchase order on the event's budget line.
+model EventBooking {
+  id              Int                 @id @default(autoincrement())
+  eventRecordId   Int
+  eventRecord     EventRecord         @relation(fields: [eventRecordId], references: [id], onDelete: Cascade)
+  supplierId      Int?
+  supplier        Supplier?           @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  supplierName    String? // when they're not in the Hub's list
+  what            String
+  arriveAt        DateTime?
+  leaveAt         DateTime?
+  status          String              @default("to_book") // to_book | booked | cancelled (quotes in shows from its quotes)
+  amount          Float? // the agreed price, before VAT
+  budgetLineId    Int? // the event's budget line it's costed to
+  purchaseOrderId Int?                @unique // its PO, once raised
+  notes           String?
+  sortOrder       Int                 @default(0)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  quotes          EventBookingQuote[]
+
+  @@index([eventRecordId])
+}
+
+model EventBookingQuote {
+  id           Int          @id @default(autoincrement())
+  bookingId    Int
+  booking      EventBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  supplierId   Int?
+  supplierName String?
+  amount       Float
+  note         String?
+  chosen       Boolean      @default(false)
+  createdAt    DateTime     @default(now())
+
+  @@index([bookingId])
 }
 
 // Events stage 1.5: countdown checklist templates (Events › Set up › Templates). An event starts from the

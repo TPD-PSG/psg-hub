@@ -1,5 +1,14 @@
 [
   {
+    "key": "events-lineup-cues",
+    "shippedAt": "2026-12-19",
+    "area": "productions",
+    "access": "module:events",
+    "link": "/events",
+    "title": "Events: line-ups, cue sheets and artwork sign-off, set by the event type",
+    "summary": "Under the run sheets in Run sheets and on the day there's now a part that follows the event type. Festivals get Artists and stages; conferences get Speakers, with slides awaited, in or checked and whether they're streamed; awards get the cue sheet and script first, then hosts and presenters; exhibition stands get artwork sign-off. Give an act a day, line check and slot, then Add to run sheet puts those lines on that day's run sheet."
+  },
+  {
     "key": "events-run-sheets",
     "shippedAt": "2026-12-19",
     "area": "productions",

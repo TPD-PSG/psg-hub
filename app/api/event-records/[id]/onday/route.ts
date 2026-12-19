@@ -1,5 +1,6 @@
 // Events stage 3.1: Run sheets and on the day. GET for those with the section (crew: Ready run sheets only).
-// PUT { channels } or { siteContacts }: the events lead, PMs and directors.
+// PUT { channels } | { siteContacts } | { lineup } | { cues } | { artwork } | { addAct: id } (puts a line-up entry's
+// line check and slot on its day's run sheet): the events lead, PMs and directors.
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireEvent } from "@/lib/events";
@@ -7,7 +8,7 @@ import { roleSees } from "@/lib/eventsCore";
 import { eventsRules } from "@/lib/eventSettings";
 import { safeJson } from "@/lib/parse";
 import { canEditOnDay, onDayJson } from "@/lib/eventOnDay";
-import { cleanChannels, cleanSiteContacts, type Channel } from "@/lib/eventOnDayCore";
+import { actRows, cleanArtwork, cleanChannels, cleanCues, cleanLineup, cleanRows, cleanSiteContacts, type Act, type Channel, type RunRow } from "@/lib/eventOnDayCore";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const got = await requireEvent((await params).id);
@@ -34,6 +35,25 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const c = cleanSiteContacts(b.siteContacts, ids, channels.map(x => x.ch));
     if ("error" in c) return NextResponse.json({ error: c.error }, { status: 400 });
     data.siteContacts = JSON.stringify(c.siteContacts);
+  }
+  for (const [k, clean] of [["lineup", cleanLineup], ["cues", cleanCues], ["artwork", cleanArtwork]] as const) {
+    if (b[k] === undefined) continue;
+    const c = clean(b[k]) as { error: string } | Record<string, unknown>;
+    if ("error" in c) return NextResponse.json({ error: c.error }, { status: 400 });
+    data[k] = JSON.stringify(c[k]);
+  }
+  if (typeof b.addAct === "string") {
+    const act = safeJson<Act[]>(got.event.lineup ?? "[]", []).find(a => a.id === b.addAct);
+    if (!act) return NextResponse.json({ error: "Save the line-up first" }, { status: 404 });
+    if (!act.day || (!act.start && !act.lineCheck)) return NextResponse.json({ error: `Give ${act.name} a day and a time first` }, { status: 400 });
+    const where = { eventRecordId_day: { eventRecordId: got.event.id, day: act.day } };
+    const sh = await prisma.eventRunSheet.findUnique({ where, select: { rows: true } });
+    const had = safeJson<RunRow[]>(sh?.rows ?? "[]", []);
+    const add = actRows(act).filter(n => !had.some(h => h.time === n.time && h.what === n.what));
+    const c = cleanRows([...had, ...add]);
+    if ("error" in c) return NextResponse.json({ error: c.error }, { status: 400 });
+    await prisma.eventRunSheet.upsert({ where, update: { rows: JSON.stringify(c.rows), updatedById: got.v.userId }, create: { eventRecordId: got.event.id, day: act.day, rows: JSON.stringify(c.rows), updatedById: got.v.userId } });
+    return NextResponse.json({ ...(await onDayJson(got.event.id, got.v.eventsRole)), added: add.length });
   }
   if (!Object.keys(data).length) return NextResponse.json({ error: "Nothing to change" }, { status: 400 });
   await prisma.eventRecord.update({ where: { id: got.event.id }, data });

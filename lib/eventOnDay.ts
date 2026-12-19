@@ -3,14 +3,14 @@
 import { prisma } from "@/lib/prisma";
 import { safeJson } from "@/lib/parse";
 import { eventDays, type EventsRole } from "@/lib/eventsCore";
-import type { Channel, RunRow, SiteContact } from "@/lib/eventOnDayCore";
+import { typeChase, typeParts, type Act, type Artwork, type Channel, type Cue, type RunRow, type SiteContact } from "@/lib/eventOnDayCore";
 
 export const canEditOnDay = (r: EventsRole | null) => r === "lead" || r === "pm" || r === "director";
 
 export async function onDayJson(eventId: number, role: EventsRole | null) {
   const e = await prisma.eventRecord.findUnique({
     where: { id: eventId },
-    select: { liveStart: true, liveEnd: true, radioChannels: true, siteContacts: true, productionId: true, production: { select: { name: true, startDate: true, endDate: true } }, runSheets: { orderBy: { day: "asc" } } },
+    select: { eventType: true, lineup: true, cues: true, artwork: true, liveStart: true, liveEnd: true, radioChannels: true, siteContacts: true, productionId: true, production: { select: { name: true, startDate: true, endDate: true } }, runSheets: { orderBy: { day: "asc" } } },
   });
   if (!e) return null;
   const crew = role === "crew";
@@ -29,5 +29,11 @@ export async function onDayJson(eventId: number, role: EventsRole | null) {
     siteContacts: site.map(sc => { const c = contacts.find(x => x.id === sc.contactId); return c ? { ...sc, name: c.name, role: c.role, company: c.company, phone: c.phone, email: crew ? null : c.email } : null; }).filter(Boolean),
     contacts: crew ? [] : contacts,
     canEdit: canEditOnDay(role),
+    // Stage 3.1b: by event type
+    type: { key: e.eventType, ...typeParts(e.eventType) },
+    lineup: safeJson<Act[]>(e.lineup ?? "[]", []),
+    cues: safeJson<Cue[]>(e.cues ?? "[]", []),
+    artwork: safeJson<Artwork[]>(e.artwork ?? "[]", []),
+    chase: typeChase(safeJson<Act[]>(e.lineup ?? "[]", []), safeJson<Artwork[]>(e.artwork ?? "[]", [])),
   };
 }

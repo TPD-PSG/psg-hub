@@ -1,7 +1,7 @@
 import { run } from "./lib.mjs";
 import { eventsRoleOf, visibleGroups, sectionOn, hiddenProdSections, eventNumber, datesLine, shortDates, eventDays, cleanTeamRoles, teamRowStatus, splitEventFee, weeklyFeePayments, checklistDue, checklistStatus, checklistOwner, cleanTemplateItems, roleSees, cleanRules, certSummary, bookingStatus, cleanPower, cleanPasses, passTotal, supplierSchedule, planHeadcount, empTemplate, cleanEmp, empLabel, cleanNumbers, licenceWhen, readLicence, cleanCancellation, cancellationRows, feeSummary, cleanInsurance, insuranceRows, isEventsEnquiry, cleanEnquiry, enquiryStatus, holdEnds } from "../lib/eventsCore.ts";
 import { BASE } from "./lib.mjs";
-import { cleanTime, cleanRows, cleanChannels, cleanSiteContacts, nowAndNext } from "../lib/eventOnDayCore.ts";
+import { cleanTime, cleanRows, cleanChannels, cleanSiteContacts, nowAndNext, typeParts, cleanLineup, cleanCues, cleanArtwork, actRows, typeChase } from "../lib/eventOnDayCore.ts";
 import { cleanSections, starterSections, sectionChip, proposalGaps, sectionHasContent, cleanBeat, trackingSummary, timeSpent, acceptPayments } from "../lib/eventProposalCore.ts";
 
 // Events (build plan, 18 Dec 2026). Stage 1.1: who gets Events and which events, New event, the list, an
@@ -87,6 +87,14 @@ export default () => run("events", async ({ db, users, login, check, results }) 
   ok("error" in cleanSiteContacts([{ contactId: 9 }], [1], []) && "error" in cleanSiteContacts([{ contactId: 1, radio: 4 }], [1], [1]) && cleanSiteContacts([{ contactId: 1, radio: 1 }, { contactId: 1 }], [1], [1]).siteContacts.length === 1, "site contacts come from the event's contacts, on its channels");
   const nn = nowAndNext(crs.rows, "12:00");
   ok(nn.now?.what === "Second at eleven" && nn.next?.what === "Act 1 on stage" && nowAndNext(crs.rows, "07:00").now === null, "now and next on a run sheet");
+  // Stage 3.1b: by event type
+  ok(typeParts("awards").parts[0] === "cues" && typeParts("conference").lineupLabel === "Speakers" && typeParts("stand").parts.join() === "artwork" && typeParts("outdoor").title === "Artists and stages", "the type decides the parts: awards cues, conference speakers, stand artwork, festival artists");
+  const lu = cleanLineup([{ name: "Act 2", day: "2027-06-12", start: "15:00" }, { name: "Act 1", kind: "artist", day: "2027-06-12", stage: "Main stage", lineCheck: "1315", start: "13:30", end: "14:15" }, { name: "" }]);
+  ok("lineup" in lu && lu.lineup.map(a => a.name).join() === "Act 1,Act 2" && lu.lineup[0].lineCheck === "13:15" && lu.lineup[1].kind === "other", "the line-up sorts by day and time, times read like 1315");
+  ok("error" in cleanLineup([{ name: "X", start: "late" }]) && "error" in cleanLineup([{ name: "X", start: "14:00", end: "13:00" }]) && "lineup" in cleanLineup([{ name: "Late act", start: "23:30", end: "01:00" }]), "line-up times are real, off after on (past midnight is fine)");
+  ok(actRows(lu.lineup[0]).map(r => r.time + " " + r.what).join("|") === "13:15 Act 1 line check|13:30 Act 1 on stage (to 14:15)", "an act becomes its line check and slot on the run sheet");
+  ok("error" in cleanCues([{ ref: "LX 1" }]) && cleanCues([{ ref: "LX 1", cue: "House to half", dept: "LX" }, { ref: "", cue: "", script: "" }, { script: "Welcome, everyone", dept: "Nope" }]).cues.map(c => c.dept).join() === "LX,Other", "cues need something to do or a script; they keep the running order");
+  ok("error" in cleanArtwork([{ item: "Banner", due: "soon" }]) && cleanArtwork([{ item: "Back wall", status: "proof" }]).artwork[0].status === "proof" && typeChase([{ slides: "awaited" }, { slides: "checked" }], [{ status: "proof" }, { status: "approved" }]).slides === 1, "artwork sign-off, and what's left to chase");
   ok("error" in cleanSections([{ kind: "nope" }]) && "error" in cleanSections("x") && cleanSections([{ kind: "prices", options: [{ name: "Good", price: "-5", items: ["a", ""] }] }]).sections[0].options[0].price === null && cleanSections([{ kind: "prices", options: [{ name: "Good", price: "-5", items: ["a", ""] }] }]).sections[0].options[0].items.length === 1, "sections are checked: real kinds only, no negative prices, empty lines dropped");
   ok(proposalGaps(st0).includes("Price every option") && proposalGaps(st0).includes("Write the concept") && proposalGaps(st0.map(x => ({ ...x, status: "done", body: x.kind === "concept" ? "A warm evening" : x.body, options: x.options.map(o => ({ ...o, price: 1000 })) }))).length === 0, "Before it goes lists what's missing, and nothing once it's ready");
   ok(bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 0 }).label === "To book" && bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 1 }).label === "Quote in" && bookingStatus({ status: "to_book", purchaseOrderId: 5, quotes: 2 }).label === "Booked" && bookingStatus({ status: "cancelled", purchaseOrderId: 5, quotes: 0 }).label === "Cancelled", "bookings read like the mock-up: to book, quote in, booked");
@@ -631,6 +639,20 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     od = await (await m2(`/api/event-records/${ev.id}/onday`, { method: "PUT", body: JSON.stringify({ channels: [{ ch: 3, label: "Stage" }, { ch: 1, label: "Site and production" }] }) })).json();
     ok(od.channels.map(c => c.ch).join() === "1,3", "radio channels are set");
     const siteC = await db.productionContact.create({ data: { productionId: rec.productionId, name: "Test Site Manager", role: "Site manager", phone: "07000 000000", email: "test-site@example.test" } });
+    // 3.1b: the festival's artists, Add to run sheet, cues
+    ok(od.type?.key === "outdoor" && od.type.title === "Artists and stages" && Array.isArray(od.lineup), "a festival's On the day has Artists and stages");
+    od = await (await m2(`/api/event-records/${ev.id}/onday`, { method: "PUT", body: JSON.stringify({ lineup: [{ name: "Test Act 1", kind: "artist", day: "2027-06-12", stage: "Main stage", lineCheck: "13:15", start: "13:30", end: "14:15" }] }) })).json();
+    const act1 = od.lineup?.[0];
+    ok(act1?.name === "Test Act 1" && act1.lineCheck === "13:15", "the line-up saves");
+    await check("member", "a line-up time must be real", m2(`/api/event-records/${ev.id}/onday`, { method: "PUT", body: JSON.stringify({ lineup: [{ name: "X", start: "soon" }] }) }), 400);
+    r = await m2(`/api/event-records/${ev.id}/onday`, { method: "PUT", body: JSON.stringify({ addAct: act1?.id }) });
+    od = await r.json();
+    const sat = od.sheets?.find(x => x.day === "2027-06-12");
+    ok(r.status === 200 && od.added === 2 && sat?.rows.some(x => x.time === "13:15" && x.what === "Test Act 1 line check") && sat.rows.some(x => x.time === "13:30" && x.what === "Test Act 1 on stage (to 14:15)"), "Add to run sheet puts the act's line check and slot on that day, in time order");
+    od = await (await m2(`/api/event-records/${ev.id}/onday`, { method: "PUT", body: JSON.stringify({ addAct: act1?.id }) })).json();
+    ok(od.added === 0 && od.sheets.find(x => x.day === "2027-06-12")?.rows.length === sat?.rows.length, "…and adding it again doesn't put it on twice");
+    od = await (await m2(`/api/event-records/${ev.id}/onday`, { method: "PUT", body: JSON.stringify({ cues: [{ ref: "LX 1", dept: "LX", day: "2027-06-12", cue: "Stage wash up", standby: "On gates open" }] }) })).json();
+    ok(od.cues?.[0]?.ref === "LX 1", "the cue sheet saves");
     await check("member", "a site contact's channel must be one of the event's", m2(`/api/event-records/${ev.id}/onday`, { method: "PUT", body: JSON.stringify({ siteContacts: [{ contactId: siteC.id, radio: 9 }] }) }), 400);
     od = await (await m2(`/api/event-records/${ev.id}/onday`, { method: "PUT", body: JSON.stringify({ siteContacts: [{ contactId: siteC.id, radio: 1 }] }) })).json();
     ok(od.siteContacts[0]?.name === "Test Site Manager" && od.siteContacts[0].radio === 1 && od.siteContacts[0].phone === "07000 000000", "site contacts are picked from the event's contacts, with their channel");

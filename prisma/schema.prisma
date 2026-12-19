@@ -10259,6 +10259,10 @@ model EventRecord {
   runSheets     EventRunSheet[]
   radioChannels String?
   siteContacts  String?
+  // Stage 3.1b, by event type: line-up (artists, speakers, presenters), cue sheet with script, stand artwork
+  lineup        String?
+  cues          String?
+  artwork       String?
   eventsLeadId Int? // a User; no relation, so the User model stays as it is
   createdById  Int?
   createdAt    DateTime   @default(now())

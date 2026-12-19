@@ -8,11 +8,12 @@ import { Button, Chip, Panel } from "@/components/nl";
 import { Modal } from "@/components/Modal";
 import { RUN_STATUS, cleanTime, dayLabel, starterRows, type Channel, type RunRow } from "@/lib/eventOnDayCore";
 import { inputStyle } from "../eventUi";
+import OnDayByType, { type ByType } from "./OnDayByType";
 
 type Sheet = { id: number; day: string; status: string; notes: string | null; rows: RunRow[]; publishedAt: string | null; updatedAt: string };
 type Contact = { id: number; section: string; name: string; company: string | null; role: string | null; phone: string | null; email: string | null };
 type Site = { contactId: number; radio: number | null; name: string; role: string | null; company: string | null; phone: string | null; email: string | null };
-type Data = { event: string; days: { day: string; phase: string }[]; sheets: Sheet[]; channels: Channel[]; siteContacts: Site[]; contacts: Contact[]; canEdit: boolean };
+type Data = ByType & { event: string; days: { day: string; phase: string }[]; sheets: Sheet[]; channels: Channel[]; siteContacts: Site[]; contacts: Contact[]; canEdit: boolean };
 const muted = { color: "var(--nl-text-muted)" } as const;
 const line = { borderTop: "1px solid var(--nl-border)" } as const;
 const field = { ...inputStyle, width: "100%", boxSizing: "border-box" } as const;
@@ -125,6 +126,7 @@ export default function OnDayPanel({ eventId }: { eventId: number }) {
             </Panel>
           </>
         )}
+        {(d.canEdit || d.lineup.length > 0 || d.cues.length > 0 || d.artwork.length > 0) && <OnDayByType key={d.type.key} eventId={eventId} d={d} days={d.days} canEdit={d.canEdit} onSaved={j => { const nd = j as Data; setD(nd); const sh = nd.sheets.find(x => x.day === day); if (!dirty) { setRows(sh?.rows ?? []); setNotes(sh?.notes ?? ""); } }} />}
       </div>
 
       <div className="flex flex-col gap-4" style={{ flex: "1 1 260px", maxWidth: 360 }}>

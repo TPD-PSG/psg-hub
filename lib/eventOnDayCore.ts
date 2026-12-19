@@ -83,3 +83,98 @@ export function starterRows(phase: string): RunRow[] {
   if (phase === "Build" || phase === "De-rig") return [r("08:00", "Crew call, site briefing", "Production office", "Site manager"), r("13:00", "Lunch"), r("18:00", "End of day walk-round", "Site", "Site manager")];
   return [r("08:00", "Crew call, site briefing", "Production office", "Site manager"), r("10:45", "Doors / gates checklist", "", "Security lead"), r("11:00", "Doors / gates open", "", "All")];
 }
+
+// ---- Stage 3.1b: by event type (mock-up: "Awards: scripts, cue sheets and show-calling notes. Conferences: speaker
+// slides, AV cues, streaming. Stands: stand plans, artwork sign-off, exhibitor packs. Same tab, set by the event type.")
+
+export type Act = { id: string; name: string; kind: string; org: string; day: string; stage: string; lineCheck: string; start: string; end: string; slides: string; streamed: boolean; notes: string };
+export type Cue = { id: string; day: string; ref: string; dept: string; cue: string; standby: string; script: string };
+export type Artwork = { id: string; item: string; size: string; supplier: string; due: string; status: string };
+export const ACT_KINDS = { artist: "Artist", speaker: "Speaker", host: "Host", presenter: "Presenter", other: "Other" } as const;
+export const SLIDES = { none: "No slides", awaited: "Slides awaited", received: "Slides in", checked: "Slides checked" } as const;
+export const ARTWORK_STATUS = { awaited: "Awaited", proof: "Proof to approve", approved: "Approved", printed: "Printed" } as const;
+export const CUE_DEPTS = ["LX", "Sound", "VT", "Stage", "Host", "Streaming", "Other"] as const;
+
+/** Which parts the type shows, and what they're called. */
+export function typeParts(type: string): { title: string; parts: ("lineup" | "cues" | "artwork")[]; lineupLabel: string; defaultKind: keyof typeof ACT_KINDS } {
+  switch (type) {
+    case "outdoor": return { title: "Artists and stages", parts: ["lineup", "cues"], lineupLabel: "Artists", defaultKind: "artist" };
+    case "conference": return { title: "Speakers, slides and AV cues", parts: ["lineup", "cues"], lineupLabel: "Speakers", defaultKind: "speaker" };
+    case "awards": return { title: "Script, cues and presenters", parts: ["cues", "lineup"], lineupLabel: "Hosts and presenters", defaultKind: "presenter" };
+    case "stand": return { title: "Stand plans, artwork and exhibitor packs", parts: ["artwork"], lineupLabel: "Line-up", defaultKind: "other" };
+    default: return { title: "Line-up and cues", parts: ["lineup", "cues"], lineupLabel: "Line-up", defaultKind: "artist" };
+  }
+}
+
+const okDay = (d: unknown) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T12:00:00Z`));
+const optTime = (x: unknown, what: string): { error: string } | { t: string } => {
+  if (x === "" || x == null) return { t: "" };
+  const t = cleanTime(x);
+  return t ? { t } : { error: `${what}: give a time like 13:30` };
+};
+const pickId = (o: Record<string, unknown>, used: { id: string }[]) => (typeof o.id === "string" && /^[a-z0-9]{4,16}$/.test(o.id) && !used.some(x => x.id === o.id) ? o.id : newId());
+
+/** The line-up: up to 200, each with a name; times are real; sorted by day then start. */
+export function cleanLineup(raw: unknown): { error: string } | { lineup: Act[] } {
+  if (!Array.isArray(raw)) return { error: "The line-up is missing" };
+  const out: Act[] = [];
+  for (const r of raw.slice(0, 200)) {
+    const o = r && typeof r === "object" ? (r as Record<string, unknown>) : {};
+    const name = s(o.name, 120);
+    if (!name) { if (s(o.stage, 10) || s(o.start, 10)) return { error: "Every line-up entry needs a name" }; continue; }
+    const t = [optTime(o.lineCheck, `${name}, line check`), optTime(o.start, `${name}, on`), optTime(o.end, `${name}, off`)];
+    const bad = t.find(x => "error" in x);
+    if (bad && "error" in bad) return { error: bad.error };
+    const [lc, st, en] = t.map(x => ("t" in x ? x.t : ""));
+    if (st && en && en <= st && en > "05:00") return { error: `${name}: off is before on` };
+    out.push({
+      id: pickId(o, out), name, kind: typeof o.kind === "string" && o.kind in ACT_KINDS ? o.kind : "other", org: s(o.org, 120),
+      day: okDay(o.day) ? (o.day as string) : "", stage: s(o.stage, 80), lineCheck: lc, start: st, end: en,
+      slides: typeof o.slides === "string" && o.slides in SLIDES ? o.slides : "none", streamed: o.streamed === true, notes: s(o.notes, 500),
+    });
+  }
+  return { lineup: out.sort((a, b) => (a.day || "9").localeCompare(b.day || "9") || (a.start || "99").localeCompare(b.start || "99")) };
+}
+
+/** The cue sheet: up to 400 cues, in the order given (the running order), each with something to do. */
+export function cleanCues(raw: unknown): { error: string } | { cues: Cue[] } {
+  if (!Array.isArray(raw)) return { error: "The cue sheet is missing" };
+  const out: Cue[] = [];
+  for (const [i, r] of raw.slice(0, 400).entries()) {
+    const o = r && typeof r === "object" ? (r as Record<string, unknown>) : {};
+    const cue = s(o.cue, 300), script = s(o.script, 3000), ref = s(o.ref, 20);
+    if (!cue && !script && !ref) continue;
+    if (!cue && !script) return { error: `Cue ${ref || i + 1}: say what happens, or add the script` };
+    out.push({ id: pickId(o, out), day: okDay(o.day) ? (o.day as string) : "", ref, dept: (CUE_DEPTS as readonly string[]).includes(o.dept as string) ? (o.dept as string) : "Other", cue, standby: s(o.standby, 200), script });
+  }
+  return { cues: out };
+}
+
+/** Stand artwork to sign off: up to 100 items, each named; due is a real date. */
+export function cleanArtwork(raw: unknown): { error: string } | { artwork: Artwork[] } {
+  if (!Array.isArray(raw)) return { error: "The artwork list is missing" };
+  const out: Artwork[] = [];
+  for (const r of raw.slice(0, 100)) {
+    const o = r && typeof r === "object" ? (r as Record<string, unknown>) : {};
+    const item = s(o.item, 160);
+    if (!item) continue;
+    if (o.due && !okDay(o.due)) return { error: `${item}: the due date isn't a date` };
+    out.push({ id: pickId(o, out), item, size: s(o.size, 60), supplier: s(o.supplier, 120), due: okDay(o.due) ? (o.due as string) : "", status: typeof o.status === "string" && o.status in ARTWORK_STATUS ? o.status : "awaited" });
+  }
+  return { artwork: out };
+}
+
+/** A line-up entry as run sheet lines: its line check and its slot ("Act 1 line check", "Act 1 on stage"). */
+export function actRows(a: Act): RunRow[] {
+  const where = a.stage;
+  const on = a.kind === "speaker" ? "speaks" : a.kind === "host" || a.kind === "presenter" ? "on" : "on stage";
+  const out: RunRow[] = [];
+  if (a.lineCheck) out.push({ id: newId(), time: a.lineCheck, what: `${a.name} ${a.kind === "speaker" ? "tech check" : "line check"}`, where, who: "Stage manager", notes: "" });
+  if (a.start) out.push({ id: newId(), time: a.start, what: `${a.name} ${on}${a.end ? ` (to ${a.end})` : ""}`, where, who: "Stage manager", notes: "" });
+  return out;
+}
+
+/** Things to chase, for the panel's header: slides not in, artwork not approved. */
+export function typeChase(lineup: Act[], artwork: Artwork[]) {
+  return { slides: lineup.filter(a => a.slides === "awaited").length, artwork: artwork.filter(a => a.status === "awaited" || a.status === "proof").length };
+}

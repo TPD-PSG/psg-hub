@@ -1,10 +1,13 @@
 // Events stage 3.1: one day's run sheet. PUT { day, rows?, status?, notes?, copyFrom? } saves it (made the first
 // time; copyFrom another day copies that day's rows in); DELETE ?day= removes a draft. Events lead, PMs, directors.
+// Stage 3.2: PUT { day, send: true } sends a Ready day to crew phones (again, after a change).
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireEvent } from "@/lib/events";
 import { canEditOnDay, onDayJson } from "@/lib/eventOnDay";
 import { cleanRows, RUN_STATUS } from "@/lib/eventOnDayCore";
+import { sendRunSheet } from "@/lib/eventPhones";
+import { audit } from "@/lib/audit";
 
 const okDay = (d: unknown): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T12:00:00Z`));
 
@@ -20,6 +23,12 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if ("error" in got) return got.error;
   const b = ((await req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
   if (!okDay(b.day)) return NextResponse.json({ error: "Which day is it for?" }, { status: 400 });
+  if (b.send === true) {
+    const r = await sendRunSheet(got.event.id, b.day, got.v.userId);
+    if ("error" in r) return NextResponse.json({ error: r.error }, { status: r.status });
+    await audit({ area: "productions", action: "event_run_sheet_sent", targetType: "production", targetId: got.event.productionId, productionId: got.event.productionId, label: `Run sheet for ${b.day} sent to ${r.sent} phone${r.sent === 1 ? "" : "s"}` }).catch(() => null);
+    return NextResponse.json({ ...(await onDayJson(got.event.id, got.v.eventsRole)), sent: r });
+  }
   const data: Record<string, unknown> = { updatedById: got.v.userId };
   if (b.copyFrom !== undefined) {
     if (!okDay(b.copyFrom) || b.copyFrom === b.day) return NextResponse.json({ error: "Pick another day to copy from" }, { status: 400 });

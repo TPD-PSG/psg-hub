@@ -9,6 +9,7 @@ import { crewUi } from "./CrewAppShell";
 import CheckTimes from "./CheckTimes";
 import WorkshopJobs from "./WorkshopJobs";
 import HsPacksToSign from "./HsPacksToSign";
+import MyEvents from "./MyEvents";
 
 type Shift = {
   id: number; token: string; status: string; statusLabel: string; answer: string | null; job: string; role: string; chief: boolean;
@@ -90,6 +91,7 @@ export default function Shifts() {
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <h1 style={{ fontSize: 24, margin: 0 }}>Hi {d.name.split(/\s+/)[0]}</h1>
       {err && <p role="alert" style={{ margin: 0, color: "#b91c1c" }}>{err}</p>}
+      <MyEvents />
       <CheckTimes />
       <HsPacksToSign />
       <WorkshopJobs />

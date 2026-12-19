@@ -1,5 +1,14 @@
 [
   {
+    "key": "events-send-to-phones",
+    "shippedAt": "2026-12-19",
+    "area": "productions",
+    "access": "module:events",
+    "link": "/events",
+    "title": "Events: send run sheets to crew phones",
+    "summary": "Mark a day's run sheet Ready, then Send to phones. Crew booked on the event (or on its team) get it in the PSG crew app and the PSG Hub app with the radio channels, site contacts to call and their own shift, and it's saved so it opens with no signal. On today's sheet the app shows what's on now and next. Phones keep the copy you sent: change the sheet and it shows Changed since sent until you Send again. The Hub tells you how many crew have the app."
+  },
+  {
     "key": "events-lineup-cues",
     "shippedAt": "2026-12-19",
     "area": "productions",

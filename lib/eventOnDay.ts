@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { safeJson } from "@/lib/parse";
 import { eventDays, type EventsRole } from "@/lib/eventsCore";
+import { eventPhoneCrew } from "@/lib/eventPhones";
 import { typeChase, typeParts, type Act, type Artwork, type Channel, type Cue, type RunRow, type SiteContact } from "@/lib/eventOnDayCore";
 
 export const canEditOnDay = (r: EventsRole | null) => r === "lead" || r === "pm" || r === "director";
@@ -17,7 +18,7 @@ export async function onDayJson(eventId: number, role: EventsRole | null) {
   const contacts = await prisma.productionContact.findMany({ where: { productionId: e.productionId }, orderBy: [{ section: "asc" }, { sortOrder: "asc" }], select: { id: true, section: true, name: true, company: true, role: true, phone: true, email: true } });
   const site = safeJson<SiteContact[]>(e.siteContacts ?? "[]", []);
   const days = eventDays(e.production.startDate, e.liveStart, e.liveEnd, e.production.endDate);
-  const sheets = e.runSheets.filter(r => !crew || r.status === "ready").map(r => ({ id: r.id, day: r.day, status: r.status, notes: r.notes, rows: safeJson<RunRow[]>(r.rows, []), publishedAt: r.publishedAt, updatedAt: r.updatedAt }));
+  const sheets = e.runSheets.filter(r => !crew || r.status === "ready").map(r => ({ id: r.id, day: r.day, status: r.status, notes: r.notes, rows: safeJson<RunRow[]>(r.rows, []), publishedAt: r.publishedAt, updatedAt: r.updatedAt, sentCount: r.sentCount, changedSinceSent: !!r.publishedAt && (r.sentRows !== r.rows || (r.sentNotes ?? null) !== (r.notes ?? null)) }));
   // Days outside the event's dates that have a sheet still show (e.g. after the dates moved)
   for (const sh of sheets) if (!days.some(d => d.day === sh.day)) days.push({ day: sh.day, phase: "Event" });
   days.sort((a, b) => a.day.localeCompare(b.day));
@@ -29,6 +30,8 @@ export async function onDayJson(eventId: number, role: EventsRole | null) {
     siteContacts: site.map(sc => { const c = contacts.find(x => x.id === sc.contactId); return c ? { ...sc, name: c.name, role: c.role, company: c.company, phone: c.phone, email: crew ? null : c.email } : null; }).filter(Boolean),
     contacts: crew ? [] : contacts,
     canEdit: canEditOnDay(role),
+    // Stage 3.2: who a send reaches
+    phones: crew ? null : await eventPhoneCrew(e.productionId).then(c => ({ crew: c.length, withApp: c.filter(x => x.userId).length })),
     // Stage 3.1b: by event type
     type: { key: e.eventType, ...typeParts(e.eventType) },
     lineup: safeJson<Act[]>(e.lineup ?? "[]", []),

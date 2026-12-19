@@ -111,6 +111,8 @@ export const NOTIFY_KINDS = [
   { key: "event_proposal_opened", label: "A client opens an events proposal you sent", area: "Events", audience: "staff", needs: { module: "events" }, teams: true },
   { key: "event_proposal_accepted", label: "A client accepts and signs an events proposal you sent", area: "Events", audience: "staff", needs: { module: "events" }, email: true, teams: true },
   { key: "event_fee_to_invoice", label: "An events proposal is accepted: raise the first fee invoice (Finance)", area: "Events", audience: "staff", needs: { module: "events" }, email: true },
+  // Events stage 3.2 (19 Dec 2026): to crew booked on an event
+  { key: "event_run_sheet_sent", label: "An event's run sheet is sent to your phone", area: "Events", audience: "staff" },
 ] as const satisfies readonly KindDef[];
 
 export type NotifyKind = (typeof NOTIFY_KINDS)[number]["key"];

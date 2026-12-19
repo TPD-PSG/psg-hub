@@ -4,6 +4,8 @@ import { Button, Card, Chip, Divider, H2, Label, Row, SavedLine, T } from "./ui"
 import { useSaved } from "@/lib/session";
 import { day, span, todayIso, type Ask, type ShiftList, type Stay } from "@/lib/crew";
 import type { ShowItem } from "@/lib/show";
+import { useEffect } from "react";
+import { saveEvents, type EventItem } from "@/lib/events";
 
 // Today for crew and freelancers (stage 3): your next shift (open it to clock in), anything waiting
 // for your answer, "Are you free?", where you're staying, times to check. All saved for no signal.
@@ -13,6 +15,10 @@ export function CrewToday() {
   const stays = useSaved<{ stays: Stay[] }>("crew-stays", "/api/crew-app/stays");
   const times = useSaved<{ toCheck: unknown[] }>("crew-times", "/api/crew-app/times");
   const shows = useSaved<{ shows: ShowItem[] }>("crew-shows", "/api/crew-app/shows");
+  const events = useSaved<{ events: EventItem[] }>("crew-events", "/api/crew-app/events");
+  // Events stage 3.2: keep every sent run sheet on the phone as soon as the list arrives
+  const evList = events.data?.events;
+  useEffect(() => { if (evList?.length && events.online) saveEvents(evList).catch(() => null); }, [evList, events.online]);
   const today = todayIso();
   const list = shifts.data?.shifts.filter((x) => !x.cancelled) ?? [];
   const waiting = list.filter((x) => x.canAnswer);
@@ -50,6 +56,21 @@ export function CrewToday() {
             {openAsks > 0 && <Row icon="help-circle" title="Are you free?" sub={`${openAsks} to answer: tick the days you can do`} onPress={() => router.push("/free")} />}
             {openAsks > 0 && toCheck > 0 && <Divider />}
             {toCheck > 0 && <Row icon="clock" title="Check your times" sub={`${toCheck} day${toCheck === 1 ? "" : "s"} to say the times are right`} onPress={() => router.push("/times")} />}
+          </Card>
+        </>
+      )}
+
+      {(events.data?.events.length ?? 0) > 0 && (
+        <>
+          <Label>Your events: run sheets</Label>
+          <Card>
+            {events.data!.events.map((e, i) => (
+              <View key={e.id}>
+                {i > 0 && <Divider />}
+                <Row icon="list" title={e.name} sub={[e.where, e.today ? "Run sheet for today" : e.nextDay ? `Next run sheet ${day(e.nextDay)}` : null].filter(Boolean).join(" · ")}
+                  right={e.today ? <Chip tone="ok">Today</Chip> : undefined} onPress={() => router.push(`/event/${e.id}`)} />
+              </View>
+            ))}
           </Card>
         </>
       )}

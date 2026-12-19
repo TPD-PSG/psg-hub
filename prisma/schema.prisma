@@ -10340,6 +10340,9 @@ model EventRunSheet {
   notes         String?
   publishedAt   DateTime? // sent to phones (stage 3.2)
   publishedById Int?
+  sentRows      String? // stage 3.2: what phones show: the lines as they were when last sent
+  sentNotes     String?
+  sentCount     Int         @default(0)
   updatedById   Int?
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt

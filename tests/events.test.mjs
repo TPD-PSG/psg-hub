@@ -657,6 +657,27 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     od = await (await m2(`/api/event-records/${ev.id}/onday`, { method: "PUT", body: JSON.stringify({ siteContacts: [{ contactId: siteC.id, radio: 1 }] }) })).json();
     ok(od.siteContacts[0]?.name === "Test Site Manager" && od.siteContacts[0].radio === 1 && od.siteContacts[0].phone === "07000 000000", "site contacts are picked from the event's contacts, with their channel");
     await m2(`/api/event-records/${ev.id}/onday/sheets`, { method: "PUT", body: JSON.stringify({ day: "2027-06-11", rows: [{ time: "09:00", what: "Draft only" }] }) });
+    // 3.2: send to phones
+    let phoneCrew = await db.crew.findFirst({ where: { userId: freelancer.id } });
+    const madeCrew = [];
+    if (!phoneCrew) { phoneCrew = await db.crew.create({ data: { name: "Test Events Phone Crew", discipline: "LX", worksFor: "psg", workerType: "freelancer", userId: freelancer.id } }); madeCrew.push(phoneCrew.id); }
+    const noApp = await db.crew.create({ data: { name: "Test Events No App", discipline: "LX", worksFor: "psg", workerType: "crew" } });
+    madeCrew.push(noApp.id);
+    const phoneContent = { days: [{ id: "d1", date: "2027-06-12", label: "Live" }], roles: [{ id: "r1", role: "Site crew", type: "crew", kit: null }], cells: { "r1:d1": { count: 2, call: "08:00", end: "22:00", split: null, notes: null, kit: null } } };
+    const phonePlan = await db.crewPlan.create({ data: { name: "Test Events crew booking", status: "confirmed", productionId: rec.productionId, content: JSON.stringify(phoneContent) } });
+    await db.crewPlanPick.create({ data: { planId: phonePlan.id, roleId: "r1", crewId: noApp.id, dayIds: JSON.stringify(["d1"]), status: "confirmed", toldAt: new Date(), token: `testevph1${Date.now()}abcdefghij` } });
+    const phonePick = await db.crewPlanPick.create({ data: { planId: phonePlan.id, roleId: "r1", crewId: phoneCrew.id, dayIds: JSON.stringify(["d1"]), status: "confirmed", toldAt: new Date(), token: `testevph2${Date.now()}abcdefghij` } });
+    await check("member", "a draft day can't go to phones", m2(`/api/event-records/${ev.id}/onday/sheets`, { method: "PUT", body: JSON.stringify({ day: "2027-06-11", send: true }) }), 400);
+    const sendSince = new Date();
+    r = await m2(`/api/event-records/${ev.id}/onday/sheets`, { method: "PUT", body: JSON.stringify({ day: "2027-06-12", send: true }) });
+    od = await r.json();
+    let satSent = od.sheets?.find(x => x.day === "2027-06-12");
+    ok(r.status === 200 && od.sent?.crew === 2 && od.sent.noLogin === 1 && od.sent.sent === 1 && satSent?.publishedAt && satSent.sentCount === 1 && satSent.changedSinceSent === false && od.phones?.crew === 2 && od.phones.withApp === 1, "Send to phones: reaches the booked crew with the app, and says who hasn't got it");
+    ok((await db.notification.findMany({ where: { userId: freelancer.id, kind: "event_run_sheet_sent", createdAt: { gte: sendSince } } })).length === 1, "crew with the app are told their run sheet has arrived");
+    od = await (await m2(`/api/event-records/${ev.id}/onday/sheets`, { method: "PUT", body: JSON.stringify({ day: "2027-06-12", rows: [...satSent.rows, { time: "15:00", what: "Trader restock window", where: "Service road" }] }) })).json();
+    ok(od.sheets.find(x => x.day === "2027-06-12")?.changedSinceSent === true, "a change after sending shows as Changed since sent");
+    await check("member", "staff can't open the crew phone view", m2(`/api/crew-app/events/${ev.id}`), 403);
+
 
     await setPerms(member, { modules: ["productions", "events"], allProductions: false, eventsRole: "pm" });
     await db.productionTeam.deleteMany({ where: { productionId: rec.productionId, userId: member.id } });
@@ -711,6 +732,20 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     const crewOd = await r.json();
     ok(r.status === 200 && crewOd.canEdit === false && crewOd.sheets.length === 1 && crewOd.sheets[0].day === "2027-06-12" && crewOd.days.length === 1 && crewOd.contacts.length === 0 && crewOd.siteContacts[0]?.email === null && crewOd.siteContacts[0]?.phone === "07000 000000", "crew see Ready run sheets only, site contacts with phones, not the contacts sheet or emails");
     await check("freelancer", "crew can't change run sheets", f2(`/api/event-records/${ev.id}/onday/sheets`, { method: "PUT", body: JSON.stringify({ day: "2027-06-12", rows: [] }) }), 403);
+    let mine = await (await f2("/api/crew-app/events")).json();
+    ok(mine.events?.some(e => e.id === ev.id && e.sheets === 1 && e.nextDay === "2027-06-12"), "the event is on the crew member's phone");
+    let ph = await (await f2(`/api/crew-app/events/${ev.id}`)).json();
+    ok(ph.days?.length === 1 && ph.days[0].day === "2027-06-12" && ph.days[0].phase === "Live" && !ph.days[0].rows.some(x => x.what === "Trader restock window") && ph.channels.length === 2 && ph.siteContacts[0]?.phone === "07000 000000" && ph.siteContacts[0].email === undefined && ph.shifts.some(x => x.id === phonePick.id), "the phone shows the run sheet as sent (not later changes), radio, site phones and their shift");
+    await check("admin", "a director sends it again", a(`/api/event-records/${ev.id}/onday/sheets`, { method: "PUT", body: JSON.stringify({ day: "2027-06-12", send: true }) }), 200);
+    ph = await (await f2(`/api/crew-app/events/${ev.id}`)).json();
+    ok(ph.days[0].rows.some(x => x.what === "Trader restock window"), "sending again puts the change on phones");
+    await check("freelancer", "an event they're not on isn't on their phone", f2("/api/crew-app/events/99999999"), 404);
+    await db.crewPlanPick.update({ where: { id: phonePick.id }, data: { status: "released" } });
+    await db.productionTeam.deleteMany({ where: { productionId: rec.productionId, userId: freelancer.id } });
+    await check("freelancer", "let go and off the team: the event leaves their phone", f2(`/api/crew-app/events/${ev.id}`), 404);
+    await db.productionTeam.create({ data: { productionId: rec.productionId, userId: freelancer.id } });
+    await db.crewPlan.delete({ where: { id: phonePlan.id } }).catch(() => {});
+    for (const cid of madeCrew) await db.crew.delete({ where: { id: cid } }).catch(() => {});
     await check("freelancer", "crew: not the shared contacts sheet", f2(`/api/productions/${rec.productionId}/contacts`), 403);
     st = await (await a("/api/event-records/settings")).json();
     await check("admin", "a director lets crew see contacts", a("/api/event-records/settings", { method: "PUT", body: JSON.stringify({ roleSections: { ...st.roleSections, crew: ["onday", "contacts"] } }) }), 200);
@@ -736,6 +771,8 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await db.eventTerms.deleteMany({ where: { version: { gt: termsBefore } } }).catch(() => {});
     for (const st of savedSettings) await db.setting.create({ data: { key: st.key, value: st.value } }).catch(() => {});
     await db.eventChecklistTemplate.deleteMany({ where: { name: { startsWith: "Test " } } }).catch(() => {});
+    await db.crewPlan.deleteMany({ where: { name: "Test Events crew booking" } }).catch(() => {});
+    await db.crew.deleteMany({ where: { name: { in: ["Test Events Phone Crew", "Test Events No App"] } } }).catch(() => {});
     for (const sid of madeSuppliers) await db.supplier.delete({ where: { id: sid } }).catch(() => {});
     for (const eid of madeEntities) { await db.rentalHire.deleteMany({ where: { entityId: eid } }).catch(() => {}); await db.rentalProduct.deleteMany({ where: { entityId: eid } }).catch(() => {}); await db.entity.delete({ where: { id: eid } }).catch(() => {}); }
     for (const id of made) {

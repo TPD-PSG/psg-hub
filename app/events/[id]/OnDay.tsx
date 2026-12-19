@@ -10,10 +10,10 @@ import { RUN_STATUS, cleanTime, dayLabel, starterRows, type Channel, type RunRow
 import { inputStyle } from "../eventUi";
 import OnDayByType, { type ByType } from "./OnDayByType";
 
-type Sheet = { id: number; day: string; status: string; notes: string | null; rows: RunRow[]; publishedAt: string | null; updatedAt: string };
+type Sheet = { id: number; day: string; status: string; notes: string | null; rows: RunRow[]; publishedAt: string | null; updatedAt: string; sentCount: number; changedSinceSent: boolean };
 type Contact = { id: number; section: string; name: string; company: string | null; role: string | null; phone: string | null; email: string | null };
 type Site = { contactId: number; radio: number | null; name: string; role: string | null; company: string | null; phone: string | null; email: string | null };
-type Data = ByType & { event: string; days: { day: string; phase: string }[]; sheets: Sheet[]; channels: Channel[]; siteContacts: Site[]; contacts: Contact[]; canEdit: boolean };
+type Data = ByType & { event: string; days: { day: string; phase: string }[]; sheets: Sheet[]; channels: Channel[]; siteContacts: Site[]; contacts: Contact[]; canEdit: boolean; phones: { crew: number; withApp: number } | null };
 const muted = { color: "var(--nl-text-muted)" } as const;
 const line = { borderTop: "1px solid var(--nl-border)" } as const;
 const field = { ...inputStyle, width: "100%", boxSizing: "border-box" } as const;
@@ -60,6 +60,16 @@ export default function OnDayPanel({ eventId }: { eventId: number }) {
   };
   const edit = (i: number, k: keyof RunRow, v: string) => { setRows(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r))); setDirty(true); setMsg(null); };
   const save = (extra: Record<string, unknown> = {}) => call(`${base}/sheets`, "PUT", { day, rows, notes, ...extra }).then(ok => ok && setMsg({ ok: true, text: extra.status === "ready" ? "Saved and marked Ready" : "Saved" }));
+  async function sendToPhones() {
+    const ph = d!.phones;
+    if (!window.confirm(ph?.withApp ? `Send ${dayLabel(day)} to the phones of ${ph.withApp} crew on this event?` : "No crew on this event have the app yet. Send it anyway, so it's there when they do?")) return;
+    setMsg(null);
+    const r = await fetch(`${base}/sheets`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ day, send: true }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { setMsg({ ok: false, text: j.error ?? "That didn't send" }); return; }
+    take(j, day);
+    setMsg({ ok: true, text: `Sent to ${j.sent.sent} phone${j.sent.sent === 1 ? "" : "s"}${j.sent.noLogin ? `. ${j.sent.noLogin} crew don't have the app yet` : ""}.` });
+  }
   async function print() {
     const { buildRunSheetPdf } = await import("@/lib/eventRunSheetPdf");
     const doc = await buildRunSheetPdf({ event: d!.event, day, status: sheet?.status ?? "draft", notes: notes || null, rows: rows.filter(r => r.what && cleanTime(r.time)).map(r => ({ ...r, time: cleanTime(r.time)! })).sort((a, b) => a.time.localeCompare(b.time)), channels: d!.channels, site: d!.siteContacts });
@@ -83,13 +93,15 @@ export default function OnDayPanel({ eventId }: { eventId: number }) {
             <Panel title={`Run sheet: ${dayLabel(day)}`}>
               <div className="flex flex-wrap items-center gap-2 mb-3">
                 <Chip tone={sheet?.status === "ready" ? "good" : undefined}>{sheet ? RUN_STATUS[sheet.status as keyof typeof RUN_STATUS] ?? sheet.status : "Not started"}</Chip>
-                <span className="text-xs" style={muted}>{phase}{sheet?.publishedAt ? " · sent to phones" : ""}</span>
+                <span className="text-xs" style={muted}>{phase}</span>
+                {sheet?.publishedAt && <Chip tone={sheet.changedSinceSent ? "warn" : "good"}>{sheet.changedSinceSent ? "Changed since sent" : `Sent to phones ${new Date(sheet.publishedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}`}</Chip>}
                 <span className="ml-auto flex flex-wrap gap-2">
                   {rows.length > 0 && <Button kind="outline" onClick={() => void print()}>Print</Button>}
                   {!ro && d.sheets.some(s => s.day !== day) && <Button kind="outline" onClick={() => { setCopyFrom(d.sheets.find(s => s.day !== day)!.day); setModal("copy"); }}>Copy another day</Button>}
                   {!ro && <Button kind="outline" disabled={!dirty} onClick={() => void save()}>{dirty ? "Save" : "Saved"}</Button>}
                   {!ro && sheet?.status !== "ready" && <Button disabled={!rows.length} onClick={() => void save({ status: "ready" })}>Mark Ready</Button>}
                   {!ro && sheet?.status === "ready" && <Button kind="outline" onClick={() => void save({ status: "draft" })}>Back to Draft</Button>}
+                  {!ro && sheet?.status === "ready" && (!sheet.publishedAt || sheet.changedSinceSent) && <Button disabled={dirty} onClick={() => void sendToPhones()}>{sheet.publishedAt ? "Send again" : "Send to phones"}</Button>}
                 </span>
               </div>
               {msg && <p role={msg.ok ? "status" : "alert"} className="text-sm m-0 mb-2" style={{ color: msg.ok ? "var(--nl-good)" : "var(--nl-bad)" }}>{msg.text}</p>}
@@ -143,7 +155,7 @@ export default function OnDayPanel({ eventId }: { eventId: number }) {
           ))}
           {!ro && <div className="mt-3"><Button kind="outline" onClick={() => { setSiteDraft(d.siteContacts.map(s => ({ contactId: s.contactId, radio: s.radio ? String(s.radio) : "" }))); setModal("site"); }}>Pick site contacts</Button></div>}
         </Panel>
-        <p className="text-xs m-0" style={muted}>Crew see Ready run sheets, radio channels and site contacts. Sending them to the crew app comes next.</p>
+        <p className="text-xs m-0" style={muted}>{d.phones ? `${d.phones.crew} crew on this event (booked, or on the team); ${d.phones.withApp} with the app. ` : ""}Send to phones puts a Ready day in their crew app with the radio channels and site contacts, saved for no signal. Changes reach phones when you send again.</p>
       </div>
 
       {modal === "channels" && (

@@ -1212,6 +1212,21 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await a("/api/event-records/settings", { method: "PUT", body: JSON.stringify({ roleSections: st.roleSections }) });
     await check("freelancer", "…and not once it's taken off again", f2(`/api/productions/${rec.productionId}/contacts`), 403);
     await check("freelancer", "crew: not Set up", f2("/api/event-records/settings"), 403);
+    // Stage 5.4: who sees what, as the plan says. Client funds and the contract: events lead, Finance and directors
+    // (a PM sees the budget, not those); crew: run sheets only (site contacts once a director allows it); clients:
+    // only their own login (tested in 4.2).
+    const wsOld = (await db.user.findUnique({ where: { id: member.id }, select: { permissions: true } })).permissions;
+    const wsE = `/api/event-records/${ev.id}`;
+    await setPerms(member, { modules: ["productions", "events"], allProductions: false, eventsRole: "pm" });
+    const wsTeam = await db.productionTeam.findFirst({ where: { productionId: rec.productionId, userId: member.id } }) ?? await db.productionTeam.create({ data: { productionId: rec.productionId, userId: member.id } });
+    const wsP = await login(member.email);
+    for (const [what, url, want] of [["client funds", `${wsE}/funds`, 403], ["the contract", `${wsE}/contracts`, 403], ["income", `${wsE}/income`, 200], ["run sheets", `${wsE}/onday`, 200], ["wrap-up", `${wsE}/wrap`, 200]]) await check("member", `who sees what: a PM and ${what}`, wsP(url), want);
+    await setPerms(member, { modules: ["finance"], allProductions: false });
+    const wsF = await login(member.email);
+    for (const [what, url, want] of [["client funds", `${wsE}/funds`, 200], ["the contract", `${wsE}/contracts`, 200], ["income", `${wsE}/income`, 200], ["run sheets", `${wsE}/onday`, 403], ["wrap-up", `${wsE}/wrap`, 200]]) await check("member", `who sees what: Finance and ${what}`, wsF(url), want);
+    await db.user.update({ where: { id: member.id }, data: { permissions: wsOld } });
+    await db.productionTeam.delete({ where: { id: wsTeam.id } }).catch(() => {});
+    for (const [what, url, want] of [["client funds", `${wsE}/funds`, 403], ["the contract", `${wsE}/contracts`, 403], ["income", `${wsE}/income`, 403], ["wrap-up", `${wsE}/wrap`, 403], ["the budget", `/api/productions/${rec.productionId}/budget`, 403], ["run sheets", `${wsE}/onday`, 200]]) await check("freelancer", `who sees what: crew and ${what}`, f2(url, url.endsWith("/budget") ? { method: "POST", body: "{}" } : undefined), want);
     await check("freelancer", "crew: not the bookings", f2(`/api/event-records/${ev.id}/bookings`), 403);
     await check("freelancer", "crew: not the supplier directory", f2("/api/event-records/suppliers"), 403);
     await check("freelancer", "crew: not kit and crew", f2(`/api/event-records/${ev.id}/kit`), 403);

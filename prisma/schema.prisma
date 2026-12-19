@@ -6139,6 +6139,10 @@ model SentDocument {
   fromAddr    String?
   byId        Int?
   sentAt      DateTime         @default(now())
+  // Filled in afterwards (19 Dec 2026) from the Hub's records of what went before copies were kept: not the
+  // email itself; a file, if any, is made from the record as it is now. sourceKey stops it being added twice.
+  rebuilt     Boolean          @default(false)
+  sourceKey   String?          @unique
   attachments SentAttachment[]
 
   @@index([sentAt])

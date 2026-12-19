@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 type Att = { id: number; name: string; size: number };
-type Doc = { id: number; kind: string; kindLabel: string; subject: string; sentTo: string; cc: string | null; fromAddr: string | null; by: string | null; sentAt: string; attachments: Att[] };
+type Doc = { id: number; rebuilt?: boolean; kind: string; kindLabel: string; subject: string; sentTo: string; cc: string | null; fromAddr: string | null; by: string | null; sentAt: string; attachments: Att[] };
 type Full = Doc & { html: string };
 
 const card = { backgroundColor: "var(--psg-card-bg)", borderColor: "var(--psg-card-border)" };
@@ -30,6 +30,7 @@ function SentEmail({ id, onClose }: { id: number; onClose: () => void }) {
           <div className="min-w-0">
             <h3 className="text-white font-semibold break-words">{d?.subject ?? "Sent email"}</h3>
             {d && <p className="text-xs mt-1" style={muted}>{d.kindLabel} · sent {when(d.sentAt)}{d.by ? ` by ${d.by}` : " by the Hub"}</p>}
+            {d?.rebuilt && <p className="text-xs mt-1" style={{ color: "#f59e0b" }}>Filled in afterwards from the Hub&apos;s records: it went before copies were kept, so this isn&apos;t the email itself.</p>}
           </div>
           <button onClick={onClose} className="text-sm underline" style={muted}>Close</button>
         </div>
@@ -64,7 +65,7 @@ export function SentCopies({ refKey, title = "What was sent" }: { refKey: string
       <ul className="text-sm space-y-1">
         {docs.map(d => <li key={d.id}>
           <button onClick={() => setOpen(d.id)} className="underline text-blue-300 text-left">View what was sent {when(d.sentAt)}</button>
-          <span style={muted}> to {d.sentTo}{d.by ? `, by ${d.by}` : ""}</span>
+          <span style={muted}> to {d.sentTo}{d.by ? `, by ${d.by}` : ""}{d.rebuilt ? " (filled in afterwards)" : ""}</span>
         </li>)}
       </ul>
       {open && <SentEmail id={open} onClose={() => setOpen(null)} />}
@@ -80,6 +81,7 @@ export default function SentDocumentsTab() {
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(true);
   const [open, setOpen] = useState<number | null>(null);
+  const [test, setTest] = useState("");
   const load = useCallback(async (before?: number) => {
     setBusy(true);
     const p = new URLSearchParams({ ...(kind ? { kind } : {}), ...(q.trim() ? { q: q.trim() } : {}), ...(before ? { before: String(before) } : {}) });
@@ -87,15 +89,24 @@ export default function SentDocumentsTab() {
     setDocs(prev => (before ? [...prev, ...j.docs] : j.docs)); setMore(!!j.more); if (j.kinds?.length) setKinds(j.kinds); setBusy(false);
   }, [kind, q]);
   useEffect(() => { const t = setTimeout(() => load(), 250); return () => clearTimeout(t); }, [load]);
+  const sendTest = async () => {
+    setTest("Sending…");
+    const r = await fetch("/api/sent-documents/test", { method: "POST" });
+    const j = await r.json().catch(() => ({}));
+    setTest(r.ok ? `Sent to ${j.to}. Its copy is now at the top of the list.` : j.error ?? "It didn't send");
+    if (r.ok) load();
+  };
   return (
     <div className="space-y-3">
-      <p className="text-sm" style={muted}>A copy of every email the Hub sends out with a document attached, as it went: who it went to, the message and the files exactly as attached. Kept from 19 December 2026.</p>
+      <p className="text-sm" style={muted}>A copy of every email the Hub sends out with a document attached, as it went: who it went to, the message and the files exactly as attached. Kept from 19 December 2026; invoices, statements, reminders and remittances sent before then are filled in from the Hub&apos;s records and marked &quot;filled in afterwards&quot;.</p>
       <div className="flex flex-wrap gap-2">
         <select value={kind} onChange={e => setKind(e.target.value)} className={inp} style={inpStyle} aria-label="Kind">
           <option value="">Everything</option>
           {kinds.map(k => <option key={k.key} value={k.key}>{k.label}</option>)}
         </select>
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search who to, or the subject" className={`${inp} w-72 max-w-full`} style={inpStyle} />
+        <button onClick={sendTest} className="text-sm underline text-blue-300">Email me a test</button>
+        {test && <span className="text-sm" style={muted}>{test}</span>}
       </div>
       <div className="rounded-lg border overflow-x-auto" style={card}>
         <table className="w-full text-sm">
@@ -103,7 +114,7 @@ export default function SentDocumentsTab() {
           <tbody>
             {docs.map(d => <tr key={d.id} className="border-t cursor-pointer hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)" }} onClick={() => setOpen(d.id)}>
               <td className="p-2 whitespace-nowrap text-white">{when(d.sentAt)}<div className="text-xs" style={muted}>{d.by ?? "the Hub"}</div></td>
-              <td className="p-2 whitespace-nowrap text-white">{d.kindLabel}</td>
+              <td className="p-2 whitespace-nowrap text-white">{d.kindLabel}{d.rebuilt && <div className="text-xs" style={{ color: "#f59e0b" }}>filled in afterwards</div>}</td>
               <td className="p-2 text-white">{d.subject}</td>
               <td className="p-2 text-white break-all">{d.sentTo}{d.cc ? <div className="text-xs" style={muted}>cc {d.cc}</div> : null}</td>
               <td className="p-2" style={muted}>{d.attachments.length || "none"}</td>

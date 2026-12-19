@@ -12,7 +12,7 @@ export const KIND_LABELS: Record<string, string> = {
   invoice: "Invoice", statement: "Statement", reminder: "Payment reminder", remittance: "Remittance",
   "hire-quote": "Hire quote", "storage-quote": "Storage quote", "call-sheet": "Call sheet", schedule: "Production schedule",
   "show-pack": "H&S show pack", rider: "Technical rider", cdm: "CDM letter", "crew-pack": "Crew info pack",
-  "marketing-report": "Marketing report", recruitment: "Recruitment", document: "Other document",
+  "marketing-report": "Marketing report", recruitment: "Recruitment", document: "Other document", test: "Test",
 };
 
 /** Finance staff see what Finance sends; everything else (call sheets, recruitment, ...) only admins. */

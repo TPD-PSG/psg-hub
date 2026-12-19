@@ -42,6 +42,10 @@ export async function register() {
     .catch(e => console.error("[remittances]", e instanceof Error ? e.message : e));
   setTimeout(remits, 155e3);
   setInterval(remits, 3600e3);
+  // Sent documents (19 Dec 2026): fill in what went before copies were kept, once (each only once; after remittances)
+  setTimeout(() => import("./lib/sentBackfill").then(m => m.backfillSent())
+    .then(r => { if (r.invoices + r.statements + r.reminders + r.remittances + r.failed) console.log(`[sent backfill] ${r.invoices} invoices, ${r.statements} statements, ${r.reminders} reminders, ${r.remittances} remittances, ${r.failed} failed`); })
+    .catch(e => console.error("[sent backfill]", e instanceof Error ? e.message : e)), 200e3);
   // Wise bank feed (13 Dec 2026): once an hour, read new money in, once WISE_API_TOKEN is set
   if (process.env.WISE_API_TOKEN) {
     const wise = () => import("./lib/wiseFeed").then(m => m.checkWise())

@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
       ...(before ? { id: { lt: before } } : {}),
     },
     orderBy: { id: "desc" }, take: PAGE + 1,
-    select: { id: true, kind: true, subject: true, sentTo: true, cc: true, fromAddr: true, byId: true, sentAt: true, attachments: { select: { id: true, name: true, size: true } } },
+    select: { id: true, kind: true, rebuilt: true, subject: true, sentTo: true, cc: true, fromAddr: true, byId: true, sentAt: true, attachments: { select: { id: true, name: true, size: true } } },
   });
   const ids = [...new Set(docs.map(d => d.byId).filter((x): x is number => !!x))];
   const names = new Map((ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : []).map(u => [u.id, u.name]));

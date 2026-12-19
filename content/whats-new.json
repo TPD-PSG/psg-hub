@@ -104,6 +104,14 @@
   "summary": "PSG Apps now has a Dev schedule: apps down the side and weeks across, showing who gets the development time each week. A solid block is planned and a dashed block is pencilled in. Click a square to book a week, drag a block to move it, or close a whole week (a holiday, say). All apps shows this week's dev focus and the next PSG Hub freeze. From the same page you can set up a PSG Hub notice, such as \"emergency fixes only, 4–17 Jan\", with what still counts as an emergency. It shows as a band on Hub Home and the help pages for everyone from its start date, and posts to the Teams channels on its first day."
  },
  {
+  "key": "sent-documents-filled",
+  "shippedAt": "2026-12-19T04:05:00.000Z",
+  "area": "finance",
+  "link": "/finance?tab=sent",
+  "title": "Sent documents: earlier ones filled in",
+  "summary": "Invoices, statements, payment reminders and remittances sent before the Hub kept copies are now in Sent documents, filled in from the Hub's records and marked as such. Earlier invoices have their PDF made from the invoice as it is now; statements and reminders show who they went to and when. Admins can press Email me a test to check copies are being kept."
+ },
+ {
   "key": "sent-documents",
   "shippedAt": "2026-12-19T04:04:00.000Z",
   "area": "finance",

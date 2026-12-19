@@ -25,5 +25,5 @@ export async function GET(req: NextRequest, { params }: Ctx) {
     return new NextResponse(new Uint8Array(buf), { headers: { "Content-Type": inline ? a.mime : "application/octet-stream", "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${safe(a.name)}"`, "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" } });
   }
   const by = d.byId ? await prisma.user.findUnique({ where: { id: d.byId }, select: { name: true } }) : null;
-  return NextResponse.json({ id: d.id, kind: d.kind, kindLabel: KIND_LABELS[d.kind] ?? d.kind, subject: d.subject, html: d.html, sentTo: d.sentTo, cc: d.cc, fromAddr: d.fromAddr, by: by?.name ?? null, sentAt: d.sentAt, attachments: d.attachments });
+  return NextResponse.json({ id: d.id, rebuilt: d.rebuilt, kind: d.kind, kindLabel: KIND_LABELS[d.kind] ?? d.kind, subject: d.subject, html: d.html, sentTo: d.sentTo, cc: d.cc, fromAddr: d.fromAddr, by: by?.name ?? null, sentAt: d.sentAt, attachments: d.attachments });
 }

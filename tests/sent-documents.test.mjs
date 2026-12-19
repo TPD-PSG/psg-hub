@@ -28,6 +28,7 @@ export default () => run("sent-documents", async ({ db, users, login, results })
     ok(f.status === 200 && f.headers.get("content-type") === "application/pdf" && Buffer.from(await f.arrayBuffer()).equals(pdf), "and the file exactly as attached");
     ok((await a(`/api/sent-documents/${cs.id}?file=${inv.attachments[0].id}`)).status === 404, "a file only opens from its own email");
     if (mine.status === 200) ok((await m(`/api/sent-documents/${cs.id}`)).status === 404, "Finance staff can't open a call sheet's copy");
+    ok((await m("/api/sent-documents/test", { method: "POST" })).status === 403, "only an admin can email themself a test");
   } finally {
     await db.sentDocument.deleteMany({ where: { id: { in: [inv.id, cs.id] } } });
   }

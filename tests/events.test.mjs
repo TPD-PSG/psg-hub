@@ -168,7 +168,7 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     const afterPm = await db.feeStage.findMany({ where: { productionId: rec.productionId } });
     ok(r.status === 200 && pmFee.stages.length === 1 && afterPm.filter(x => x.kind === "event").length === 2 && afterPm.filter(x => x.kind === "pm").length === 1, "saving the PM fee leaves the event management payments alone");
     // Finance › Production Management lists them and makes the invoices, coded 4002
-    const client = await db.client.findFirst({ select: { id: true } });
+    const client = (await db.client.findFirst({ select: { id: true } })) ?? (made.client = await db.client.create({ data: { name: "Test Events Client", type: "corporate" }, select: { id: true } }));
     await db.production.update({ where: { id: rec.productionId }, data: { bdClientId: client.id } });
     r = await a("/api/finance/pm-billing");
     const bill = (await r.json()).shows?.find(x => x.id === rec.productionId);
@@ -425,7 +425,7 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await db.notification.deleteMany({ where: { title: { contains: "Event management contract signed" } } }).catch(() => {});
 
 
-    const qClient = await db.client.findFirst({ select: { id: true } });
+    const qClient = await db.client.findFirst({ select: { id: true } }); // the fee checks above make one on an empty database
     const quote = await db.quote.create({ data: { number: `S-TEST-${Date.now()}`, title: "Test Awards Night quote", jobType: "events", status: "accepted", decidedAt: new Date(), clientId: qClient.id,
       lines: { create: [{ section: "Staging", description: "Stage", quantity: 1, unitCost: 4000, unitPrice: 6000 }, { section: "Staging", description: "Lights", quantity: 2, unitCost: 500, unitPrice: 900 }, { section: "Crew", description: "Crew days", quantity: 10, unitCost: 200, unitPrice: 300 }, { section: "Extras", description: "Left out", quantity: 1, unitCost: 999, unitPrice: 999, leaveOut: true }] } } });
     const tender = await db.tender.create({ data: { title: "Test Council Food Festival", buyer: "Test Council", value: 25000, outcome: "won", resultAt: new Date(), contractStart: new Date("2027-08-14"), contractEnd: new Date("2027-08-15") } });
@@ -542,5 +542,6 @@ export default () => run("events", async ({ db, users, login, check, results }) 
       if (e) await db.production.delete({ where: { id: e.productionId } }).catch(() => {});
     }
     for (const hid of madeHotels) await db.hotel.delete({ where: { id: hid } }).catch(() => {});
+    if (made.client) await db.client.delete({ where: { id: made.client.id } }).catch(() => {});
   }
 });

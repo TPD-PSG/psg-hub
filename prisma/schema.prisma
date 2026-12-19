@@ -10230,6 +10230,10 @@ model EventRecord {
   feeInAdvance Boolean   @default(true)
   feeFrom      DateTime?
   feeTo        DateTime?
+  // Where it came from (stage 1.4): a won quote (jobType "events"), a won tender, or another event it copies
+  quoteId      Int?      @unique
+  tenderId     Int?      @unique
+  copiedFromId Int?
   eventsLeadId Int? // a User; no relation, so the User model stays as it is
   createdById  Int?
   createdAt    DateTime   @default(now())

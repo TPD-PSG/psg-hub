@@ -2,14 +2,14 @@
 
 // Events (stage 1.1, 19 Dec 2026, mock-up 1 "All events"): the year's figures, the list filtered by type, and
 // Coming up month by month. New event opens the event form; the event opens on its Overview.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus } from "lucide-react";
+import { Copy, Plus, Trophy } from "lucide-react";
 import { Button, EmptyState, StatTile } from "@/components/nl";
 import { Modal } from "@/components/Modal";
 import { TYPE_GROUPS, typeGroup, typeShort, shortDates } from "@/lib/eventsCore";
-import { BLANK_EVENT, EventFields, StatusChip, eventBody, money, useEventLists, type EventForm } from "./eventUi";
+import { BLANK_EVENT, EventFields, StatusChip, eventBody, money, inputStyle, useEventLists, type EventForm } from "./eventUi";
 
 export type ListEvent = {
   id: number; number: string | null; name: string; color: string | null; eventType: string; status: string; place: string | null; bookedVia: string | null;
@@ -27,6 +27,9 @@ export default function EventsView({ initial, canCreate }: { initial: ListData; 
   const router = useRouter();
   const [filter, setFilter] = useState<string>("all");
   const [adding, setAdding] = useState(false);
+  const [fromWon, setFromWon] = useState(false);
+  const [won, setWon] = useState<WonPick | null>(null);
+  const [copying, setCopying] = useState(false);
   const { year, events, figures, months } = initial;
   const shown = events.filter(e => filter === "all" || typeGroup(e.eventType) === filter);
 
@@ -37,7 +40,13 @@ export default function EventsView({ initial, canCreate }: { initial: ListData; 
           <h1 className="m-0" style={{ fontSize: 28, fontWeight: 800 }}>Events</h1>
           <p className="m-0 text-sm" style={{ color: "var(--nl-text-muted)" }}>Outdoor and festivals, conferences, awards and dinners, exhibition stands, private and charity events</p>
         </div>
-        {canCreate && <div className="ml-auto flex gap-2"><Button icon={Plus} onClick={() => setAdding(true)}>New event</Button></div>}
+        {canCreate && (
+          <div className="ml-auto flex flex-wrap gap-2">
+            <Button kind="outline" icon={Copy} onClick={() => setCopying(true)}>Copy an event</Button>
+            <Button kind="outline" icon={Trophy} onClick={() => setFromWon(true)}>New from a won quote</Button>
+            <Button icon={Plus} onClick={() => setAdding(true)}>New event</Button>
+          </div>
+        )}
       </div>
 
       <div className="flex items-center gap-2 text-sm" aria-label="Year">
@@ -107,27 +116,131 @@ export default function EventsView({ initial, canCreate }: { initial: ListData; 
       </section>
 
       {adding && <NewEvent onClose={() => setAdding(false)} onMade={id => router.push(`/events/${id}`)} />}
+      {fromWon && <PickWon onClose={() => setFromWon(false)} onPick={w => { setFromWon(false); setWon(w); }} />}
+      {won && <NewEvent from={won} onClose={() => setWon(null)} onMade={id => router.push(`/events/${id}`)} />}
+      {copying && <CopyEvent year={year} onClose={() => setCopying(false)} onMade={id => router.push(`/events/${id}`)} />}
     </div>
   );
 }
 
-function NewEvent({ onClose, onMade }: { onClose: () => void; onMade: (id: number) => void }) {
+/** What "New from a won quote" picked: a won Events quote or a won tender, and what it fills in. */
+type WonPick = { kind: "quote" | "tender"; id: number; label: string; prefill: Partial<EventForm> };
+type Sources = {
+  quotes: { id: number; number: string; title: string; value: number; decidedAt: string | null; client: { id: number; name: string } | null }[];
+  tenders: { id: number; title: string; buyer: string | null; value: number | null; resultAt: string | null; contractStart: string | null }[];
+};
+
+/** Events stage 1.4: pick the won quote (Events type) or won tender to make an event from. */
+function PickWon({ onClose, onPick }: { onClose: () => void; onPick: (w: WonPick) => void }) {
+  const [src, setSrc] = useState<Sources | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    fetch("/api/event-records/sources").then(async r => { const d = await r.json().catch(() => ({})); if (r.ok) setSrc(d); else setError(d.error ?? "Couldn't load the won quotes"); }).catch(() => setError("Couldn't load the won quotes"));
+  }, []);
+  const row = (key: string, title: string, sub: string, value: number | null, pick: () => void) => (
+    <button key={key} type="button" onClick={pick} className="nl-focus w-full text-left flex items-center gap-3 px-3 py-2" style={{ background: "none", border: 0, borderTop: "1px solid var(--nl-border)", color: "var(--nl-text)", cursor: "pointer" }}>
+      <span className="min-w-0 flex-1"><span className="block font-semibold">{title}</span><span className="block text-xs" style={{ color: "var(--nl-text-muted)" }}>{sub}</span></span>
+      <span className="text-sm tabular-nums">{money(value)}</span>
+    </button>
+  );
+  return (
+    <Modal title="New from a won quote" onClose={onClose}>
+      <div className="nl-scope flex flex-col gap-4">
+        {error && <p role="alert" className="text-sm m-0" style={{ color: "var(--nl-bad)" }}>{error}</p>}
+        {!src && !error && <p className="text-sm m-0">Loading…</p>}
+        {src && (
+          <>
+            <section aria-label="Won quotes">
+              <h2 className="nl-caps m-0 mb-1">Won quotes</h2>
+              {src.quotes.length ? src.quotes.map(q => row(`q${q.id}`, q.title, [q.number, q.client?.name].filter(Boolean).join(" · "), q.value,
+                () => onPick({ kind: "quote", id: q.id, label: `quote ${q.number}`, prefill: { name: q.title, clientId: q.client ? String(q.client.id) : "", value: String(q.value), status: "confirmed" } })))
+                : <p className="text-sm m-0" style={{ color: "var(--nl-text-muted)" }}>No won Events quotes waiting. A quote shows here once its type is Events and it&apos;s accepted.</p>}
+            </section>
+            <section aria-label="Won tenders">
+              <h2 className="nl-caps m-0 mb-1">Won tenders</h2>
+              {src.tenders.length ? src.tenders.map(t => row(`t${t.id}`, t.title, t.buyer ?? "Tender", t.value,
+                () => onPick({ kind: "tender", id: t.id, label: "the tender", prefill: { name: t.title, contactName: t.buyer ?? "", bookedVia: "Tender", value: t.value != null ? String(t.value) : "", status: "confirmed", liveStart: t.contractStart?.slice(0, 10) ?? "" } })))
+                : <p className="text-sm m-0" style={{ color: "var(--nl-text-muted)" }}>No won tenders waiting.</p>}
+            </section>
+          </>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+/** Events stage 1.4: Copy an event to new dates (mock-up). */
+function CopyEvent({ year, onClose, onMade }: { year: number; onClose: () => void; onMade: (id: number) => void }) {
+  const [events, setEvents] = useState<ListEvent[] | null>(null);
+  const [from, setFrom] = useState("");
+  const [f, setF] = useState({ name: "", buildStart: "", liveStart: "", liveEnd: "", derigEnd: "" });
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    // This year's events and last year's (the usual one to copy)
+    Promise.all([year, year - 1].map(y => fetch(`/api/event-records?year=${y}`).then(r => (r.ok ? r.json() : { events: [] }))))
+      .then(ls => setEvents([...new Map(ls.flatMap((l: ListData) => l.events).map(x => [x.id, x] as const)).values()])).catch(() => setEvents([])); // an event can be in both years' lists
+  }, [year]);
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!from) return setError("Choose the event to copy");
+    setBusy(true); setError("");
+    const r = await fetch(`/api/event-records/${from}/copy`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
+    const d = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (!r.ok) return setError(d.error ?? "Couldn't copy the event");
+    onMade(d.id);
+  }
+  const src = events?.find(x => String(x.id) === from);
+  const field = (k: keyof typeof f, label: string, type = "date") => (
+    <label className="flex flex-col text-xs gap-1">{label}<input type={type} style={inputStyle} value={f[k]} onChange={e => setF(x => ({ ...x, [k]: e.target.value }))} placeholder={k === "name" && src ? `${src.name} (copy)` : undefined} /></label>
+  );
+  return (
+    <Modal title="Copy an event" onClose={onClose}>
+      <form onSubmit={save} className="nl-scope flex flex-col gap-3">
+        <label className="flex flex-col text-xs gap-1">Copy from
+          <select style={inputStyle} value={from} onChange={e => setFrom(e.target.value)} disabled={!events}>
+            <option value="">{events ? "Choose an event" : "Loading…"}</option>
+            {events?.map(x => <option key={x.id} value={x.id}>{x.name}{x.liveStart ? ` · ${shortDates(x.liveStart, x.liveEnd)} ${new Date(x.liveStart).getUTCFullYear()}` : ""}</option>)}
+          </select>
+        </label>
+        {field("name", "Name for the copy", "text")}
+        <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}>
+          {field("buildStart", "Build starts")}{field("liveStart", "Live from")}{field("liveEnd", "Live to")}{field("derigEnd", "De-rig to")}
+        </div>
+        <div className="text-sm" style={{ color: "var(--nl-text-muted)" }}>
+          <p className="m-0"><b style={{ color: "var(--nl-text)" }}>Brings across:</b> its details, budget lines, contacts, site plans and team roles.</p>
+          <p className="m-0"><b style={{ color: "var(--nl-text)" }}>Leaves behind:</b> bookings, POs, funds, guests, fees and invoices.</p>
+        </div>
+        {error && <p role="alert" className="text-sm m-0" style={{ color: "var(--nl-bad)" }}>{error}</p>}
+        <div className="flex gap-2 justify-end">
+          <Button kind="outline" onClick={onClose}>Cancel</Button>
+          <Button type="submit" disabled={busy}>{busy ? "Copying…" : "Create the copy"}</Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function NewEvent({ from, onClose, onMade }: { from?: WonPick; onClose: () => void; onMade: (id: number) => void }) {
   const lists = useEventLists();
-  const [form, setForm] = useState<EventForm>(BLANK_EVENT);
+  const [form, setForm] = useState<EventForm>({ ...BLANK_EVENT, ...from?.prefill });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function save(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setError("");
-    const r = await fetch("/api/event-records", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(eventBody(form)) });
+    const src = from ? { [from.kind === "quote" ? "fromQuoteId" : "fromTenderId"]: from.id } : {};
+    const r = await fetch("/api/event-records", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...eventBody(form), ...src }) });
     const d = await r.json().catch(() => ({}));
     setBusy(false);
     if (!r.ok) return setError(d.error ?? "Couldn't set up the event");
     onMade(d.id);
   }
   return (
-    <Modal title="New event" onClose={onClose}>
+    <Modal title={from ? `New event from ${from.label}` : "New event"} onClose={onClose}>
       <form onSubmit={save} className="nl-scope flex flex-col gap-4">
+        {from?.kind === "quote" && <p className="text-sm m-0" style={{ color: "var(--nl-text-muted)" }}>Its client and value come from the quote, and its sections become the event&apos;s budget lines at cost.</p>}
         <EventFields form={form} set={p => setForm(f => ({ ...f, ...p }))} lists={lists} />
         {error && <p role="alert" className="text-sm m-0" style={{ color: "var(--nl-bad)" }}>{error}</p>}
         <div className="flex gap-2 justify-end">

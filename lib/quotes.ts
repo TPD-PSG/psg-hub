@@ -5,6 +5,7 @@ export const JOB_TYPES = [
   { key: "pm", label: "Production management" },
   { key: "workshop", label: "Workshop build" },
   { key: "haulage", label: "Haulage (Night Run)" },
+  { key: "events", label: "Events" }, // events stage 1.4: a won Events quote becomes an event
   { key: "other", label: "Other" },
 ] as const;
 export const jobTypeLabel = (k: string) => JOB_TYPES.find(t => t.key === k)?.label ?? k;

@@ -55,7 +55,25 @@ export type LoadedEvent = Extract<Awaited<ReturnType<typeof requireEvent>>, { ev
 /** The event as the page and API send it: the record, its production header, and the events lead's name. */
 export async function eventJson(event: LoadedEvent) {
   const lead = event.eventsLeadId ? await prisma.user.findUnique({ where: { id: event.eventsLeadId }, select: { id: true, name: true } }) : null;
-  return { ...event, sections: safeJson<Record<string, boolean>>(event.sections, {}), teamRoles: event.teamRoles == null ? DEFAULT_TEAM_ROLES : safeJson<TeamRole[]>(event.teamRoles, []), eventsLead: lead };
+  return { ...event, cameFrom: await cameFrom(event), sections: safeJson<Record<string, boolean>>(event.sections, {}), teamRoles: event.teamRoles == null ? DEFAULT_TEAM_ROLES : safeJson<TeamRole[]>(event.teamRoles, []), eventsLead: lead };
+}
+
+/** Where an event came from (stage 1.4), for the Overview: "Quote S-26-437, won 2 Dec". */
+async function cameFrom(e: { quoteId: number | null; tenderId: number | null; copiedFromId: number | null }) {
+  const dm = (d: Date | null) => (d ? `, won ${d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Europe/London" })}` : "");
+  if (e.quoteId) {
+    const q = await prisma.quote.findUnique({ where: { id: e.quoteId }, select: { id: true, number: true, decidedAt: true } });
+    if (q) return { label: `Quote ${q.number}${dm(q.decidedAt)}`, href: `/bd/quotes/${q.id}` };
+  }
+  if (e.tenderId) {
+    const t = await prisma.tender.findUnique({ where: { id: e.tenderId }, select: { id: true, title: true, resultAt: true } });
+    if (t) return { label: `Tender: ${t.title}${dm(t.resultAt)}`, href: `/tenders/${t.id}` };
+  }
+  if (e.copiedFromId) {
+    const c = await prisma.eventRecord.findUnique({ where: { id: e.copiedFromId }, select: { id: true, production: { select: { name: true } } } });
+    if (c) return { label: `A copy of ${c.production.name}`, href: `/events/${c.id}` };
+  }
+  return null;
 }
 
 /** The next EV-YY-NNN for a year. */
@@ -139,7 +157,8 @@ export async function readEventForm(body: Record<string, unknown>, partial: bool
 
 /** Make an event: its production row (kept out of Productions), then the event on it, with the maker and the
  *  events lead on its team. */
-export async function createEvent(v: EventViewer, body: Record<string, unknown>) {
+/** extra: where it came from (stage 1.4), set by lib/eventSources only. */
+export async function createEvent(v: EventViewer, body: Record<string, unknown>, extra: { quoteId?: number; tenderId?: number } = {}) {
   const f = await readEventForm(body, false);
   if ("error" in f) return f;
   const psg = await prisma.entity.findFirst({ where: { archived: false, OR: [{ name: "Production Solutions Group" }, { shortName: "PSG" }] }, select: { id: true } });
@@ -151,7 +170,7 @@ export async function createEvent(v: EventViewer, body: Record<string, unknown>)
       ...(f.prod as { name: string }),
       type: "Event", status: "planning", internalStatus: "pencil", entityId: psg?.id ?? null, eventOnly: true,
       team: { create: team.map(userId => ({ userId })) },
-      eventRecord: { create: { ...(f.ev as { eventType: string }), number, eventsLeadId: (f.ev.eventsLeadId as number | null) ?? (v.eventsRole === "lead" ? v.userId : null), createdById: v.userId } },
+      eventRecord: { create: { ...(f.ev as { eventType: string }), ...extra, number, eventsLeadId: (f.ev.eventsLeadId as number | null) ?? (v.eventsRole === "lead" ? v.userId : null), createdById: v.userId } },
     },
     select: { eventRecord: { select: { id: true, number: true } } },
   });

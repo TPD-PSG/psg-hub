@@ -100,6 +100,7 @@ export default function Overview({ event, canEdit, canSwitchPm, onChange }: { ev
         <Panel title="Event">
           <Row k="Client">{[p.bdClient?.name, event.contactName].filter(Boolean).join(" · ")}</Row>
           <Row k="Client type">{clientTypeLabel(event.clientType)}</Row>
+          {event.cameFrom && <Row k="Came from"><a href={event.cameFrom.href} className="nl-focus underline">{event.cameFrom.label}</a></Row>}
           {event.bookedVia && <Row k="Booked through">{event.bookedVia}</Row>}
           <Row k="Site">{place}</Row>
           <Row k="Capacity">{event.capacity != null ? `${event.capacity.toLocaleString("en-GB")} a day` : null}</Row>

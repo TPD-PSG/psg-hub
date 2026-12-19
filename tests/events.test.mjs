@@ -155,6 +155,51 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     ok(bill2 && bill2.stages.filter(x => x.later).length === 4 && !bill2.stages[0].later && !bill2.stages[1].later, "Finance: only the weekly fee invoices due in the next two weeks are ready to make");
     await check("member", "a weekly fee with no weeks is refused", m2(`/api/event-records/${ev.id}/fee`, { method: "PUT", body: JSON.stringify({ feeType: "weekly", feeWeekly: 1000, feeEvery: 2 }) }), 400);
 
+    // ── Stage 1.4: from a won quote or tender, and Copy an event ───────────────
+    const qClient = await db.client.findFirst({ select: { id: true } });
+    const quote = await db.quote.create({ data: { number: `S-TEST-${Date.now()}`, title: "Test Awards Night quote", jobType: "events", status: "accepted", decidedAt: new Date(), clientId: qClient.id,
+      lines: { create: [{ section: "Staging", description: "Stage", quantity: 1, unitCost: 4000, unitPrice: 6000 }, { section: "Staging", description: "Lights", quantity: 2, unitCost: 500, unitPrice: 900 }, { section: "Crew", description: "Crew days", quantity: 10, unitCost: 200, unitPrice: 300 }, { section: "Extras", description: "Left out", quantity: 1, unitCost: 999, unitPrice: 999, leaveOut: true }] } } });
+    const tender = await db.tender.create({ data: { title: "Test Council Food Festival", buyer: "Test Council", value: 25000, outcome: "won", resultAt: new Date(), contractStart: new Date("2027-08-14"), contractEnd: new Date("2027-08-15") } });
+    try {
+      r = await m2("/api/event-records/sources");
+      const srcs = await r.json();
+      ok(r.status === 200 && srcs.quotes.some(q => q.id === quote.id && q.value === 10800) && srcs.tenders.some(t => t.id === tender.id), "New from a won quote lists won Events quotes (with their value) and won tenders");
+      r = await m2("/api/event-records", { method: "POST", body: JSON.stringify({ fromQuoteId: quote.id, name: "Test Awards Night", eventType: "awards" }) });
+      const fq = await r.json();
+      if (fq.id) made.push(fq.id);
+      const fqRec = fq.id ? await db.eventRecord.findUnique({ where: { id: fq.id }, include: { production: { include: { budgetLines: true } } } }) : null;
+      const staging = fqRec?.production.budgetLines.find(b => b.department === "Staging");
+      ok(r.status === 201 && fqRec?.quoteId === quote.id && fqRec.status === "confirmed" && fqRec.value === 10800 && fqRec.production.bdClientId === qClient.id && staging?.budgeted === 5000 && fqRec.production.budgetLines.length === 2,
+        "an event from a won quote: confirmed, its client and value, a budget line per section at cost (left-out items not counted)");
+      r = await m2(`/api/event-records/${fq.id}`);
+      ok((await r.json()).cameFrom?.label?.startsWith(`Quote ${quote.number}`), "its Overview says it came from the quote");
+      await check("member", "the same quote can't make a second event", m2("/api/event-records", { method: "POST", body: JSON.stringify({ fromQuoteId: quote.id, name: "Again", eventType: "awards" }) }), 409);
+      const srcs2 = await (await m2("/api/event-records/sources")).json();
+      ok(!srcs2.quotes.some(q => q.id === quote.id), "…and it leaves the list of won quotes");
+      r = await m2("/api/event-records", { method: "POST", body: JSON.stringify({ fromTenderId: tender.id, name: "Test Council Food Festival", eventType: "outdoor" }) });
+      const ft = await r.json();
+      if (ft.id) made.push(ft.id);
+      const ftRec = ft.id ? await db.eventRecord.findUnique({ where: { id: ft.id } }) : null;
+      ok(r.status === 201 && ftRec?.tenderId === tender.id && ftRec.value === 25000 && ftRec.contactName === "Test Council" && ftRec.liveStart?.toISOString().startsWith("2027-08-14"), "an event from a won tender: its value, the buyer as contact, the contract dates as live dates");
+      // Copy an event
+      await db.productionContact.create({ data: { productionId: fqRec.productionId, name: "Test Venue Manager", role: "Venue" } });
+      await db.productionDocument.create({ data: { productionId: fqRec.productionId, name: "Site plan v3.pdf", mime: "application/pdf", data: "", folder: "Site plans" } });
+      await db.productionDocument.create({ data: { productionId: fqRec.productionId, name: "Signed contract.pdf", mime: "application/pdf", data: "", folder: "General" } });
+      await db.feeStage.create({ data: { productionId: fqRec.productionId, kind: "event", label: "On booking", amount: 100 } });
+      r = await m2(`/api/event-records/${fq.id}/copy`, { method: "POST", body: JSON.stringify({ name: "Test Awards Night 2028", liveStart: "2028-03-16", liveEnd: "2028-03-16" }) });
+      const cp = await r.json();
+      if (cp.id) made.push(cp.id);
+      const cpRec = cp.id ? await db.eventRecord.findUnique({ where: { id: cp.id }, include: { production: { include: { budgetLines: true, contacts: true, productionDocuments: true, feeStages: true } } } }) : null;
+      ok(r.status === 201 && cpRec?.copiedFromId === fq.id && cpRec.eventType === "awards" && cpRec.status === "pencilled" && cpRec.production.name === "Test Awards Night 2028" && cpRec.liveStart?.toISOString().startsWith("2028-03-16"),
+        "Copy an event: a pencilled copy on the new dates, same type");
+      ok(cpRec?.production.budgetLines.length === 2 && cpRec.production.contacts.length === 1 && cpRec.production.productionDocuments.length === 1 && cpRec.production.productionDocuments[0].name === "Site plan v3.pdf" && cpRec.production.feeStages.length === 0 && cpRec.quoteId === null,
+        "…brings across the budget lines, contacts and site plans, and leaves behind fees, other documents and the quote");
+      await check("freelancer", "crew can't copy events", f(`/api/event-records/${fq.id}/copy`, { method: "POST", body: "{}" }), 403);
+    } finally {
+      await db.quote.delete({ where: { id: quote.id } }).catch(() => {});
+      await db.tender.delete({ where: { id: tender.id } }).catch(() => {});
+    }
+
     // ── Other roles ────────────────────────────────────────────────────────────
     await check("admin", "a director sees every event", a(`/api/event-records/${ev.id}`), 200);
     await setPerms(member, { modules: ["productions", "events"], allProductions: false, eventsRole: "pm" });

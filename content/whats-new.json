@@ -1,5 +1,14 @@
 [
  {
+  "key": "events-from-quote-copy",
+  "shippedAt": "2026-12-19T20:00:00Z",
+  "area": "productions",
+  "access": "module:events",
+  "link": "/events",
+  "title": "Events: new from a won quote or tender, and Copy an event",
+  "summary": "Quotes have a new type, Events. On All events, New from a won quote lists accepted Events quotes and won tenders that haven't become events yet. Picking one sets up a confirmed event with its client and value, and a quote's sections become the event's budget lines at cost. Copy an event makes a pencilled copy on new dates, bringing across its details, budget lines, contacts, site plans and team roles, and leaving behind bookings, fees and invoices. An event's Overview shows where it came from."
+ },
+ {
   "key": "events-management-fee",
   "shippedAt": "2026-12-19T18:00:00Z",
   "area": "productions",

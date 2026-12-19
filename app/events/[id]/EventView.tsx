@@ -29,7 +29,7 @@ import type { TeamRole } from "@/lib/eventsCore";
 export type EventData = {
   id: number; number: string | null; productionId: number; eventType: string; status: string; clientType: string | null; bookedVia: string | null;
   contactName: string | null; liveStart: string | null; liveEnd: string | null; capacity: number | null; value: number | null; marginTarget: number | null;
-  template: string | null; pmManaged: boolean; pmOnAt: string | null; sections: Record<string, boolean>; teamRoles: TeamRole[]; eventsLeadId: number | null; eventsLead: { id: number; name: string } | null;
+  template: string | null; pmManaged: boolean; pmOnAt: string | null; sections: Record<string, boolean>; teamRoles: TeamRole[]; cameFrom: { label: string; href: string } | null; eventsLeadId: number | null; eventsLead: { id: number; name: string } | null;
   production: {
     id: number; name: string; logoUrl: string | null; color: string | null; venue: string | null; startDate: string | null; endDate: string | null; productionManager: string | null; pmFee: number | null;
     venueRef: { id: number; name: string; city: string | null } | null; bdClient: { id: number; name: string } | null; team: { user: { id: number; name: string } }[];

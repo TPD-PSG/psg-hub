@@ -1,5 +1,13 @@
 [
  {
+  "key": "phone-app-assets",
+  "shippedAt": "2026-12-19T09:50:00Z",
+  "area": "hub",
+  "title": "Phone app: Assets",
+  "summary": "Staff can now use company kit from the PSG Hub phone app, under More › Assets. See the kit you have and sign for anything issued to you: read the use policy, tick to agree, and sign with the saved signature from your Hub profile. Scan an asset label or search by A- number, name, make or serial. On an asset you can log a check result (pass or fail, with a photo or certificate), report a fault, report it lost or stolen, and add photos.",
+  "access": "staff"
+ },
+ {
   "key": "tv-screens-spacing-old-tvs",
   "shippedAt": "2026-12-18T17:40:00Z",
   "area": "admin",

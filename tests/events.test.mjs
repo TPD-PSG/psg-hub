@@ -7,6 +7,7 @@ import { readInfo, patchPart, publicView, cardRows } from "../lib/eventPublicCor
 import { readCall, readPayment, needsClient, fundTotals, canPay, fundStatement, payLabel, reconciliation, statementCsv } from "../lib/eventFundsCore.ts";
 import { readItem, itemShow, readDecision, readDates, keyDates, clientFund, readAccess } from "../lib/eventClientCore.ts";
 import { stagePaid, dueByBuild, feeWarning } from "../lib/eventFeeWarnCore.ts";
+import { dashboard } from "../lib/eventDashboardCore.ts";
 import { readWrapJson, patchWrap, readRating, budgetRows, margin as wrapMargin, extras as wrapExtras, feeLine, closeBlockers, nextYear } from "../lib/eventWrapCore.ts";
 import { readSponsor, readTrader, readFundraise, paperworkLine, traderFee, sponsorShow, incomeTotals, fundraiseByKind } from "../lib/eventIncomeCore.ts";
 import { cleanTime, cleanRows, cleanChannels, cleanSiteContacts, nowAndNext, typeParts, cleanLineup, cleanCues, cleanArtwork, actRows, typeChase, cleanIssue, issueWhen, issueCounts, breakDue, hoursCheck, workedMinutes, weekOf, hm } from "../lib/eventOnDayCore.ts";
@@ -189,6 +190,11 @@ export default () => run("events", async ({ db, users, login, check, results }) 
   ok(feeLine([{ amount: 5000, paid: true, paidAt: "2027-05-01" }], "2027-06-07").text === "Paid in full before build" && feeLine([{ amount: 5000, paid: false, paidAt: null }], "2027-06-07").tone === "bad" && feeLine([], null).tone === "warn", "the fee line of the final account");
   ok(closeBlockers(readWrapJson(null), { toSend: [1] }, "wrap").length === 2 && closeBlockers({ ...readWrapJson(null), clientScore: 9 }, { toSend: [] }, "live").length === 0, "an event closes once it has a client score and its extras are with Finance");
   ok(nextYear("2027-06-12T00:00:00Z") === "2028-06-10" && new Date(nextYear("2027-06-12")).getUTCDay() === new Date("2027-06-12").getUTCDay(), "re-booking keeps the same weekdays next year");
+  // Stage 5.1: dashboard
+  const dbE = (o) => ({ id: 1, eventType: "outdoor", status: "closed", value: 10000, marginTarget: 30, closeMargin: 35, clientScore: 9, rebooked: true, client: "A", lead: "Sam", ...o });
+  const dbD = dashboard([dbE({}), dbE({ id: 2, eventType: "awards", value: 6000, closeMargin: 25, clientScore: 7, rebooked: false, client: "B" }), dbE({ id: 3, status: "confirmed", value: 4000, closeMargin: null, clientScore: null, rebooked: false, lead: null }), dbE({ id: 4, status: "pencilled", value: 99999 }), dbE({ id: 5, status: "cancelled", value: 99999 })], 50000);
+  ok(dbD.revenue === 20000 && dbD.toTarget === 30000 && dbD.margin === 30 && dbD.marginFrom === 2 && dbD.score === 8 && dbD.rebooked === 50, "dashboard: confirmed revenue against target, margin from closed events, score, re-booked share");
+  ok(dbD.byType.find(t => t.key === "outdoor").revenue === 14000 && dbD.byType.find(t => t.key === "stand").events === 0 && dbD.byClient[0].name === "A" && dbD.byLead.some(l => l.name === "No events lead" && l.revenue === 4000), "dashboard: by type, client and events lead");
   ok("error" in cleanSections([{ kind: "nope" }]) && "error" in cleanSections("x") && cleanSections([{ kind: "prices", options: [{ name: "Good", price: "-5", items: ["a", ""] }] }]).sections[0].options[0].price === null && cleanSections([{ kind: "prices", options: [{ name: "Good", price: "-5", items: ["a", ""] }] }]).sections[0].options[0].items.length === 1, "sections are checked: real kinds only, no negative prices, empty lines dropped");
   ok(proposalGaps(st0).includes("Price every option") && proposalGaps(st0).includes("Write the concept") && proposalGaps(st0.map(x => ({ ...x, status: "done", body: x.kind === "concept" ? "A warm evening" : x.body, options: x.options.map(o => ({ ...o, price: 1000 })) }))).length === 0, "Before it goes lists what's missing, and nothing once it's ready");
   ok(bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 0 }).label === "To book" && bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 1 }).label === "Quote in" && bookingStatus({ status: "to_book", purchaseOrderId: 5, quotes: 2 }).label === "Booked" && bookingStatus({ status: "cancelled", purchaseOrderId: 5, quotes: 0 }).label === "Cancelled", "bookings read like the mock-up: to book, quote in, booked");
@@ -1137,6 +1143,14 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await db.eventContract.delete({ where: { id: wrV.id } });
     await db.eventRating.deleteMany({ where: { eventRecordId: ev.id } });
     await db.eventRecord.update({ where: { id: ev.id }, data: { status: wrOld.status, wrap: null, extrasSent: null, extrasSentAt: null, extrasSentBy: null, closedAt: null, closedBy: null, closeMargin: null, rebookId: null } });
+    // 5.1: dashboard
+    const dbY = (await db.eventRecord.findUnique({ where: { id: ev.id }, select: { liveStart: true } })).liveStart?.getUTCFullYear() ?? 2027;
+    const dbJ = await (await a(`/api/event-records/dashboard?year=${dbY}`)).json();
+    ok(dbJ.year === dbY && dbJ.byType.length === 5 && typeof dbJ.revenue === "number" && Array.isArray(dbJ.byLead), "the dashboard opens for a director");
+    await check("member", "Finance see the dashboard", m4(`/api/event-records/dashboard?year=${dbY}`), 200);
+    await check("freelancer", "crew: no dashboard", f2("/api/event-records/dashboard"), 403);
+    r = await a("/events/dashboard", { headers: { accept: "text/html" } });
+    ok(r.status === 200 && (await r.text()).includes("By events lead"), "the dashboard page shows");
     ph = await (await f2(`/api/crew-app/events/${ev.id}`)).json();
     ok(ph.myIssues[0].status === "action" && ph.myIssues[0].action === "Stewards sent", "…and the reporter sees it on their phone");
     il = await (await a(`/api/event-records/${ev.id}/issues`, { method: "POST", body: JSON.stringify({ text: "Bin full, food court" }) })).json();

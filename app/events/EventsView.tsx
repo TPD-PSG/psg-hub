@@ -23,7 +23,7 @@ export type ListData = {
 
 const day = (v: string | null) => (v ? new Date(v).toLocaleDateString("en-GB", { day: "numeric", timeZone: "Europe/London" }) : "");
 
-export default function EventsView({ initial, canCreate }: { initial: ListData; canCreate: boolean }) {
+export default function EventsView({ initial, canCreate, canDashboard = false }: { initial: ListData; canCreate: boolean; canDashboard?: boolean }) {
   const router = useRouter();
   const [filter, setFilter] = useState<string>("all");
   const [adding, setAdding] = useState(false);
@@ -46,8 +46,10 @@ export default function EventsView({ initial, canCreate }: { initial: ListData; 
           <h1 className="m-0" style={{ fontSize: 28, fontWeight: 800 }}>Events</h1>
           <p className="m-0 text-sm" style={{ color: "var(--nl-text-muted)" }}>Outdoor and festivals, conferences, awards and dinners, exhibition stands, private and charity events</p>
         </div>
+        {!canCreate && canDashboard && <div className="ml-auto"><Button kind="outline" href="/events/dashboard">Dashboard</Button></div>}
         {canCreate && (
           <div className="ml-auto flex flex-wrap gap-2">
+            <Button kind="outline" href="/events/dashboard">Dashboard</Button>
             <Button kind="outline" href="/events/enquiries">Enquiries</Button>
             <Button kind="outline" href="/events/proposals">Proposals</Button>
             <Button kind="outline" href="/events/suppliers">Suppliers</Button>

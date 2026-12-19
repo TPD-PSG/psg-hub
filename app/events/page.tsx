@@ -15,5 +15,5 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
   const y = Number(year) || new Date().getUTCFullYear();
   const data = await serverApi<ListData>(`/api/event-records?year=${y}`);
   if (!data) return <p className="text-sm" style={{ color: "var(--psg-muted)" }}>Events couldn&apos;t load. Refresh to try again.</p>;
-  return <div className="nl-scope"><EventsView initial={data} canCreate={r !== "crew" && r !== "finance"} /></div>;
+  return <div className="nl-scope"><EventsView initial={data} canCreate={r !== "crew" && r !== "finance"} canDashboard={r !== "crew"} /></div>;
 }

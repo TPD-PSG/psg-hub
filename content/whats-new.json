@@ -1,5 +1,14 @@
 [
   {
+    "key": "events-dashboard",
+    "shippedAt": "2026-12-19",
+    "area": "productions",
+    "access": "module:events",
+    "link": "/events/dashboard",
+    "title": "Events dashboard",
+    "summary": "Events › Dashboard shows the year's events revenue against its target, the average margin of closed events, the average client score from the debriefs and how many finished events are re-booked for next year. Below are the same figures by event type, by client and by events lead. Finance and directors see every event; the events team see the events they're on."
+  },
+  {
     "key": "events-wrap-up",
     "shippedAt": "2026-12-19",
     "area": "productions",

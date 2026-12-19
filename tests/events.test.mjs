@@ -7,6 +7,7 @@ import { readInfo, patchPart, publicView, cardRows } from "../lib/eventPublicCor
 import { readCall, readPayment, needsClient, fundTotals, canPay, fundStatement, payLabel, reconciliation, statementCsv } from "../lib/eventFundsCore.ts";
 import { readItem, itemShow, readDecision, readDates, keyDates, clientFund, readAccess } from "../lib/eventClientCore.ts";
 import { stagePaid, dueByBuild, feeWarning } from "../lib/eventFeeWarnCore.ts";
+import { readWrapJson, patchWrap, readRating, budgetRows, margin as wrapMargin, extras as wrapExtras, feeLine, closeBlockers, nextYear } from "../lib/eventWrapCore.ts";
 import { readSponsor, readTrader, readFundraise, paperworkLine, traderFee, sponsorShow, incomeTotals, fundraiseByKind } from "../lib/eventIncomeCore.ts";
 import { cleanTime, cleanRows, cleanChannels, cleanSiteContacts, nowAndNext, typeParts, cleanLineup, cleanCues, cleanArtwork, actRows, typeChase, cleanIssue, issueWhen, issueCounts, breakDue, hoursCheck, workedMinutes, weekOf, hm } from "../lib/eventOnDayCore.ts";
 import { cleanSections, starterSections, sectionChip, proposalGaps, sectionHasContent, cleanBeat, trackingSummary, timeSpent, acceptPayments } from "../lib/eventProposalCore.ts";
@@ -177,6 +178,17 @@ export default () => run("events", async ({ db, users, login, check, results }) 
   const inTot = incomeTotals([{ status: "agreed", value: 2000 }, { status: "paid", value: 1000 }, { status: "talking", value: 9000 }, { status: "lost", value: 500 }], [{ status: "confirmed", fee: 450 }, { status: "applied", fee: 300 }, { status: "paid", fee: 200 }], [{ amount: 300, paid: true }, { amount: 150, paid: false }], 1000);
   ok(inTot.sponsors === 3000 && inTot.sponsorsPaid === 1000 && inTot.traders === 650 && inTot.raised === 450 && inTot.toCollect === 150 && inTot.toTarget === 550, "income totals: agreed sponsors, confirmed traders, raised against the target");
   ok(fundraiseByKind([{ kind: "raffle", amount: 120 }, { kind: "auction", amount: 400 }, { kind: "raffle", amount: 30 }]).map(k => `${k.label}:${k.amount}`).join(",") === "Raffle:150,Auction:400", "fundraising adds up by kind");
+  // Stage 4.5: wrap-up
+  ok("error" in patchWrap(readWrapJson(null), { clientScore: 11 }) && "error" in patchWrap(readWrapJson(null), { photosLink: "javascript:x" }) && patchWrap(readWrapJson("{bad"), { clientScore: "8", wentWell: " Great " }).wentWell === "Great", "the debrief is checked (score 0 to 10, a real link)");
+  ok("error" in readRating({ name: "x", score: 6 }) && "error" in readRating({ name: "", score: 3 }) && "error" in readRating({ name: "x", score: 3.3 }) && readRating({ name: "Crew", kind: "crew", score: 4.5 }).score === 4.5, "ratings are 1 to 5, halves allowed");
+  const wrB0 = budgetRows([{ name: "Staging", allocation: 10000, net: 9500 }, { name: "Power", allocation: 3000, net: 3400 }]);
+  ok(wrB0.rows[1].diff === 400 && wrB0.budget === 13000 && wrB0.actual === 12900, "budget against actual, per department");
+  ok(wrapMargin(20000, 1000, 12900).pct === 38.6 && wrapMargin(null, 0, 500).pct === null, "the margin is the fee plus agreed extras against actual");
+  const wrX0 = wrapExtras([{ id: 1, kind: "variation", status: "signed", amount: 500, title: "A" }, { id: 2, kind: "variation", status: "sent", amount: 900, title: "B" }, { id: 3, kind: "contract", status: "signed", amount: null, title: "C" }, { id: 4, kind: "variation", status: "signed", amount: -100, title: "D" }], [{ id: 1 }]);
+  ok(wrX0.items.length === 2 && wrX0.total === 400 && wrX0.toSend.length === 1 && wrX0.toSend[0].id === 4, "only signed variations are agreed extras; ones already sent aren't sent twice");
+  ok(feeLine([{ amount: 5000, paid: true, paidAt: "2027-05-01" }], "2027-06-07").text === "Paid in full before build" && feeLine([{ amount: 5000, paid: false, paidAt: null }], "2027-06-07").tone === "bad" && feeLine([], null).tone === "warn", "the fee line of the final account");
+  ok(closeBlockers(readWrapJson(null), { toSend: [1] }, "wrap").length === 2 && closeBlockers({ ...readWrapJson(null), clientScore: 9 }, { toSend: [] }, "live").length === 0, "an event closes once it has a client score and its extras are with Finance");
+  ok(nextYear("2027-06-12T00:00:00Z") === "2028-06-10" && new Date(nextYear("2027-06-12")).getUTCDay() === new Date("2027-06-12").getUTCDay(), "re-booking keeps the same weekdays next year");
   ok("error" in cleanSections([{ kind: "nope" }]) && "error" in cleanSections("x") && cleanSections([{ kind: "prices", options: [{ name: "Good", price: "-5", items: ["a", ""] }] }]).sections[0].options[0].price === null && cleanSections([{ kind: "prices", options: [{ name: "Good", price: "-5", items: ["a", ""] }] }]).sections[0].options[0].items.length === 1, "sections are checked: real kinds only, no negative prices, empty lines dropped");
   ok(proposalGaps(st0).includes("Price every option") && proposalGaps(st0).includes("Write the concept") && proposalGaps(st0.map(x => ({ ...x, status: "done", body: x.kind === "concept" ? "A warm evening" : x.body, options: x.options.map(o => ({ ...o, price: 1000 })) }))).length === 0, "Before it goes lists what's missing, and nothing once it's ready");
   ok(bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 0 }).label === "To book" && bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 1 }).label === "Quote in" && bookingStatus({ status: "to_book", purchaseOrderId: 5, quotes: 2 }).label === "Booked" && bookingStatus({ status: "cancelled", purchaseOrderId: 5, quotes: 0 }).label === "Cancelled", "bookings read like the mock-up: to book, quote in, booked");
@@ -235,7 +247,7 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await check("member", "open the event", m2(`/api/event-records/${ev.id}`), 200);
     const sum = await (await m2(`/api/event-records/${ev.id}/summary`)).json();
     const sk = (sum.groups ?? []).flatMap(g => g.sections.map(s => s.key));
-    ok(sk.includes("overview") && sk.includes("budget") && sk.includes("contacts") && sk.includes("funds") && sk.includes("income") && !sk.includes("guests"), "its section menu shows the built sections an events lead sees (Client funds 4.1, Income 4.4)");
+    ok(sk.includes("overview") && sk.includes("budget") && sk.includes("contacts") && sk.includes("funds") && sk.includes("income") && sk.includes("wrap") && !sk.includes("guests"), "its section menu shows the built sections an events lead sees (Client funds 4.1, Income 4.4, Wrap-up 4.5)");
     await check("member", "the event's page", m2(`/events/${ev.id}`), 200);
     await check("member", "All events page", m2("/events"), 200);
 
@@ -1089,6 +1101,42 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await db.eventTrader.deleteMany({ where: { eventRecordId: ev.id } });
     await db.eventFundraise.deleteMany({ where: { eventRecordId: ev.id } });
     await db.eventRecord.update({ where: { id: ev.id }, data: { fundraiseTarget: null } });
+    // 4.5: wrap-up
+    const wrB = `/api/event-records/${ev.id}/wrap`;
+    const wrOld = await db.eventRecord.findUnique({ where: { id: ev.id }, select: { status: true } });
+    await db.eventRecord.update({ where: { id: ev.id }, data: { status: "wrap" } });
+    let wrJ = await (await a(wrB)).json();
+    ok(wrJ.canEdit && wrJ.canClose && wrJ.blockers.some(b => /client score/.test(b)) && wrJ.after.length === 5, "the wrap-up opens with what's still to do");
+    await check("admin", "a client score over 10", a(wrB, { method: "PUT", body: JSON.stringify({ clientScore: 11 }) }), 400);
+    wrJ = await (await a(wrB, { method: "PUT", body: JSON.stringify({ clientScore: 9, wentWell: "Test went well", feedback: "sent", photos: 142 }) })).json();
+    ok(wrJ.wrap.clientScore === 9 && wrJ.after.find(x => x.key === "photos").value === "142 added", "the debrief is filled in");
+    await check("admin", "a rating out of range", a(wrB, { method: "POST", body: JSON.stringify({ rating: { name: "Test Staging", score: 6 } }) }), 400);
+    await a(wrB, { method: "POST", body: JSON.stringify({ rating: { name: "Test Staging", score: 5 } }) });
+    wrJ = await (await a(wrB, { method: "POST", body: JSON.stringify({ rating: { name: "Build crew", kind: "crew", score: 4.5 } }) })).json();
+    wrJ = await (await a(wrB, { method: "POST", body: JSON.stringify({ rating: { name: "Test Staging", score: 3, note: "Late" } }) })).json();
+    ok(wrJ.ratings.length === 2 && wrJ.ratings.find(r => r.name === "Test Staging").score === 3, "ratings: one per supplier, changed not doubled");
+    const wrV = await db.eventContract.create({ data: { eventRecordId: ev.id, kind: "variation", number: 99, title: "Test extra power", body: "x", amount: 750, status: "signed" } });
+    wrJ = await (await a(wrB)).json();
+    ok(wrJ.extras.toSend.length === 1 && wrJ.extras.total === 750 && wrJ.blockers.some(b => /extras/.test(b)), "a signed variation is an agreed extra, to send before closing");
+    await check("admin", "it can't close with extras unsent", a(wrB, { method: "POST", body: JSON.stringify({ action: "close" }) }), 400);
+    await check("member", "Finance send the extras", m4(wrB, { method: "POST", body: JSON.stringify({ action: "extras" }) }), 200);
+    wrJ = await (await a(wrB)).json();
+    ok(wrJ.extras.toSend.length === 0 && wrJ.extrasSentAt && wrJ.blockers.length === 0, "sent extras are marked, and the event is ready to close");
+    await check("admin", "nothing new to send", a(wrB, { method: "POST", body: JSON.stringify({ action: "extras" }) }), 400);
+    await check("freelancer", "crew: not the wrap-up", f2(wrB), 403);
+    wrJ = await (await a(wrB, { method: "POST", body: JSON.stringify({ action: "close" }) })).json();
+    let wrR = await db.eventRecord.findUnique({ where: { id: ev.id }, select: { status: true, closeMargin: true, closedAt: true } });
+    ok(wrJ.status === "closed" && wrR.status === "closed" && wrR.closedAt && wrJ.closeMargin === wrJ.margin.pct, "the event closes with its margin and score");
+    await check("admin", "a closed wrap-up is locked", a(wrB, { method: "PUT", body: JSON.stringify({ wentWell: "x" }) }), 400);
+    await check("admin", "a director opens it again", a(wrB, { method: "POST", body: JSON.stringify({ action: "reopen" }) }), 200);
+    wrJ = await (await a(wrB, { method: "POST", body: JSON.stringify({ action: "rebook" }) })).json();
+    const wrNew = wrJ.rebook && await db.eventRecord.findUnique({ where: { id: wrJ.rebook.id }, select: { id: true, status: true, copiedFromId: true } });
+    if (wrNew) made.push(wrNew.id);
+    ok(wrNew && wrNew.status === "pencilled" && wrNew.copiedFromId === ev.id && wrJ.after.find(x => x.key === "rebook").value === "Dates pencilled", "re-book pencils the same event next year");
+    await check("admin", "only once", a(wrB, { method: "POST", body: JSON.stringify({ action: "rebook" }) }), 400);
+    await db.eventContract.delete({ where: { id: wrV.id } });
+    await db.eventRating.deleteMany({ where: { eventRecordId: ev.id } });
+    await db.eventRecord.update({ where: { id: ev.id }, data: { status: wrOld.status, wrap: null, extrasSent: null, extrasSentAt: null, extrasSentBy: null, closedAt: null, closedBy: null, closeMargin: null, rebookId: null } });
     ph = await (await f2(`/api/crew-app/events/${ev.id}`)).json();
     ok(ph.myIssues[0].status === "action" && ph.myIssues[0].action === "Stewards sent", "…and the reporter sees it on their phone");
     il = await (await a(`/api/event-records/${ev.id}/issues`, { method: "POST", body: JSON.stringify({ text: "Bin full, food court" }) })).json();

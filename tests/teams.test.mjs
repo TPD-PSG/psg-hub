@@ -72,7 +72,7 @@ export default () => run("teams", async ({ db, users, login, anon, results }) =>
     ok(/Microsoft Teams/.test((await (await a("/admin/settings", { headers: { accept: "text/html" } })).text()).replace(/<!-- -->/g, "")), "Hub Settings has the Microsoft Teams section");
 
     // ── Each person's Teams tick ─────────────────────────────────────────────
-    const TEAMS_ON = ["ticket_new", "idea_new", "app_down", "event_proposal_opened", "event_proposal_accepted", "event_client_update", "event_fee_due_build"]; // on by default (8 Dec 2026; app_down 16 Dec: Toby asked for Teams messages when an app goes down; Events proposals 19 Dec: the plan asks for a Teams alert when a client opens one; Events client updates and fee due at the build, stages 4.2–4.3)
+    const TEAMS_ON = ["ticket_new", "idea_new", "app_down", "event_proposal_opened", "event_proposal_accepted", "event_client_update", "event_fee_due_build", "event_wrap_finance"]; // on by default (8 Dec 2026; app_down 16 Dec: Toby asked for Teams messages when an app goes down; Events proposals 19 Dec: the plan asks for a Teams alert when a client opens one; Events client updates and fee due at the build, stages 4.2–4.3)
     const S = "/api/notifications/settings";
     let s = await json(await mm(S));
     ok(s.teams === false && s.teamsLinked === false && s.kinds.every(k => k.teams === TEAMS_ON.includes(k.key)), "everyone starts with Teams off (bar the help desk, roadmap, app-down and events proposal alerts), and not connected");

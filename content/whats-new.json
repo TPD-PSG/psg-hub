@@ -1,5 +1,14 @@
 [
   {
+    "key": "events-wrap-up",
+    "shippedAt": "2026-12-19",
+    "area": "productions",
+    "access": "module:events",
+    "link": "/events",
+    "title": "Events: wrap-up and closing",
+    "summary": "Each event now has a Wrap-up section. It shows budget against actual by department and the margin (the fee plus agreed extras against what it cost), and lets you rate suppliers and crew (a supplier's rating also counts in the supplier register). The final account shows the fee, the agreed extras (signed variations only) and any damage, with a button that sends the extras to Finance to invoice. There's a debrief with the client's score out of 10, what went well, what to change, and accidents and near misses from the site log; and an after-the-event list for feedback, photos, case study and carbon report. One click pencils the same event next year on the same weekdays. Close the event once it has a client score and its extras are with Finance: Finance are told the margin and score."
+  },
+  {
     "key": "events-income",
     "shippedAt": "2026-12-19",
     "area": "productions",

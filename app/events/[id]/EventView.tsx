@@ -30,6 +30,7 @@ import SitesPanel from "./Sites";
 import FundsPanel from "./Funds";
 import ClientViewPanel from "./ClientView";
 import IncomePanel from "./Income";
+import WrapPanel from "./Wrap";
 import SuppliersPanel from "./Suppliers";
 import SafetyPanel from "./Safety";
 import ContractPanel from "./Contract";
@@ -110,6 +111,7 @@ function Inner({ initial, initialProd, groups, canEdit, canSwitchPm, canManageTe
       {section === "funds" && <FundsPanel eventId={event.id} />}
       {section === "clientview" && <ClientViewPanel eventId={event.id} />}
       {section === "income" && <IncomePanel eventId={event.id} />}
+      {section === "wrap" && <WrapPanel eventId={event.id} onStatus={() => void reload()} />}
       {section === "suppliers" && <SuppliersPanel eventId={event.id} />}
       {section === "safety" && <SafetyPanel eventId={event.id} tabProps={tabProps} canEditHs={canEdit && (userRole === "admin" || userRole === "member")} />}
       {section === "contract" && <ContractPanel eventId={event.id} />}

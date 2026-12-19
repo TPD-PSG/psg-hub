@@ -10328,6 +10328,15 @@ model EventRecord {
   clientDates     String?
   // Stage 4.4: a charity event's fundraising target
   fundraiseTarget Float?
+  wrap            String? // JSON debrief and after-the-event list (stage 4.5)
+  extrasSent      String? // JSON [{ id, title, amount }]: agreed extras sent to Finance (stage 4.5)
+  extrasSentAt    DateTime?
+  extrasSentBy    String?
+  closedAt        DateTime?
+  closedBy        String?
+  closeMargin     Float? // the margin when it closed, in %
+  rebookId        Int? // next year's pencilled event
+  ratings         EventRating[]
   eventsLeadId Int? // a User; no relation, so the User model stays as it is
   createdById  Int?
   createdAt    DateTime   @default(now())
@@ -10662,6 +10671,25 @@ model EventFundraise {
   updatedAt     DateTime    @updatedAt
 
   @@index([eventRecordId])
+}
+
+// Events stage 4.5 (19 Dec 2026): supplier and crew ratings at wrap-up. A supplier in the Hub's list also gets a
+// SupplierRating, so the register's average moves.
+model EventRating {
+  id            Int         @id @default(autoincrement())
+  eventRecordId Int
+  eventRecord   EventRecord @relation(fields: [eventRecordId], references: [id], onDelete: Cascade)
+  kind          String      @default("supplier") // supplier | crew
+  supplierId    Int?
+  name          String
+  score         Float // 1 to 5, halves allowed
+  note          String?
+  byUserId      Int
+  byName        String
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([eventRecordId, kind, name])
 }
 
 model EventRunSheet {

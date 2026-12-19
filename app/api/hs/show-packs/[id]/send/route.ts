@@ -41,7 +41,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({ error: "The pack is too big to email from the Hub (over about 2.5 MB). Download it, send it yourself, then record it as sent by hand." }, { status: 413 });
   if (!mailConfigured()) return NextResponse.json({ error: "Email isn't set up on this Hub: download the pack, send it yourself, then record it as sent by hand" }, { status: 503 });
   try {
-    await sendEmail({ to: b.to.trim(), subject: `${show}: H&S pack for ${v.venue.venueName}`, html: messageHtml(message), attachments, replyTo: (await prisma.user.findUnique({ where: { id: me.userId }, select: { email: true } }))?.email ?? undefined });
+    await sendEmail({ keep: { kind: "show-pack" }, to: b.to.trim(), subject: `${show}: H&S pack for ${v.venue.venueName}`, html: messageHtml(message), attachments, replyTo: (await prisma.user.findUnique({ where: { id: me.userId }, select: { email: true } }))?.email ?? undefined });
   } catch {
     return NextResponse.json({ error: "The email didn't go. Try again, or send it yourself and record it as sent by hand." }, { status: 502 });
   }

@@ -27,6 +27,7 @@ import CashFlowTab from "./CashFlowTab";
 import ProjectionsTab from "./ProjectionsTab";
 import InvoiceList from "./InvoiceList";
 import PaymentRunsTab from "./PaymentRunsTab";
+import SentDocumentsTab from "./SentDocumentsTab";
 import PurchaseOrdersTab from "./PurchaseOrdersTab";
 import SelfBillsTab from "./SelfBillsTab";
 import SageExportTab from "./SageExportTab";
@@ -35,7 +36,7 @@ import IntercompanyTab from "./IntercompanyTab";
 import { alertDialog, promptDialog } from "@/components/Dialogs";
 
 // Tabs with their own content (no invoice table, status filter or "+ New" button)
-const OWN_TABS = new Set<FinanceTab>(["summary", "sage-receipts", "todo", "rentals", "pmfees", "recharges", "tws", "prod-spend", "match", "emailed", "owed", "cashflow", "payruns", "selfbills", "sage", "debtors", "creditors", "pos", "intercompany", "recurring", "vat", "bank", "statements-in", "projections", "app-revenue"]);
+const OWN_TABS = new Set<FinanceTab>(["summary", "sage-receipts", "todo", "rentals", "pmfees", "recharges", "tws", "prod-spend", "match", "emailed", "owed", "cashflow", "payruns", "selfbills", "sage", "debtors", "creditors", "pos", "intercompany", "recurring", "vat", "bank", "statements-in", "projections", "app-revenue", "sent"]);
 // The tabs, grouped by which way the money goes, with checking one record against another in
 // Reconciliation (regrouped 13 Dec 2026, Toby). Tab keys (the ?tab= in links) never change.
 const TAB_GROUPS: { label: string; tabs: { key: FinanceTab; label: string; count?: "bank" | "emailed" | "payruns" | "todos" }[] }[] = [
@@ -44,7 +45,7 @@ const TAB_GROUPS: { label: string; tabs: { key: FinanceTab; label: string; count
   { label: "Money out", tabs: [{ key: "purchase", label: "Supplier invoices" }, { key: "emailed", label: "Emailed in", count: "emailed" }, { key: "selfbills", label: "Crew self-bills" }, { key: "payruns", label: "Payment runs", count: "payruns" }, { key: "creditors", label: "Aged creditors" }] },
   { label: "Spending", tabs: [{ key: "pos", label: "Purchase orders" }, { key: "expenses", label: "Expenses" }, { key: "prod-spend", label: "Production expenses" }] },
   { label: "Reconciliation", tabs: [{ key: "bank", label: "Bank (Wise)", count: "bank" }, { key: "statements-in", label: "Supplier statements" }, { key: "sage-receipts", label: "Payments from Sage" }, { key: "match", label: "Match to budgets" }] },
-  { label: "Reports & Sage", tabs: [{ key: "cashflow", label: "Cash flow" }, { key: "projections", label: "Projections" }, { key: "vat", label: "VAT summary" }, { key: "app-revenue", label: "App revenue" }, { key: "intercompany", label: "Inter-company" }, { key: "sage", label: "Sage 50 export" }] },
+  { label: "Reports & Sage", tabs: [{ key: "cashflow", label: "Cash flow" }, { key: "projections", label: "Projections" }, { key: "vat", label: "VAT summary" }, { key: "app-revenue", label: "App revenue" }, { key: "intercompany", label: "Inter-company" }, { key: "sage", label: "Sage 50 export" }, { key: "sent", label: "Sent documents" }] },
 ];
 // A tab the address can ask for (sales, purchase and expenses are the invoice and expense lists)
 const isTab = (t: string | null | undefined): t is FinanceTab => !!t && (t === "sales" || t === "purchase" || t === "expenses" || OWN_TABS.has(t as FinanceTab));
@@ -372,6 +373,7 @@ function FinancePageInner({ initial, viewOnly, startTab, projections }: { initia
       {/* ── MONEY OWED and CASH FLOW (5 Dec 2026) ── */}
       {tab === "owed" && <MoneyOwedTab onChanged={reloadAll} />}
       {tab === "payruns" && <PaymentRunsTab onChanged={reloadAll} />}
+      {tab === "sent" && <SentDocumentsTab />}
       {tab === "pos" && <PurchaseOrdersTab viewOnly={viewOnly} />}
       {tab === "selfbills" && <SelfBillsTab onChanged={reloadAll} />}
       {tab === "sage" && <SageExportTab />}

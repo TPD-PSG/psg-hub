@@ -136,6 +136,7 @@ export async function sendLetter(id: number, me: { userId: number; name: string 
     const replyTo = (await prisma.user.findUnique({ where: { id: me.userId }, select: { email: true } }))?.email ?? undefined;
     try {
       await sendEmail({
+        keep: { kind: "cdm" },
         to: l.partyEmail!, replyTo, fromName: company,
         subject: `${show}: CDM appointment to sign (${CDM_KIND_SHORT[l.kind as CdmKind].toLowerCase()})`,
         html: messageHtml(`Dear ${l.partyContact || l.partyName},\n\n${intro}\n\n${cdmTitle(l.kind as CdmKind)}\n\nRead and sign it here (no login needed):\n${link}\n\nOnce you've signed, ${company} countersigns and we'll email you the signed copy.\n\n${me.name || company}\n${company}`),
@@ -198,6 +199,7 @@ export async function countersign(id: number, me: { userId: number; name: string
       const pdf = buildCdmPdf(pdfShape(signed, l.pack.company.name, l.pack.production.name), await serverLogo());
       const base64 = Buffer.from(pdf.output("arraybuffer")).toString("base64");
       await sendEmail({
+        keep: { kind: "cdm" },
         to: signed.partyEmail, fromName: l.pack.company.name,
         subject: `${l.pack.production.name}: signed CDM appointment`,
         html: messageHtml(`Dear ${signed.partyContact || signed.partyName},\n\nThank you for signing. ${l.pack.company.name} has now countersigned, and the signed ${cdmTitle(signed.kind as CdmKind).toLowerCase()} is attached for your records.\n\n${me.name || l.pack.company.name}\n${l.pack.company.name}`),

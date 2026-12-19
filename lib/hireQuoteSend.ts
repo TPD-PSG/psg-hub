@@ -70,6 +70,7 @@ export function quoteCheck(h: Quote, to: string | null) {
 export async function sendQuote(h: Quote, to: string, message: string | null, sender: { id: number; name: string | null; email: string | null }) {
   const pdf = await quotePdfBytes(h);
   await sendEmail({
+    keep: { kind: "hire-quote", refs: [`hire:${h.id}`], byId: sender.id },
     to, subject: quoteSubject(h), html: quoteEmailHtml(h, message, sender), fromName: sender.name ? `${sender.name} (PSG)` : "PSG Rentals & Crew",
     ...(sender.email ? { replyTo: sender.email } : {}),
     attachments: [{ name: quoteFileName(h), contentType: "application/pdf", base64: pdf.toString("base64") }],

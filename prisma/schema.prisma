@@ -6124,6 +6124,40 @@ model RemittanceCopy {
   @@index([runId])
 }
 
+// 19 Dec 2026 (Toby: "we should probably keep copies of everything we send out"): every email the Hub sends
+// with a document attached (and reminders, storage quotes), kept as it went: who to, subject, the email itself
+// and each attachment. refs: ",invoice:12,client:3," for finding what went about a record. Sign-in emails and
+// tests to staff are never kept.
+model SentDocument {
+  id          Int              @id @default(autoincrement())
+  kind        String
+  refs        String           @default("")
+  subject     String
+  html        String
+  sentTo      String
+  cc          String?
+  fromAddr    String?
+  byId        Int?
+  sentAt      DateTime         @default(now())
+  attachments SentAttachment[]
+
+  @@index([sentAt])
+  @@index([kind, sentAt])
+}
+
+model SentAttachment {
+  id       Int          @id @default(autoincrement())
+  docId    Int
+  doc      SentDocument @relation(fields: [docId], references: [id], onDelete: Cascade)
+  name     String
+  mime     String
+  size     Int
+  fileKey  String?
+  fileData String?
+
+  @@index([docId])
+}
+
 // The Wise file holds full bank account numbers: Finance editors only, and each download is logged
 model WiseFileCopy {
   id        Int        @id @default(autoincrement())

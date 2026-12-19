@@ -103,7 +103,7 @@ export async function sendRemittance(run: Run, g: Group, to: string[], subject: 
   const html = invoiceEmailHtml(textToHtml(body), finance, who.sig.brand, who.sig.legal);
   const mailbox = process.env.FINANCE_INVOICES_MAILBOX?.trim();
   for (const addr of to) {
-    const mail = { to: addr, subject, html, attachments, fromName: `${run.company} accounts` };
+    const mail = { to: addr, subject, html, attachments, fromName: `${run.company} accounts`, keep: test ? (false as const) : { kind: "remittance", refs: [`payrun:${run.id}`], byId } };
     if (mailbox) {
       try { await sendEmail({ ...mail, from: mailbox, ...(finance && finance !== mailbox ? { replyTo: finance } : {}) }); }
       catch { await sendEmail({ ...mail, replyTo: finance ?? mailbox }); }

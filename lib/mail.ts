@@ -32,7 +32,9 @@ export async function graphAppToken(): Promise<string> {
 
 /** Send an email through the Hub's Microsoft 365 app. Normally from the no-reply address; `from` sends as
  *  another mailbox (e.g. finance@, kept in its Sent Items), `replyTo` points replies elsewhere. */
-export async function sendEmail({ to, cc, bcc, subject, html, attachments, from, fromName, replyTo }: { to: string | string[]; cc?: string[]; bcc?: string[]; subject: string; html: string; attachments?: MailAttachment[]; from?: string; fromName?: string; replyTo?: string }) {
+/** `keep` (19 Dec 2026): a copy of what went is kept (lib/sentDocuments.ts) for every email with a document
+ *  attached, and for any tagged with `keep`; `keep: false` never keeps one (tests to staff). */
+export async function sendEmail({ to, cc, bcc, subject, html, attachments, from, fromName, replyTo, keep }: { to: string | string[]; cc?: string[]; bcc?: string[]; subject: string; html: string; attachments?: MailAttachment[]; from?: string; fromName?: string; replyTo?: string; keep?: { kind: string; refs?: string[]; byId?: number | null } | false }) {
   // Several addresses in one email, and copies (12 Dec 2026: invoices CC the PM, BCC finance@)
   const rcpt = (xs: string[] | string | undefined) => (Array.isArray(xs) ? xs : xs ? [xs] : []).filter(Boolean).map(address => ({ emailAddress: { address } }));
   const tenantId = process.env.AZURE_TENANT_ID;
@@ -76,4 +78,10 @@ export async function sendEmail({ to, cc, bcc, subject, html, attachments, from,
     const err = await sendRes.text();
     throw new Error(`Failed to send email via Graph: ${err}`);
   }
+
+  // 3. Keep a copy of what went (19 Dec 2026). Never holds up or breaks a send.
+  try {
+    const S = await import("./sentDocuments");
+    if (S.shouldKeep(keep, attachments)) await S.keepSent({ keep: keep || undefined, to: Array.isArray(to) ? to : [to], cc, from: fromEmail, subject, html, attachments });
+  } catch (e) { console.error("[sent copies]", e instanceof Error ? e.message : e); }
 }

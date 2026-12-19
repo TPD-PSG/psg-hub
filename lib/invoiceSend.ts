@@ -15,9 +15,9 @@ export function addressList(v: unknown, what: string, required: boolean): string
   return list;
 }
 
-export async function sendInvoiceEmail(x: { to: string[]; cc: string[]; subject: string; html: string; attachments: MailAttachment[]; company: string; userId: number }) {
+export async function sendInvoiceEmail(x: { to: string[]; cc: string[]; subject: string; html: string; attachments: MailAttachment[]; company: string; userId: number; refs?: string[] }) {
   const finance = process.env.FINANCE_INVOICES_MAILBOX?.trim();
-  const base = { to: x.to, cc: x.cc, subject: x.subject, html: x.html, attachments: x.attachments, fromName: `${x.company} accounts` };
+  const base = { to: x.to, cc: x.cc, subject: x.subject, html: x.html, attachments: x.attachments, fromName: `${x.company} accounts`, keep: { kind: "invoice", refs: x.refs, byId: x.userId } };
   if (finance) {
     try { await sendEmail({ ...base, from: finance }); return finance; }
     catch { await sendEmail({ ...base, replyTo: finance, bcc: [finance] }); return "the Hub (copy to finance@)"; }

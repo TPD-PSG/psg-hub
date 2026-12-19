@@ -14,7 +14,7 @@ export type Sent = "sent" | "not_sent";
 export async function sendToApplicant(to: string, fromName: string, subject: string, body: string, attachments?: MailAttachment[]): Promise<Sent> {
   if (!mailConfigured() || /\.test$/i.test(to)) return "not_sent";
   try {
-    await sendEmail({ to, from: REC_FROM(), fromName, subject, html: applicantEmailHtml({ brand: brandFor(fromName), company: fromName, origin: hubOrigin(), title: subject, body }), attachments });
+    await sendEmail({ keep: attachments?.length ? { kind: "recruitment" } : undefined, to, from: REC_FROM(), fromName, subject, html: applicantEmailHtml({ brand: brandFor(fromName), company: fromName, origin: hubOrigin(), title: subject, body }), attachments });
     return "sent";
   } catch (e) {
     console.error("[recruitment] email failed", (e as Error)?.message ?? e);

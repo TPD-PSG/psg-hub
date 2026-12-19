@@ -115,7 +115,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 <p>${changed ? "<strong>The production schedule has been updated.</strong> " : ""}Here's version ${version} of the production schedule for <strong>${esc(what)}</strong>${s.venue ? ` at ${esc(s.venue)}` : ""}.</p>
 ${message ? `<p>${esc(message).replace(/\n/g, "<br>")}</p>` : ""}<p>The full schedule is attached.</p><p>Production Solutions Group</p>`;
       try {
-        await sendEmail({ to: r.email, subject, html, attachments: [{ name: filename, contentType: "application/pdf", base64: pdf }] });
+        await sendEmail({ keep: { kind: "schedule" }, to: r.email, subject, html, attachments: [{ name: filename, contentType: "application/pdf", base64: pdf }] });
       } catch (e) {
         failed.push({ name: r.name || r.email, email: r.email, error: e instanceof Error ? e.message.slice(0, 200) : String(e) });
       }

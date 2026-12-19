@@ -64,7 +64,7 @@ export async function sendPack(plan: { id: number; name: string }, pickIds: numb
         <p>Here's the info pack for ${esc(plan.name)}: where to go, the schedule, who's on it${pack.hotels.length ? ", hotels" : ""} and what to bring. It's attached as a PDF and always up to date on your link.</p>
         <p><a href="${link}" style="display:inline-block;background:#1a1d21;color:#fff;padding:12px 20px;text-decoration:none;font-weight:bold">Open your booking</a></p>
         <p style="color:#5f626a;font-size:12px">${esc(pack.company)}. This link is just for you.</p></div>`;
-      try { await sendEmail({ to: email, subject, html, attachments }); emailed = true; } catch (e) { console.error("[crew info pack] email", e instanceof Error ? e.message : e); }
+      try { await sendEmail({ keep: { kind: "crew-pack" }, to: email, subject, html, attachments }); emailed = true; } catch (e) { console.error("[crew info pack] email", e instanceof Error ? e.message : e); }
     }
     const loginId = k.userId ?? k.crew?.userId ?? null;
     if (loginId) await notify([loginId], { title: subject, body: null, link: `/crew-booking/${k.token}`, kind: "crew_booking" }).catch(() => null);

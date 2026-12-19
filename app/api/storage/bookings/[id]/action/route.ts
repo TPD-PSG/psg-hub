@@ -45,7 +45,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         <p>The link shows the full quote and our storage terms, and you can accept it there.</p>
         <p><a href="${link}" style="display:inline-block;background:#000c3b;color:#fff;padding:12px 20px;text-decoration:none;font-weight:bold">See the quote</a></p>
         <p style="color:#5f626a;font-size:12px">Production Solutions Group · Storage</p></div>`;
-      try { await sendEmail({ to, subject: `Storage quote ${b.number}`, html }); emailed = to; } catch (e) { console.error("[storage quote] email", e instanceof Error ? e.message : e); }
+      try { await sendEmail({ keep: { kind: "storage-quote", refs: [`storage:${b.id}`] }, to, subject: `Storage quote ${b.number}`, html }); emailed = to; } catch (e) { console.error("[storage quote] email", e instanceof Error ? e.message : e); }
     }
   } else if (action === "confirm") {
     const clash = await clashesFor(b.spaces.map(s => s.spaceId), { id: b.id, startDate: b.startDate, endDate: b.endDate });

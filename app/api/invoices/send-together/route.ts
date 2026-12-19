@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
   const html = invoiceEmailHtml(textToHtml(body), finance, sig.brand, sig.legal);
   let sentFrom = "the Hub";
   try {
-    sentFrom = await sendInvoiceEmail({ to, cc, subject, html, attachments, company, userId: who.userId });
+    sentFrom = await sendInvoiceEmail({ to, cc, subject, html, attachments, company, userId: who.userId, refs: [...l.rows.map(r => `invoice:${r.id}`), ...new Set(l.rows.filter(r => r.clientId).map(r => `client:${r.clientId}`))] });
   } catch (e) {
     return NextResponse.json({ error: `It didn't send: ${e instanceof Error ? e.message.slice(0, 200) : "email isn't set up"}` }, { status: 502 });
   }

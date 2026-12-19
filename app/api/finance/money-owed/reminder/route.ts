@@ -52,11 +52,11 @@ export async function POST(req: NextRequest) {
   try {
     if (finance) {
       for (const addr of list) {
-        try { await sendEmail({ to: addr, subject, html, from: finance, fromName: `${company} accounts` }); sentFrom = finance; }
-        catch { await sendEmail({ to: addr, subject, html, fromName: `${company} accounts`, replyTo: finance }); }
+        try { await sendEmail({ keep: { kind: "reminder", refs: [String(row.key)], byId: who.userId }, to: addr, subject, html, from: finance, fromName: `${company} accounts` }); sentFrom = finance; }
+        catch { await sendEmail({ keep: { kind: "reminder", refs: [String(row.key)], byId: who.userId }, to: addr, subject, html, fromName: `${company} accounts`, replyTo: finance }); }
       }
     } else {
-      for (const addr of list) await sendEmail({ to: addr, subject, html, fromName: `${company} accounts`, replyTo: me?.email ?? undefined });
+      for (const addr of list) await sendEmail({ keep: { kind: "reminder", refs: [String(row.key)], byId: who.userId }, to: addr, subject, html, fromName: `${company} accounts`, replyTo: me?.email ?? undefined });
     }
   } catch (e) {
     return NextResponse.json({ error: `It didn't send: ${e instanceof Error ? e.message.slice(0, 200) : "email isn't set up"}` }, { status: 502 });

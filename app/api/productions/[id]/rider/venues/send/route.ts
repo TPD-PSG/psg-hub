@@ -125,7 +125,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 ${message ? `<p>${esc(message).replace(/\n/g, "<br>")}</p>` : ""}<p>The rider is attached. You can also read it online, and tell us section by section if anything is a problem:<br><a href="${esc(link)}">${esc(link)}</a></p>
 <p>Production Solutions Group</p>`;
       try {
-        await sendEmail({ to: r.email, subject, html, attachments: [{ name: filename, contentType: "application/pdf", base64: pdf }] });
+        await sendEmail({ keep: { kind: "rider" }, to: r.email, subject, html, attachments: [{ name: filename, contentType: "application/pdf", base64: pdf }] });
       } catch (e) {
         failed.push({ name: r.name || r.email, email: r.email, error: e instanceof Error ? e.message.slice(0, 200) : String(e) });
       }

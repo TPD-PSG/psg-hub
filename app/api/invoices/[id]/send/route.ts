@@ -68,7 +68,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const sig = await signatureFor(inv.entityId); // PSG's or TWS's new signature (18 Dec 2026)
   const html = invoiceEmailHtml(textToHtml(body), finance, sig.brand, sig.legal);
   try {
-    sentFrom = await sendInvoiceEmail({ to, cc, subject, html, attachments, company, userId: who.userId });
+    sentFrom = await sendInvoiceEmail({ to, cc, subject, html, attachments, company, userId: who.userId, refs: [`invoice:${inv.id}`] });
   } catch (e) {
     return NextResponse.json({ error: `It didn't send: ${e instanceof Error ? e.message.slice(0, 200) : "email isn't set up"}` }, { status: 502 });
   }

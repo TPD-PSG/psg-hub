@@ -3,6 +3,7 @@
 // delete; anything else is voided with a reason. The supplier's own file on a typed-in purchase
 // invoice, and the invoice's history (every change, who and when).
 "use client";
+import { SentCopies } from "./SentDocumentsTab";
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { fromGbp } from "@/lib/currencyCore";
 import { fmtDate, fmtMoney as fmt } from "@/lib/format";
@@ -204,6 +205,7 @@ export default function InvoiceDetailPanel({ selectedInv, setSelectedInv, invSta
           {d?.changedSinceSentAt && !d?.bouncedAt && <span className="text-xs font-medium" style={{ color: "#f59e0b" }}>Changed since it was emailed ({fmtDate(d.changedSinceSentAt)}): press Send again so the client has the new one.</span>}
           {d?.bouncedAt && <span className="text-xs font-medium" style={{ color: "#f87171" }}>⚠ The email didn&apos;t arrive ({fmtDate(d.bouncedAt)}). {d.bounceNote} Check the address and press Send again.</span>}
         </div>
+        {inv.sentAt && <SentCopies key={inv.id} refKey={`invoice:${inv.id}`} />}
 
         {isVoid && (
           <div className="rounded-lg border p-3 text-sm" style={{ borderColor: "rgba(156,163,175,0.4)", backgroundColor: "rgba(156,163,175,0.08)" }}>

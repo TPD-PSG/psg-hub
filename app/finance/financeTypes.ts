@@ -80,7 +80,7 @@ export type Production = { id: number; name: string };
 
 export type FinanceInitial = { invoices: Invoice[]; expenses: Expense[]; productions: Production[]; todos: unknown[] } | null;
 
-export type FinanceTab = "sales" | "purchase" | "expenses" | "todo" | "rentals" | "tws" | "prod-spend" | "match" | "emailed" | "owed" | "cashflow" | "payruns" | "selfbills" | "sage" | "debtors" | "creditors" | "pos" | "intercompany" | "recurring" | "vat" | "bank" | "statements-in" | "summary" | "sage-receipts" | "projections" | "pmfees" | "recharges" | "app-revenue";
+export type FinanceTab = "sales" | "purchase" | "expenses" | "todo" | "rentals" | "tws" | "prod-spend" | "match" | "emailed" | "owed" | "cashflow" | "payruns" | "selfbills" | "sage" | "debtors" | "creditors" | "pos" | "intercompany" | "recurring" | "vat" | "bank" | "statements-in" | "summary" | "sage-receipts" | "projections" | "pmfees" | "recharges" | "app-revenue" | "sent";
 
 // Production Expenses (budget spend)
 // The Hub recharge invoice a cost went on (12 Dec 2026); a void one doesn't count

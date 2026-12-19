@@ -72,7 +72,7 @@ export async function sendReport(id: number, opts: { again?: boolean } = {}): Pr
   const attachments = data.kind === "monthly" ? [{ name: `PSG marketing report ${data.start.slice(0, 7)}.pdf`, contentType: "application/pdf", base64: await reportPdfBase64(data) }] : undefined;
   const sent: string[] = [];
   for (const p of people) {
-    try { await sendEmail({ to: p.email!, subject: mail.subject, html: mail.html, attachments }); sent.push(p.name); }
+    try { await sendEmail({ keep: { kind: "marketing-report" }, to: p.email!, subject: mail.subject, html: mail.html, attachments }); sent.push(p.name); }
     catch (e) { console.error("[marketing report email]", e instanceof Error ? e.message : e); }
   }
   if (!sent.length) { if (!opts.again) await prisma.marketingReport.update({ where: { id }, data: { sentAt: null } }); }

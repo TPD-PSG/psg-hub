@@ -103,10 +103,10 @@ export async function POST(req: NextRequest, { params }: Ctx) {
   try {
     for (const addr of to) {
       if (finance) {
-        try { await sendEmail({ to: addr, subject, html, attachments, from: finance, fromName: `${d.from.name} accounts` }); sentFrom = finance; }
-        catch { await sendEmail({ to: addr, subject, html, attachments, fromName: `${d.from.name} accounts`, replyTo: finance }); }
+        try { await sendEmail({ keep: { kind: "statement", refs: [`client:${d.client.id}`], byId: who.userId }, to: addr, subject, html, attachments, from: finance, fromName: `${d.from.name} accounts` }); sentFrom = finance; }
+        catch { await sendEmail({ keep: { kind: "statement", refs: [`client:${d.client.id}`], byId: who.userId }, to: addr, subject, html, attachments, fromName: `${d.from.name} accounts`, replyTo: finance }); }
       } else {
-        await sendEmail({ to: addr, subject, html, attachments, fromName: `${d.from.name} accounts`, replyTo: me?.email ?? undefined });
+        await sendEmail({ keep: { kind: "statement", refs: [`client:${d.client.id}`], byId: who.userId }, to: addr, subject, html, attachments, fromName: `${d.from.name} accounts`, replyTo: me?.email ?? undefined });
       }
     }
   } catch (e) {

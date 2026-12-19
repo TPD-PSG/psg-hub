@@ -66,7 +66,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 <p>Your call: <strong>${esc(r.callTime || "see the attached sheet")}</strong></p>
 <p>The full sheet is attached.</p><p>Production Solutions Group</p>`;
     try {
-      await sendEmail({ to: r.email!, subject, html, attachments: [{ name: filename, contentType: "application/pdf", base64: pdf }] });
+      await sendEmail({ keep: { kind: "call-sheet" }, to: r.email!, subject, html, attachments: [{ name: filename, contentType: "application/pdf", base64: pdf }] });
     } catch (e) {
       failed.push({ name: r.name, email: r.email!, error: e instanceof Error ? e.message.slice(0, 200) : String(e) });
     }

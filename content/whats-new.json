@@ -1,5 +1,14 @@
 [
  {
+  "key": "events-management-fee",
+  "shippedAt": "2026-12-19T18:00:00Z",
+  "area": "productions",
+  "access": "module:events",
+  "link": "/events",
+  "title": "Events: the event management fee",
+  "summary": "Each event's Overview now has a Fee invoices box. The events lead, a director or Finance sets the fee for the deal: a set fee over agreed payments (Split in two makes one on booking and one before the build), or a weekly fee invoiced every few weeks, in advance or for the weeks worked. Finance raise each payment from Finance › Production Management, where they're listed next to PM fees, marked Event management and coded 4002. A weekly fee's invoices are made as they fall due. Once PSG manage the production, its PM fee shows on the event too, as its own line."
+ },
+ {
   "key": "phone-app-assets-rounds",
   "shippedAt": "2026-12-19T15:10:00Z",
   "area": "hub",

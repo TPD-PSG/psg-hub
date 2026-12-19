@@ -19,7 +19,7 @@ async function read(productionId: number, canEdit: boolean) {
     where: { id: productionId },
     select: {
       pmFee: true, retainerWeekly: true, pmContractName: true, pmContractAt: true,
-      feeStages: { orderBy: { sortOrder: "asc" }, include: { invoice: { select: { id: true, number: true, status: true, voidedAt: true, sentAt: true, paidAt: true } } } },
+      feeStages: { where: { kind: "pm" }, orderBy: { sortOrder: "asc" }, include: { invoice: { select: { id: true, number: true, status: true, voidedAt: true, sentAt: true, paidAt: true } } } },
       fromOpportunity: { select: { id: true, title: true } },
       keyDates: { select: { type: true, startDate: true } },
     },
@@ -58,7 +58,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   const productionId = Number((await params).id);
   const who = await requireFinanceEditor();
   if ("error" in who) return NextResponse.json({ error: "Only Finance set up PM fees and retainers" }, { status: 403 });
-  const prod = await prisma.production.findUnique({ where: { id: productionId }, select: { entityId: true, keyDates: { select: { type: true, startDate: true } }, feeStages: { include: { invoice: { select: { number: true, status: true, voidedAt: true } } } } } });
+  const prod = await prisma.production.findUnique({ where: { id: productionId }, select: { entityId: true, keyDates: { select: { type: true, startDate: true } }, feeStages: { where: { kind: "pm" }, include: { invoice: { select: { number: true, status: true, voidedAt: true } } } } } });
   if (!prod || !inScope(who.limit, prod.entityId)) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const body = await req.json().catch(() => ({}));
   const num = (v: unknown) => (v === "" || v == null ? null : Number(v));
@@ -89,7 +89,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   const keepIds = parsed.stages.map(s => s.id).filter((id): id is number => !!id && own.has(id));
   await prisma.$transaction(async tx => {
     await tx.production.update({ where: { id: productionId }, data: { pmFee, retainerWeekly: retainerWeekly || null } });
-    await tx.feeStage.deleteMany({ where: { productionId, id: { notIn: keepIds } } });
+    await tx.feeStage.deleteMany({ where: { productionId, kind: "pm", id: { notIn: keepIds } } }); // event management payments are the event's (stage 1.3)
     for (const [i, s] of parsed.stages.entries()) {
       const due = stageDue(s, prod.keyDates);
       if (s.id && own.has(s.id) && invoiced.some(x => x.id === s.id)) { await tx.feeStage.update({ where: { id: s.id }, data: { sortOrder: i, label: s.label } }); continue; }

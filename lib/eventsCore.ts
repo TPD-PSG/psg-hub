@@ -258,3 +258,44 @@ export function eventDays(build: string | Date | null | undefined, liveStart: st
   }
   return out;
 }
+
+// ── Event management fee (stage 1.3) ──
+// Set per deal (mock-up): a set fee over agreed payments, or a weekly fee invoiced every few weeks, in advance
+// or for the weeks worked. Either way the payments are FeeStage rows of kind "event", which Finance invoices
+// from Finance › Production Management next to PM fees (Toby, 19 Dec), coded 4002 Event management.
+export const EVENT_FEE_NOMINAL = "4002";
+export const FEE_TYPES = { set: "Set fee", weekly: "Weekly fee" } as const;
+export type FeeType = keyof typeof FEE_TYPES;
+export type FeePayment = { label: string; amount: number; dueDate: string | null };
+
+const isoDay = (v: string | Date | null | undefined) => (v ? new Date(v).toISOString().slice(0, 10) : null);
+const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const dm = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
+/** A set fee's starting payments: half on booking, half before the build (whole pounds, rounding on the last). */
+export function splitEventFee(total: number, today: string, build: string | Date | null | undefined): FeePayment[] {
+  const first = Math.round(total / 2);
+  return [
+    { label: "On booking", amount: first, dueDate: today },
+    { label: "Before build", amount: Math.round(total) - first, dueDate: isoDay(build) ? addDays(isoDay(build)!, -14) : null },
+  ];
+}
+
+/**
+ * A weekly fee's invoices: every `every` weeks from `from` to `to`, each for the weeks in it (a part week counts
+ * as a week), due at the start of its weeks when invoiced in advance, else at the end. At most 52.
+ */
+export function weeklyFeePayments(weekly: number, every: number, inAdvance: boolean, from: string | Date | null | undefined, to: string | Date | null | undefined): FeePayment[] {
+  const f = isoDay(from), t = isoDay(to);
+  if (!f || !t || t < f || !(weekly > 0) || !(every >= 1)) return [];
+  const out: FeePayment[] = [];
+  let n = 1;
+  for (let start = f; start <= t && out.length < 52; start = addDays(start, every * 7)) {
+    const endFull = addDays(start, every * 7 - 1), end = endFull < t ? endFull : t;
+    const days = Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000) + 1;
+    const weeks = Math.ceil(days / 7);
+    out.push({ label: `${weeks === 1 ? `Week ${n}` : `Weeks ${n}–${n + weeks - 1}`} (${dm(start)} – ${dm(end)})`, amount: Math.round(weekly * weeks * 100) / 100, dueDate: inAdvance ? start : end });
+    n += weeks;
+  }
+  return out;
+}

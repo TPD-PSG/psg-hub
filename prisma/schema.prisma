@@ -1084,6 +1084,9 @@ model FeeStage {
   // minus days; dueDate follows it, or is the date Finance typed while the production has none
   milestone    String?
   offsetDays   Int        @default(0)
+  // Events stage 1.3 (19 Dec 2026): pm = the production management fee; event = an event management fee
+  // payment (Toby: shown next to PM fees, labelled "Event management", coded 4002)
+  kind         String     @default("pm")
   // The sales invoice made for it: invoiced and paid then come from the invoice
   invoiceId    Int?            @unique
   invoice      CompanyInvoice? @relation("FeeStageInvoice", fields: [invoiceId], references: [id], onDelete: SetNull)
@@ -10218,6 +10221,15 @@ model EventRecord {
   pmOnAt       DateTime?
   sections     String? // JSON { section: true | false }: this event's changes to its type's sections
   teamRoles    String? // JSON [{ role, userId?, name?, status, needed? }]: the Overview's Team box (stage 1.2)
+  // Event management fee (stage 1.3), set per deal: a set fee over agreed payments (FeeStage kind "event"),
+  // or a weekly fee invoiced every few weeks, in advance or for weeks worked, from feeFrom to feeTo
+  feeType      String? // set | weekly
+  fee          Float? // the set fee in all
+  feeWeekly    Float?
+  feeEvery     Int? // invoiced every N weeks
+  feeInAdvance Boolean   @default(true)
+  feeFrom      DateTime?
+  feeTo        DateTime?
   eventsLeadId Int? // a User; no relation, so the User model stays as it is
   createdById  Int?
   createdAt    DateTime   @default(now())

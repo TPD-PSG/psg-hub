@@ -6,11 +6,15 @@ import { prisma } from "@/lib/prisma";
 import { saveLines } from "@/lib/salesInvoices";
 import { logInvoice } from "@/lib/invoiceHistory";
 import { londonToday } from "@/lib/today";
+import { EVENT_FEE_NOMINAL } from "@/lib/eventsCore";
 import { milestoneLabel, monthName, monthsName, playingDays, retainerLine, retainerMonths, retainerWeeks, stageDue, weekVenue, type RunInfo } from "@/lib/pmBillingCore";
 
 export const FEE_NOMINAL = "4000", RETAINER_NOMINAL = "4001"; // Production Management · Retainer Production Management
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const atNoon = (s: string) => new Date(`${s}T12:00:00Z`);
+
+/** What a fee stage is for, on its invoice: the PM fee, or an event management payment (events stage 1.3). */
+const what = (kind: string) => (kind === "event" ? "event management fee" : "production management fee");
 
 /** A stage's own invoice counts while it isn't void. */
 const live = (i: { status: string; voidedAt?: Date | null } | null | undefined) => !!i && i.status !== "void" && !i.voidedAt;
@@ -60,16 +64,20 @@ export async function pmBillingList(opts: { entityIds?: number[] | null } = {}) 
     select: {
       id: true, name: true, entityId: true, pmFee: true, retainerWeekly: true,
       entity: { select: { name: true } }, bdClient: { select: { id: true, name: true } },
-      feeStages: { orderBy: { sortOrder: "asc" }, select: { id: true, label: true, amount: true, dueDate: true, milestone: true, offsetDays: true, invoicedAt: true, paidAt: true, invoice: { select: { id: true, number: true, status: true, voidedAt: true, sentAt: true } } } },
+      eventRecord: { select: { id: true, feeType: true, fee: true, feeWeekly: true, feeEvery: true } }, // events stage 1.3: event management payments
+      feeStages: { orderBy: { sortOrder: "asc" }, select: { id: true, kind: true, label: true, amount: true, dueDate: true, milestone: true, offsetDays: true, invoicedAt: true, paidAt: true, invoice: { select: { id: true, number: true, status: true, voidedAt: true, sentAt: true } } } },
       ...RUN,
       retainerWeeks: { select: { weekStart: true, charge: true } },
       retainerBills: { select: { month: true, invoice: { select: { id: true, number: true, status: true, voidedAt: true } } } },
     },
     orderBy: { name: "asc" },
   });
+  // A weekly event management fee is raised as it falls due (events stage 1.3): invoices due more than two
+  // weeks ahead are "later", left out of Make the invoices
+  const soon = new Date(Date.parse(`${today}T12:00:00Z`) + 14 * 86_400_000).toISOString().slice(0, 10);
   return prods.map(p => {
     const stages = p.feeStages.map(s => ({
-      id: s.id, label: s.label, amount: s.amount, due: s.dueDate ? s.dueDate.toISOString().slice(0, 10) : null, milestone: s.milestone, milestoneLabel: milestoneLabel(s.milestone), offsetDays: s.offsetDays,
+      id: s.id, kind: s.kind, later: s.kind === "event" && p.eventRecord?.feeType === "weekly" && !!s.dueDate && s.dueDate.toISOString().slice(0, 10) > soon, label: s.label, amount: s.amount, due: s.dueDate ? s.dueDate.toISOString().slice(0, 10) : null, milestone: s.milestone, milestoneLabel: milestoneLabel(s.milestone), offsetDays: s.offsetDays,
       invoice: live(s.invoice) ? s.invoice : null,
       // Marked invoiced by hand before this (12 Dec 2026): counts as done
       byHand: !live(s.invoice) && !!s.invoicedAt, paidAt: s.paidAt,
@@ -78,7 +86,7 @@ export async function pmBillingList(opts: { entityIds?: number[] | null } = {}) 
     const billed = p.retainerBills.filter(b => live(b.invoice));
     const months = p.retainerWeekly ? retainerMonths(weeks, billed.map(b => b.month), today).map(m => ({ ...m, label: monthName(m.month), amount: r2(m.weeks.filter(w => w.charge).length * p.retainerWeekly!) })) : [];
     return {
-      id: p.id, name: p.name, client: p.bdClient, entity: p.entity?.name ?? null, pmFee: p.pmFee, retainerWeekly: p.retainerWeekly,
+      id: p.id, name: p.name, client: p.bdClient, entity: p.entity?.name ?? null, pmFee: p.pmFee, retainerWeekly: p.retainerWeekly, event: p.eventRecord,
       stages, toInvoice: stages.filter(s => !s.invoice && !s.byHand).length,
       months, billed: billed.map(b => ({ month: b.month, label: monthName(b.month), invoice: b.invoice })),
       upcomingWeeks: weeks.filter(w => w.start.slice(0, 7) > today.slice(0, 7)).length,
@@ -108,16 +116,17 @@ export async function makeStageInvoices(productionId: number, userId: number | n
     const inv = await prisma.companyInvoice.create({
       data: {
         type: "sales", status: "draft", party: s.client.billingName || s.client.name, clientId: s.client.id, entityId: s.p.entityId,
-        production: s.p.name, productionId: s.p.id, description: `${s.p.name}: production management fee, ${st.label}`,
-        dueDate: st.dueDate, forWhat: `PM fee ${st.label}: ${s.p.name}`,
+        production: s.p.name, productionId: s.p.id, description: `${s.p.name}: ${what(st.kind)}, ${st.label}`,
+        dueDate: st.dueDate, forWhat: `${st.kind === "event" ? "Event management fee" : "PM fee"} ${st.label}: ${s.p.name}`,
       },
       select: { id: true },
     });
     // One each: if someone else made it a moment ago, this one goes
     const linked = await prisma.feeStage.updateMany({ where: { id: st.id, OR: [{ invoiceId: null }, { invoice: { OR: [{ status: "void" }, { voidedAt: { not: null } }] } }] }, data: { invoiceId: inv.id } });
     if (!linked.count) { await prisma.companyInvoice.delete({ where: { id: inv.id } }); continue; }
-    await saveLines(inv.id, [{ description: `${s.p.name}\nProduction management fee: ${st.label}`, quantity: 1, unitPrice: r2(st.amount), vatRate: 20, nominalCode: FEE_NOMINAL }]);
-    await logInvoice(inv.id, "created", userId, { detail: `Draft made from ${s.p.name}'s PM fee stage "${st.label}"` });
+    const w = what(st.kind);
+    await saveLines(inv.id, [{ description: `${s.p.name}\n${w[0].toUpperCase()}${w.slice(1)}: ${st.label}`, quantity: 1, unitPrice: r2(st.amount), vatRate: 20, nominalCode: st.kind === "event" ? EVENT_FEE_NOMINAL : FEE_NOMINAL }]);
+    await logInvoice(inv.id, "created", userId, { detail: `Draft made from ${s.p.name}'s ${st.kind === "event" ? "event management payment" : "PM fee stage"} "${st.label}"` });
     made++;
   }
   return { made };

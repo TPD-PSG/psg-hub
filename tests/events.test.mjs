@@ -1,5 +1,5 @@
 import { run } from "./lib.mjs";
-import { eventsRoleOf, visibleGroups, sectionOn, hiddenProdSections, eventNumber, datesLine, shortDates, eventDays, cleanTeamRoles, teamRowStatus } from "../lib/eventsCore.ts";
+import { eventsRoleOf, visibleGroups, sectionOn, hiddenProdSections, eventNumber, datesLine, shortDates, eventDays, cleanTeamRoles, teamRowStatus, splitEventFee, weeklyFeePayments } from "../lib/eventsCore.ts";
 
 // Events (build plan, 18 Dec 2026). Stage 1.1: who gets Events and which events, New event, the list, an
 // event's page and sections, its production kept out of Productions, and the events roles on the shared
@@ -15,6 +15,13 @@ export default () => run("events", async ({ db, users, login, check, results }) 
   const wk = eventDays("2027-06-07", "2027-06-11", "2027-06-13", "2027-06-15");
   ok(wk.length === 9 && wk[0].phase === "Build" && wk[4].phase === "Live" && wk[6].phase === "Live" && wk[7].phase === "De-rig", "the week strip runs build, live, de-rig");
   ok(eventDays(null, null, null, null).length === 0, "no dates, no week strip");
+  // Stage 1.3: the event management fee
+  const sp = splitEventFee(10001, "2027-01-04", "2027-06-07");
+  ok(sp.length === 2 && sp[0].amount + sp[1].amount === 10001 && sp[0].dueDate === "2027-01-04" && sp[1].dueDate === "2027-05-24", "a set fee splits in two: on booking, and two weeks before the build");
+  const wf = weeklyFeePayments(1000, 2, true, "2027-01-04", "2027-02-07");
+  ok(wf.length === 3 && wf[0].amount === 2000 && wf[0].dueDate === "2027-01-04" && wf[2].amount === 1000 && wf[2].label.startsWith("Week 5"), "a weekly fee: an invoice every 2 weeks, in advance, a part week counted as a week");
+  ok(weeklyFeePayments(1000, 2, false, "2027-01-04", "2027-01-17")[0].dueDate === "2027-01-17", "…or for weeks worked, due at the end");
+  ok(weeklyFeePayments(0, 2, true, "2027-01-04", "2027-02-07").length === 0, "no weekly amount, no invoices");
   const tr = cleanTeamRoles([{ role: "Crew (build)", needed: 16, booked: 12 }, { role: "Site manager", name: "Sam", status: "set" }, { role: "Crew (de-rig)", needed: "" }]);
   ok("data" in tr && teamRowStatus(tr.data[0]).status === "4 to book" && teamRowStatus(tr.data[0]).who === "12 of 16" && teamRowStatus(tr.data[1]).status === "Set" && tr.data[2].needed === null, "Team box: crew numbers, named people, a blank crew row stays a numbers row");
   ok("error" in cleanTeamRoles([{ role: "" }]) && "error" in cleanTeamRoles([{ role: "Crew", needed: -1 }]), "Team box: a row with no role, or a negative number, is refused");
@@ -105,6 +112,49 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     const back = await db.production.findUnique({ where: { id: rec.productionId }, select: { eventOnly: true } });
     ok(r.status === 200 && back.eventOnly === true && (await db.eventRecord.count({ where: { id: ev.id } })) === 1, "unticking takes it out of Productions again; nothing is deleted");
 
+    // ── Stage 1.3: event management fee ───────────────────────────────────────
+    r = await m2(`/api/event-records/${ev.id}/fee`);
+    let fee = await r.json();
+    ok(r.status === 200 && fee.feeType === null && fee.canEdit === true && fee.stages.length === 0, "the fee starts unset, and the events lead can set it");
+    await check("member", "payments that don't add up to the fee are refused", m2(`/api/event-records/${ev.id}/fee`, { method: "PUT", body: JSON.stringify({ feeType: "set", fee: 10000, stages: [{ label: "On booking", amount: 4000, dueDate: "2027-01-04" }] }) }), 400);
+    r = await m2(`/api/event-records/${ev.id}/fee`, { method: "PUT", body: JSON.stringify({ feeType: "set", fee: 10000, stages: [{ label: "On booking", amount: 5000, dueDate: "2027-01-04" }, { label: "Before build", amount: 5000, dueDate: "2027-05-24" }] }) });
+    fee = await r.json();
+    ok(r.status === 200 && fee.feeType === "set" && fee.stages.length === 2, "a set fee in two payments is saved");
+    const evStages = await db.feeStage.findMany({ where: { productionId: rec.productionId } });
+    ok(evStages.length === 2 && evStages.every(x => x.kind === "event"), "the payments are event management fee stages on its production");
+    // The PM fee (Finance) keeps to its own stages
+    r = await a(`/api/productions/${rec.productionId}/fee`, { method: "PUT", body: JSON.stringify({ pmFee: 3000, stages: [{ label: "Deposit", amount: 3000, dueDate: "2027-02-01" }] }) });
+    const pmFee = await r.json();
+    const afterPm = await db.feeStage.findMany({ where: { productionId: rec.productionId } });
+    ok(r.status === 200 && pmFee.stages.length === 1 && afterPm.filter(x => x.kind === "event").length === 2 && afterPm.filter(x => x.kind === "pm").length === 1, "saving the PM fee leaves the event management payments alone");
+    // Finance › Production Management lists them and makes the invoices, coded 4002
+    const client = await db.client.findFirst({ select: { id: true } });
+    await db.production.update({ where: { id: rec.productionId }, data: { bdClientId: client.id } });
+    r = await a("/api/finance/pm-billing");
+    const bill = (await r.json()).shows?.find(x => x.id === rec.productionId);
+    ok(r.status === 200 && bill?.event?.id === ev.id && bill.stages.filter(x => x.kind === "event").length === 2, "Finance › Production Management lists the event's payments, marked as an event");
+    r = await a("/api/finance/pm-billing", { method: "POST", body: JSON.stringify({ action: "stages", productionId: rec.productionId, stageIds: evStages.map(x => x.id) }) });
+    const inv = await db.companyInvoice.findFirst({ where: { productionId: rec.productionId, description: { contains: "event management fee" } }, include: { lines: true } });
+    ok(r.status === 200 && (await r.json()).made === 2 && inv?.lines?.[0]?.nominalCode === "4002", "Make the invoices: drafts for the event management payments, coded 4002 Event management");
+    await check("member", "a payment on an invoice can't be changed here", m2(`/api/event-records/${ev.id}/fee`, { method: "PUT", body: JSON.stringify({ feeType: "set", fee: 10000, stages: [{ id: evStages[0].id, label: "On booking", amount: 6000, dueDate: "2027-01-04" }, { id: evStages[1].id, label: "Before build", amount: 4000, dueDate: "2027-05-24" }] }) }), 400);
+    await check("member", "…nor the fee cleared", m2(`/api/event-records/${ev.id}/fee`, { method: "PUT", body: JSON.stringify({ feeType: null }) }), 400);
+    await m2(`/api/event-records/${ev.id}/pm`, { method: "PUT", body: JSON.stringify({ on: true }) });
+    r = await m2(`/api/event-records/${ev.id}/fee`);
+    fee = await r.json();
+    ok(fee.stages.every(x => x.invoice) && fee.pm?.fee === 3000 && fee.pm.toInvoice === 3000, "the event shows its raised payments, and the PM fee card (fee, paid, to invoice)");
+    await m2(`/api/event-records/${ev.id}/pm`, { method: "PUT", body: JSON.stringify({ on: false }) });
+    // A weekly fee: payments worked out from the weeks; those beyond the next two weeks wait
+    const ev2 = (await (await m2("/api/event-records", { method: "POST", body: JSON.stringify({ name: "Test weekly fee event", eventType: "conference" }) })).json()).id;
+    if (ev2) made.push(ev2);
+    const startW = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10), endW = new Date(Date.now() + 70 * 86_400_000).toISOString().slice(0, 10);
+    r = await m2(`/api/event-records/${ev2}/fee`, { method: "PUT", body: JSON.stringify({ feeType: "weekly", feeWeekly: 800, feeEvery: 2, feeInAdvance: true, feeFrom: startW, feeTo: endW }) });
+    const wk2 = await r.json();
+    ok(r.status === 200 && wk2.stages.length === 6 && wk2.stages[0].amount === 1600, "a weekly fee saves an invoice every 2 weeks");
+    const rec2 = await db.eventRecord.findUnique({ where: { id: ev2 }, select: { productionId: true } });
+    const bill2 = (await (await a("/api/finance/pm-billing")).json()).shows?.find(x => x.id === rec2.productionId);
+    ok(bill2 && bill2.stages.filter(x => x.later).length === 4 && !bill2.stages[0].later && !bill2.stages[1].later, "Finance: only the weekly fee invoices due in the next two weeks are ready to make");
+    await check("member", "a weekly fee with no weeks is refused", m2(`/api/event-records/${ev.id}/fee`, { method: "PUT", body: JSON.stringify({ feeType: "weekly", feeWeekly: 1000, feeEvery: 2 }) }), 400);
+
     // ── Other roles ────────────────────────────────────────────────────────────
     await check("admin", "a director sees every event", a(`/api/event-records/${ev.id}`), 200);
     await setPerms(member, { modules: ["productions", "events"], allProductions: false, eventsRole: "pm" });
@@ -135,6 +185,7 @@ export default () => run("events", async ({ db, users, login, check, results }) 
   } finally {
     for (const id of made) {
       const e = await db.eventRecord.findUnique({ where: { id }, select: { productionId: true } });
+      if (e) await db.companyInvoice.deleteMany({ where: { productionId: e.productionId } }).catch(() => {});
       if (e) await db.production.delete({ where: { id: e.productionId } }).catch(() => {});
     }
   }

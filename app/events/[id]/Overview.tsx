@@ -10,6 +10,7 @@ import { alertDialog } from "@/components/Dialogs";
 import { clientTypeLabel, typeLabel, teamRowStatus, TEAM_STATUSES, type TeamRole, type TeamStatus } from "@/lib/eventsCore";
 import { money, inputStyle } from "../eventUi";
 import type { EventData } from "./EventView";
+import FeePanel from "./FeePanel";
 
 type Clash = { label: string; from: string; to: string; days: number; pending?: boolean };
 type OverviewData = {
@@ -150,6 +151,8 @@ export default function Overview({ event, canEdit, canSwitchPm, onChange }: { ev
           </table>
           {canEdit && <div className="mt-3"><Button kind="outline" onClick={() => setEditTeam(true)}>Edit team</Button></div>}
         </Panel>
+
+        <FeePanel eventId={event.id} />
       </div>
 
       {editTeam && <EditTeam event={event} onClose={() => setEditTeam(false)} onSaved={e => { onChange(e); setEditTeam(false); }} />}

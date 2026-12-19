@@ -39,7 +39,8 @@ export function useEventLists(): Lists {
 }
 
 const label: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 4, fontSize: 13, fontWeight: 600 };
-const input: React.CSSProperties = { minHeight: 40, padding: "0 10px", background: "var(--nl-panel)", color: "var(--nl-text)", border: "1px solid var(--nl-border)", font: "500 14px var(--nl-font)" };
+export const inputStyle: React.CSSProperties = { minHeight: 40, padding: "0 10px", background: "var(--nl-panel)", color: "var(--nl-text)", border: "1px solid var(--nl-border)", font: "500 14px var(--nl-font)" };
+const input = inputStyle;
 
 function F({ text, children, wide = false }: { text: string; children: React.ReactNode; wide?: boolean }) {
   return <label style={{ ...label, gridColumn: wide ? "1 / -1" : undefined }}><span>{text}</span>{children}</label>;

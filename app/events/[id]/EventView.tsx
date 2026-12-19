@@ -7,10 +7,10 @@ import { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import Image from "next/image";
-import { Avatar, Button, Panel } from "@/components/nl";
+import { Avatar, Button } from "@/components/nl";
 import { Modal } from "@/components/Modal";
 import { alertDialog } from "@/components/Dialogs";
-import { typeLabel, datesLine, clientTypeLabel } from "@/lib/eventsCore";
+import { typeLabel, datesLine } from "@/lib/eventsCore";
 import type { Production, TabProps } from "@/app/productions/[id]/shared";
 import ScheduleTab from "@/app/productions/[id]/tabs/Schedule";
 import AdvancingTab from "@/app/productions/[id]/tabs/Advancing";
@@ -22,14 +22,16 @@ import BudgetTab from "@/app/productions/[id]/tabs/Budget";
 import HaulageTab from "@/app/productions/[id]/tabs/Haulage";
 import DocumentsTab from "@/app/productions/[id]/tabs/Documents";
 import LinksTab from "@/app/productions/[id]/tabs/Links";
-import { EventFields, StatusChip, eventBody, money, useEventLists, type EventForm } from "../eventUi";
+import { EventFields, StatusChip, eventBody, useEventLists, type EventForm } from "../eventUi";
+import OverviewPanel from "./Overview";
+import type { TeamRole } from "@/lib/eventsCore";
 
 export type EventData = {
   id: number; number: string | null; productionId: number; eventType: string; status: string; clientType: string | null; bookedVia: string | null;
   contactName: string | null; liveStart: string | null; liveEnd: string | null; capacity: number | null; value: number | null; marginTarget: number | null;
-  template: string | null; pmManaged: boolean; sections: Record<string, boolean>; eventsLeadId: number | null; eventsLead: { id: number; name: string } | null;
+  template: string | null; pmManaged: boolean; pmOnAt: string | null; sections: Record<string, boolean>; teamRoles: TeamRole[]; eventsLeadId: number | null; eventsLead: { id: number; name: string } | null;
   production: {
-    id: number; name: string; logoUrl: string | null; color: string | null; venue: string | null; startDate: string | null; endDate: string | null;
+    id: number; name: string; logoUrl: string | null; color: string | null; venue: string | null; startDate: string | null; endDate: string | null; productionManager: string | null; pmFee: number | null;
     venueRef: { id: number; name: string; city: string | null } | null; bdClient: { id: number; name: string } | null; team: { user: { id: number; name: string } }[];
   };
 };
@@ -46,7 +48,7 @@ const toForm = (e: EventData): EventForm => ({
 /** "[Park], [Town]" */
 export const placeOf = (e: EventData) => (e.production.venueRef ? [e.production.venueRef.name, e.production.venueRef.city].filter(Boolean).join(", ") : e.production.venue);
 
-function Inner({ initial, initialProd, groups, canEdit, canManageTeam }: { initial: EventData; initialProd: Production; groups: Groups; canEdit: boolean; canManageTeam: boolean }) {
+function Inner({ initial, initialProd, groups, canEdit, canSwitchPm, canManageTeam }: { initial: EventData; initialProd: Production; groups: Groups; canEdit: boolean; canSwitchPm: boolean; canManageTeam: boolean }) {
   const params = useSearchParams();
   const { data: session } = useSession();
   const userRole = (session?.user as { role?: string } | undefined)?.role ?? "member";
@@ -91,7 +93,7 @@ function Inner({ initial, initialProd, groups, canEdit, canManageTeam }: { initi
         {canEdit && <div className="ml-auto flex gap-2"><Button kind="outline" onClick={() => setEditing(true)}>Edit</Button></div>}
       </header>
 
-      {section === "overview" && <Overview event={event} />}
+      {section === "overview" && <OverviewPanel event={event} canEdit={canEdit} canSwitchPm={canSwitchPm} onChange={e => { setEvent(e); void reload(); }} />}
       {section === "schedule" && <ScheduleTab {...tabProps} />}
       {section === "advancing" && <AdvancingTab {...tabProps} />}
       {section === "rider" && <RiderTab {...tabProps} />}
@@ -149,33 +151,6 @@ function Team({ event, canManage, onChange }: { event: EventData; canManage: boo
   );
 }
 
-/** Overview, first part (stage 1.1): the event's details and its team. Stage 1.2 adds the week's schedule,
- *  site plans, where it's up to and production management. */
-function Overview({ event }: { event: EventData }) {
-  const row = (k: string, v: React.ReactNode) => (
-    <div className="flex gap-3 py-1.5 text-sm" style={{ borderBottom: "1px solid var(--nl-border)" }}>
-      <span className="shrink-0" style={{ width: 130, color: "var(--nl-text-muted)" }}>{k}</span><span className="min-w-0">{v || "–"}</span>
-    </div>
-  );
-  return (
-    <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))" }}>
-      <Panel title="Event">
-        {row("Client", [event.production.bdClient?.name, event.contactName].filter(Boolean).join(" · "))}
-        {row("Client type", clientTypeLabel(event.clientType))}
-        {event.bookedVia && row("Booked through", event.bookedVia)}
-        {row("Site", placeOf(event))}
-        {row("Capacity", event.capacity != null ? `${event.capacity.toLocaleString("en-GB")} a day` : null)}
-        {row("Value", [event.value != null ? money(event.value) : null, event.marginTarget != null ? `margin target ${event.marginTarget}%` : null].filter(Boolean).join(" · "))}
-        {row("Event number", event.number)}
-      </Panel>
-      <Panel title="Team">
-        {row("Events lead", event.eventsLead?.name)}
-        {event.production.team.filter(t => t.user.id !== event.eventsLeadId).map(t => <div key={t.user.id}>{row("Team", t.user.name)}</div>)}
-      </Panel>
-    </div>
-  );
-}
-
 function EditEvent({ event, onClose, onSaved }: { event: EventData; onClose: () => void; onSaved: (e: EventData) => void }) {
   const lists = useEventLists();
   const [form, setForm] = useState<EventForm>(() => toForm(event));
@@ -204,6 +179,6 @@ function EditEvent({ event, onClose, onSaved }: { event: EventData; onClose: () 
   );
 }
 
-export default function EventView(props: { initial: EventData; initialProd: Production; groups: Groups; canEdit: boolean; canManageTeam: boolean }) {
+export default function EventView(props: { initial: EventData; initialProd: Production; groups: Groups; canEdit: boolean; canSwitchPm: boolean; canManageTeam: boolean }) {
   return <Suspense><Inner {...props} /></Suspense>;
 }

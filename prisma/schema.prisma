@@ -10217,6 +10217,7 @@ model EventRecord {
   pmManaged    Boolean    @default(false) // "Production managed by PSG": shows in Productions too
   pmOnAt       DateTime?
   sections     String? // JSON { section: true | false }: this event's changes to its type's sections
+  teamRoles    String? // JSON [{ role, userId?, name?, status, needed? }]: the Overview's Team box (stage 1.2)
   eventsLeadId Int? // a User; no relation, so the User model stays as it is
   createdById  Int?
   createdAt    DateTime   @default(now())

@@ -1,5 +1,14 @@
 [
  {
+  "key": "events-overview-pm",
+  "shippedAt": "2026-12-19T15:00:00Z",
+  "area": "productions",
+  "access": "module:events",
+  "link": "/events",
+  "title": "Events: the event Overview and \"Production managed by PSG\"",
+  "summary": "An event's Overview now shows each day from build to de-rig, and warns when someone on the event is booked on another show or crew job on the same days, or when kit on its hires is short. It also shows the event's details, site plans and drawings from Documents, and a Team box (site manager, PM, crew numbers, safety advisor) that you can edit. Ticking Production managed by PSG puts the event in Productions as well, with the same schedule, crew, contacts, budget, H&S and haulage; its production page says it's linked, with a way back to the event. Unticking takes it out of Productions again, and nothing is deleted."
+ },
+ {
   "key": "events-section-start",
   "shippedAt": "2026-12-19T12:00:00Z",
   "area": "productions",

@@ -133,6 +133,8 @@ export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id:
   // Accident and incident reports (including RIDDOR) must be kept: archive the show instead (audit round 2)
   const incidents = await prisma.incident.count({ where: { productionId: pid } });
   if (incidents) return NextResponse.json({ error: `This show has ${incidents} accident/incident report${incidents === 1 ? "" : "s"}, which must be kept. Archive the production instead.` }, { status: 409 });
+  // Events (stage 1.2, 19 Dec 2026): a production that is also an event would take the event with it
+  if (await prisma.eventRecord.count({ where: { productionId: pid } })) return NextResponse.json({ error: "This production is also an event. Untick \"Production managed by PSG\" on the event to take it out of Productions; nothing is deleted." }, { status: 409 });
   // Note the production's stored files so they can be removed from R2 once the rows are gone
   // (company expenses and their receipts are kept: they're unlinked from the production, not deleted)
   const [docs, hs, reports, spend] = await Promise.all([

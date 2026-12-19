@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { companyLimit } from "@/lib/companyScope";
-import { eventsRoleOf, seesAllEvents, eventNumber, isEventType, isEventStatus, isClientType, type EventsRole } from "@/lib/eventsCore";
+import { eventsRoleOf, seesAllEvents, eventNumber, isEventType, isEventStatus, isClientType, type EventsRole, DEFAULT_TEAM_ROLES, cleanTeamRoles, type TeamRole } from "@/lib/eventsCore";
 import { safeJson } from "@/lib/parse";
 
 export type EventViewer = { userId: number; role: string; permissions: string | null; eventsRole: EventsRole };
@@ -30,7 +30,7 @@ export async function eventWhere(v: EventViewer) {
 }
 
 const headerSelect = {
-  id: true, name: true, logoUrl: true, color: true, venue: true, startDate: true, endDate: true, archived: true, entityId: true, eventOnly: true,
+  id: true, name: true, logoUrl: true, color: true, venue: true, startDate: true, endDate: true, archived: true, entityId: true, eventOnly: true, productionManager: true, pmFee: true,
   venueRef: { select: { id: true, name: true, city: true } },
   bdClient: { select: { id: true, name: true } },
   team: { select: { user: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" as const } },
@@ -55,7 +55,7 @@ export type LoadedEvent = Extract<Awaited<ReturnType<typeof requireEvent>>, { ev
 /** The event as the page and API send it: the record, its production header, and the events lead's name. */
 export async function eventJson(event: LoadedEvent) {
   const lead = event.eventsLeadId ? await prisma.user.findUnique({ where: { id: event.eventsLeadId }, select: { id: true, name: true } }) : null;
-  return { ...event, sections: safeJson<Record<string, boolean>>(event.sections, {}), eventsLead: lead };
+  return { ...event, sections: safeJson<Record<string, boolean>>(event.sections, {}), teamRoles: event.teamRoles == null ? DEFAULT_TEAM_ROLES : safeJson<TeamRole[]>(event.teamRoles, []), eventsLead: lead };
 }
 
 /** The next EV-YY-NNN for a year. */
@@ -127,6 +127,11 @@ export async function readEventForm(body: Record<string, unknown>, partial: bool
     const lid = body.eventsLeadId ? Number(body.eventsLeadId) : null;
     if (lid && !(await prisma.user.count({ where: { id: lid } }))) return { error: "That person isn't a Hub login" };
     out.ev.eventsLeadId = lid;
+  }
+  if ("teamRoles" in body) {
+    const t = cleanTeamRoles(body.teamRoles);
+    if ("error" in t) return { error: t.error };
+    out.ev.teamRoles = JSON.stringify(t.data);
   }
   if ("color" in body) out.prod.color = typeof body.color === "string" && /^#[0-9a-f]{6}$/i.test(body.color) ? body.color : null;
   return out;

@@ -198,3 +198,63 @@ export function shortDates(liveStart: string | Date | null | undefined, liveEnd:
   if (e.getUTCMonth() === s.getUTCMonth()) return `${s.toLocaleDateString("en-GB", { day: "numeric", timeZone: "Europe/London" })}–${dm(e)}`;
   return `${dm(s)} – ${dm(e)}`;
 }
+
+// ── The Overview's Team box (stage 1.2) ──
+export const TEAM_STATUSES = { set: "Set", offer: "Offer out", tbc: "TBC" } as const;
+export type TeamStatus = keyof typeof TEAM_STATUSES;
+/** A row of the Team box: a named person (a Hub login or just a name), or a number of crew still to book. */
+export type TeamRole = { role: string; userId?: number | null; name?: string | null; status: TeamStatus; needed?: number | null; booked?: number | null };
+/** The rows a new event starts with (mock-up): events lead, site manager, PM, crew, safety advisor. */
+export const DEFAULT_TEAM_ROLES: TeamRole[] = [
+  { role: "Site manager", status: "tbc" },
+  { role: "Production manager", status: "tbc" },
+  { role: "Crew (build)", status: "tbc", needed: null, booked: null },
+  { role: "Safety advisor", status: "tbc" },
+];
+
+/** Tidy what the browser sent for the Team box; an error sentence if it isn't a list of rows. */
+export function cleanTeamRoles(raw: unknown): { data: TeamRole[] } | { error: string } {
+  if (raw == null) return { data: [] };
+  if (!Array.isArray(raw) || raw.length > 30) return { error: "The team list isn't right" };
+  const out: TeamRole[] = [];
+  for (const r of raw) {
+    if (!r || typeof r !== "object") return { error: "The team list isn't right" };
+    const o = r as Record<string, unknown>;
+    const role = typeof o.role === "string" ? o.role.trim().slice(0, 60) : "";
+    if (!role) return { error: "Each team row needs a role, such as Site manager" };
+    const status = typeof o.status === "string" && o.status in TEAM_STATUSES ? (o.status as TeamStatus) : "tbc";
+    const n = (v: unknown) => (v === "" || v == null ? null : Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) < 10000 ? Number(v) : undefined);
+    const needed = n(o.needed), booked = n(o.booked), userId = n(o.userId);
+    if (needed === undefined || booked === undefined || userId === undefined) return { error: `The numbers for ${role} must be whole numbers` };
+    const name = typeof o.name === "string" && o.name.trim() ? o.name.trim().slice(0, 100) : null;
+    // A crew-numbers row keeps "needed" even while it is blank, so it stays a numbers row
+    const counts = "needed" in o || "booked" in o;
+    out.push({ role, status, ...(userId ? { userId } : {}), ...(name && !counts ? { name } : {}), ...(counts ? { needed, booked } : {}) });
+  }
+  return { data: out };
+}
+
+/** The Team box's status words for a row: "12 of 16 · 4 to book" for crew counts, else Set / Offer out / TBC. */
+export function teamRowStatus(r: TeamRole): { who: string; status: string; tone: "good" | "warn" | "muted" } {
+  if (r.needed !== undefined) {
+    if (r.needed == null) return { who: r.booked != null ? `${r.booked} booked` : "–", status: "Numbers to set", tone: "muted" };
+    const b = r.booked ?? 0, left = Math.max(0, r.needed - b);
+    return { who: `${b} of ${r.needed}`, status: left ? `${left} to book` : "All booked", tone: left ? "warn" : "good" };
+  }
+  return { who: r.name ?? "–", status: TEAM_STATUSES[r.status], tone: r.status === "set" ? "good" : r.status === "offer" ? "warn" : "muted" };
+}
+
+/** The week strip on the Overview: each day from build to de-rig, as Build, Live or De-rig (at most 21 days). */
+export function eventDays(build: string | Date | null | undefined, liveStart: string | Date | null | undefined, liveEnd: string | Date | null | undefined, derig: string | Date | null | undefined) {
+  const iso = (v: string | Date | null | undefined) => (v ? new Date(v).toISOString().slice(0, 10) : null);
+  const ls = iso(liveStart), le = iso(liveEnd) ?? ls;
+  const from = iso(build) ?? ls, to = iso(derig) ?? le;
+  if (!from || !to || to < from) return [];
+  const out: { day: string; phase: "Build" | "Live" | "De-rig" | "Event" }[] = [];
+  for (let t = Date.parse(`${from}T00:00:00Z`); out.length < 21; t += 86_400_000) {
+    const day = new Date(t).toISOString().slice(0, 10);
+    if (day > to) break;
+    out.push({ day, phase: !ls ? "Event" : day < ls ? "Build" : le && day > le ? "De-rig" : "Live" });
+  }
+  return out;
+}

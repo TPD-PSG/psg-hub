@@ -1,5 +1,5 @@
 import { run } from "./lib.mjs";
-import { eventsRoleOf, visibleGroups, sectionOn, hiddenProdSections, eventNumber, datesLine, shortDates } from "../lib/eventsCore.ts";
+import { eventsRoleOf, visibleGroups, sectionOn, hiddenProdSections, eventNumber, datesLine, shortDates, eventDays, cleanTeamRoles, teamRowStatus } from "../lib/eventsCore.ts";
 
 // Events (build plan, 18 Dec 2026). Stage 1.1: who gets Events and which events, New event, the list, an
 // event's page and sections, its production kept out of Productions, and the events roles on the shared
@@ -11,6 +11,13 @@ export default () => run("events", async ({ db, users, login, check, results }) 
   const made = [];
 
   // ── The rules ──────────────────────────────────────────────────────────────
+  // Stage 1.2: the Overview's week and Team box
+  const wk = eventDays("2027-06-07", "2027-06-11", "2027-06-13", "2027-06-15");
+  ok(wk.length === 9 && wk[0].phase === "Build" && wk[4].phase === "Live" && wk[6].phase === "Live" && wk[7].phase === "De-rig", "the week strip runs build, live, de-rig");
+  ok(eventDays(null, null, null, null).length === 0, "no dates, no week strip");
+  const tr = cleanTeamRoles([{ role: "Crew (build)", needed: 16, booked: 12 }, { role: "Site manager", name: "Sam", status: "set" }, { role: "Crew (de-rig)", needed: "" }]);
+  ok("data" in tr && teamRowStatus(tr.data[0]).status === "4 to book" && teamRowStatus(tr.data[0]).who === "12 of 16" && teamRowStatus(tr.data[1]).status === "Set" && tr.data[2].needed === null, "Team box: crew numbers, named people, a blank crew row stays a numbers row");
+  ok("error" in cleanTeamRoles([{ role: "" }]) && "error" in cleanTeamRoles([{ role: "Crew", needed: -1 }]), "Team box: a row with no role, or a negative number, is refused");
   const P = p => JSON.stringify(p);
   ok(eventsRoleOf("admin", null) === "director", "admins count as directors");
   ok(eventsRoleOf("member", P({ modules: ["productions"] })) === null && eventsRoleOf("member", null) === null, "staff without the Events tick don't get Events");
@@ -75,6 +82,29 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     const ed = await r.json();
     ok(r.status === 200 && ed.production?.name === "Test Summer Festival 2027" && ed.status === "live", "Edit changes the name and status");
 
+    // ── Stage 1.2: Overview, Team box, Production managed by PSG ───────────────
+    r = await m2(`/api/event-records/${ev.id}/overview`);
+    const ov = await r.json();
+    ok(r.status === 200 && Array.isArray(ov.days) && ov.days.length === 9 && Array.isArray(ov.crewClashes) && Array.isArray(ov.stockClashes), "the Overview's week and clash lists");
+    ok(Array.isArray(ed.teamRoles) && ed.teamRoles.some(t => t.role === "Site manager"), "a new event starts with the mock-up's team rows");
+    r = await m2(`/api/event-records/${ev.id}`, { method: "PUT", body: JSON.stringify({ teamRoles: [{ role: "Site manager", name: "Sam", status: "set" }, { role: "Crew (build)", needed: 16, booked: 12 }] }) });
+    const tm = await r.json();
+    ok(r.status === 200 && tm.teamRoles.length === 2 && tm.teamRoles[1].needed === 16, "Edit team saves the rows");
+    await check("member", "a team row with no role is refused", m2(`/api/event-records/${ev.id}`, { method: "PUT", body: JSON.stringify({ teamRoles: [{ role: " " }] }) }), 400);
+    r = await m2(`/api/event-records/${ev.id}/pm`, { method: "PUT", body: JSON.stringify({ on: true, productionManager: "Pat PM" }) });
+    const pm = await r.json();
+    const linked = await db.production.findUnique({ where: { id: rec.productionId }, select: { eventOnly: true, productionManager: true } });
+    ok(r.status === 200 && pm.pmManaged === true && !!pm.pmOnAt && linked.eventOnly === false && linked.productionManager === "Pat PM", "ticking Production managed by PSG puts it in Productions, with its PM");
+    const prods2 = await (await m2("/api/productions")).json();
+    ok(prods2.some(p => p.id === rec.productionId), "…so it's in the Productions list");
+    r = await m2(`/productions/${rec.productionId}`);
+    const html = await r.text();
+    ok(r.status === 200 && html.includes("Linked to an event") && html.includes(`/events/${ev.id}`), "its production page says it's linked to the event, with a way back");
+    await check("admin", "deleting the production of an event is refused (it would take the event too)", a(`/api/productions/${rec.productionId}`, { method: "DELETE" }), 409);
+    r = await m2(`/api/event-records/${ev.id}/pm`, { method: "PUT", body: JSON.stringify({ on: false }) });
+    const back = await db.production.findUnique({ where: { id: rec.productionId }, select: { eventOnly: true } });
+    ok(r.status === 200 && back.eventOnly === true && (await db.eventRecord.count({ where: { id: ev.id } })) === 1, "unticking takes it out of Productions again; nothing is deleted");
+
     // ── Other roles ────────────────────────────────────────────────────────────
     await check("admin", "a director sees every event", a(`/api/event-records/${ev.id}`), 200);
     await setPerms(member, { modules: ["productions", "events"], allProductions: false, eventsRole: "pm" });
@@ -82,6 +112,9 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     const m3 = await login(member.email);
     await check("member", "a PM not on the team: refused", m3(`/api/event-records/${ev.id}`), 403);
     await check("member", "…and its production too", m3(`/api/productions/${rec.productionId}/contacts`), 403);
+    await db.productionTeam.create({ data: { productionId: rec.productionId, userId: member.id } });
+    await check("member", "a PM on the team can't turn production management on", m3(`/api/event-records/${ev.id}/pm`, { method: "PUT", body: JSON.stringify({ on: true }) }), 403);
+    await db.productionTeam.deleteMany({ where: { productionId: rec.productionId, userId: member.id } });
     await setPerms(member, { modules: ["finance"], allProductions: false });
     const m4 = await login(member.email);
     await check("member", "Finance tick: sees every event", m4(`/api/event-records/${ev.id}`), 200);

@@ -24,7 +24,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   return (
     <div className="nl-scope">
       <EventView key={id} initial={event} initialProd={JSON.parse(JSON.stringify(prod.data)) as Production}
-        groups={visibleGroups(r, event.eventType, event.sections)} canEdit={r !== "crew" && r !== "finance"} canManageTeam={got.v.role === "admin" || got.v.role === "member"} />
+        groups={visibleGroups(r, event.eventType, event.sections)} canEdit={r !== "crew" && r !== "finance"} canSwitchPm={r === "lead" || r === "director"} canManageTeam={got.v.role === "admin" || got.v.role === "member"} />
     </div>
   );
 }

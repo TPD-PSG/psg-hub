@@ -36,6 +36,7 @@ export default function More() {
               <Divider />
               <Row icon="alert-octagon" title="Report an incident" sub="Accident, near miss or damage" onPress={() => router.push("/tws/incident")} />
               {staff && (<><Divider /><Row icon="calendar" title="Who's in" sub="The workshop's people, week by week" onPress={() => router.push("/tws/planner")} /></>)}
+              {staff && (<><Divider /><Row icon="lock" title="Tool cage" sub="Scan a tool out to yourself and back; what's out of the cage" onPress={() => router.push("/assets/cage")} /></>)}
             </Card>
             <Label>Days and pay</Label>
             <Card>

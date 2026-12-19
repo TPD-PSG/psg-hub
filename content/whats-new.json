@@ -1,5 +1,13 @@
 [
  {
+  "key": "phone-app-assets-rounds",
+  "shippedAt": "2026-12-19T15:10:00Z",
+  "area": "hub",
+  "title": "Phone app: kit out on shows, stock checks and the tool cage",
+  "summary": "More in the phone app under More › Assets. Kit out on shows: pick the show (or type another place), then scan each label to send it out, and scan it back at the get-out. A show’s page in the app has a Company kit out button set to that show. Stock check: once one is going, say where you are and scan everything there. The app ticks each item off and says if the Hub had it somewhere else, with a switch to move it to where you are. Admins and the asset keepers can start and close a check from the phone. In the TWS Hub app, Tool cage: scan a tool to sign it out to yourself, scan it again to put it back, and see everything that’s out of the cage.",
+  "access": "staff"
+ },
+ {
   "key": "events-overview-pm",
   "shippedAt": "2026-12-19T15:00:00Z",
   "area": "productions",

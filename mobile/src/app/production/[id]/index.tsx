@@ -84,6 +84,10 @@ export default function Show() {
                 )}
               </Card>
             )}
+            <Label>Company kit</Label>
+            <Card>
+              <Row icon="hard-drive" title="Company kit out" sub="Scan laptops, radios and tools out to this show, and back at the get-out" onPress={() => router.push(`/assets/out?show=${id}`)} />
+            </Card>
           </>
         )}
       </Body>

@@ -64,3 +64,21 @@ export function assetDay(d: Date | string) {
     ? x.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })
     : x.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
+
+// Stage 11b: out on shows, the stock check, the TWS tool cage.
+export type ScanResult = { number: string; ok: boolean; name?: string; message: string };
+export type OutRow = {
+  id: number; site: string | null; outAt: string; outByName: string | null; dueBack: string | null; backAt: string | null; backByName: string | null; backNotes: string | null;
+  production: { id: number; name: string } | null; asset: { id: number; number: string; name: string; type: string }; where: string; overdue: boolean;
+};
+export type OutPage = { out: OutRow[]; shows: { id: number; name: string; startDate: string | null; endDate: string | null }[] };
+export type CountSummary = { id: number; name: string; entityId: number | null; status: "counting" | "closed"; startedAt: string; startedByName: string | null; closedAt: string | null };
+export type CountList = { list: CountSummary[]; canRun: boolean; companies: { id: number; name: string }[] };
+export type CountView = {
+  count: CountSummary & { closedByName: string | null };
+  expected: number; found: number; extra: number; canRun: boolean;
+  groups: { name: string; expected: number; found: number; items: { id: number; number: string; name: string; found: boolean; note: string | null }[] }[];
+  missing: { id: number; number: string; name: string; location: string | null; status: string; found: boolean }[];
+};
+export type CountScan = ScanResult & { wrongPlace?: string | null };
+export type CageOut = { entityId: number | null; out: { id: number; personName: string; issuedAt: string; asset: { id: number; number: string; name: string } }[] };

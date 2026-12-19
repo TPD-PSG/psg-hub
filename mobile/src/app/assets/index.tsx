@@ -5,6 +5,7 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import { BackHeader, Body, Button, Card, Chip, Divider, Empty, ErrorText, Field, Label, Row, SavedLine, T } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 import { useSaved } from "@/lib/session";
+import { APP } from "@/lib/variant";
 import { ASSET_STATUS, ASSET_TYPES, assetCodeFrom, assetDay, company, makeModel, whereText, type AssetList, type MyKit } from "@/lib/assets";
 
 // Assets (stage 11a, 19 Dec 2026): company kit that isn't for hire. The kit you have (sign for anything
@@ -105,6 +106,13 @@ export default function AssetsScreen() {
             {list.length > 50 && <T small muted>{`Showing 50 of ${list.length}. Search to narrow it down.`}</T>}
           </Card>
         )}
+        <Label>Company kit</Label>
+        <Card>
+          <Row icon="truck" title="Kit out on shows" sub="Scan kit out to a show or site, and back at the get-out" onPress={() => router.push("/assets/out")} />
+          <Divider />
+          <Row icon="check-circle" title="Stock check" sub="The yearly count: scan everything, place by place" onPress={() => router.push("/assets/count")} />
+          {APP === "tws" && (<><Divider /><Row icon="lock" title="Tool cage" sub="Sign a tool out to yourself, and put it back" onPress={() => router.push("/assets/cage")} /></>)}
+        </Card>
       </Body>
     </>
   );

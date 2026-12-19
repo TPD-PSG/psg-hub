@@ -20,6 +20,12 @@ export default function JobView({ job: j, form }: { job: RecJobFull; form: RecJo
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [postAs, setPostAs] = useState<Visibility>("published");
+  const [copied, setCopied] = useState(false);
+  // Preview (19 Dec 2026): the job on the real careers page, whatever its state, from a private link
+  const copyPreview = async () => {
+    try { await navigator.clipboard.writeText(j.previewUrl); setCopied(true); setTimeout(() => setCopied(false), 2000); }
+    catch { await alertDialog(`Copy this link: ${j.previewUrl}`); }
+  };
   const dirty = JSON.stringify(jobBody(f)) !== JSON.stringify(jobBody(draftFrom(j)));
   const locked = j.approval === "pending" || j.status !== "open";
 
@@ -54,8 +60,14 @@ export default function JobView({ job: j, form }: { job: RecJobFull; form: RecJo
           <h2 className="text-xl font-bold text-white m-0">{j.title}</h2>
           <p className="text-sm m-0 mt-1 flex flex-wrap items-center gap-2" style={muted}>{j.company} <Badge tone={j.state.tone}>{j.state.label}</Badge></p>
         </div>
-        {!locked && <Btn kind="primary" onClick={save} disabled={busy || !dirty}>{busy ? "Saving…" : dirty ? "Save changes" : "Saved"}</Btn>}
+        <div className="flex flex-wrap items-center gap-2">
+          <a href={j.previewUrl} target="_blank" rel="noreferrer" title={dirty ? "Save your changes first to see them in the preview" : undefined}
+            className="inline-block text-sm font-bold px-3 py-1.5 no-underline" style={{ border: "1px solid #C9D2F0", color: "#C9D2F0" }}>Preview on the careers page ↗</a>
+          <Btn onClick={copyPreview}>{copied ? "Link copied" : "Copy preview link"}</Btn>
+          {!locked && <Btn kind="primary" onClick={save} disabled={busy || !dirty}>{busy ? "Saving…" : dirty ? "Save changes" : "Saved"}</Btn>}
+        </div>
       </div>
+      <p className="text-xs m-0 -mt-3" style={muted}>The preview shows the job exactly as it will look on the {j.code === "TWS" ? "TWS" : "Production Solutions Group"} careers page, even as a draft. Only people with the link can see it, it isn&apos;t listed anywhere, and it can&apos;t take applications.{dirty ? " Save your changes to see them in it." : ""}</p>
 
       <Panel title="Approval" note={j.approvers.length ? `Approvers for ${j.company}: ${j.approvers.join(", ")}. Any one of them can approve.` : `No approvers named for ${j.company} yet, so an admin approves. Name them in Templates and approvers.`}>
         {j.approval === "none" || j.approval === "sent_back" ? (

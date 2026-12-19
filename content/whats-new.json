@@ -1,5 +1,14 @@
 [
   {
+    "key": "recruitment-job-preview",
+    "shippedAt": "2026-12-19",
+    "area": "hub",
+    "access": "staff",
+    "link": "/recruitment",
+    "title": "Preview a job on the careers page",
+    "summary": "Every job in Recruitment now has a private preview link, even while it's a draft. Open a job and click \"Preview on the careers page\" to see it exactly as it will look on the PSG website (or the TWS website for TWS jobs), or \"Copy preview link\" to send it to someone to check. The page is marked as a preview, isn't listed or found by search engines, and can't take applications. Save your changes first to see them in it."
+  },
+  {
     "key": "events-dashboard",
     "shippedAt": "2026-12-19",
     "area": "productions",

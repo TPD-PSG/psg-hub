@@ -2,6 +2,8 @@
 // jobs, the director's approval before posting, advert templates and the overview. Hub staff only;
 // someone limited to some companies sees only the recruiting companies linked to those.
 import { auth } from "@/auth";
+// Each job's private preview link on the careers website (19 Dec 2026)
+import { previewUrl } from "@/lib/recruitmentPreview";
 import { canUseRecruitment } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { companyLimit } from "@/lib/companyScope";
@@ -126,7 +128,7 @@ export async function getJob(me: RecMe, id: number) {
   const approvers = parseIds(c.approverIds);
   const who = await names([j.hiringManagerId, j.askedById, j.decidedById, ...j.events.map(e => e.userId), ...approvers]);
   return {
-    id: j.id, slug: j.slug, code: c.code, company: c.name, title: j.title, team: j.team, location: j.location, employmentType: j.employmentType,
+    id: j.id, slug: j.slug, code: c.code, company: c.name, previewUrl: previewUrl(j.id, c.code), title: j.title, team: j.team, location: j.location, employmentType: j.employmentType,
     salary: j.salary, hours: j.hours, hiringManagerId: j.hiringManagerId, fillBy: iso(j.fillBy), numberToHire: j.numberToHire, priority: j.priority,
     closingDate: iso(j.closingDate), advert: j.advert, budgeted: j.budgeted, visibility: j.visibility, approval: j.approval, status: j.status,
     approvalNote: j.approvalNote, askedBy: j.askedById ? who.get(j.askedById) ?? null : null, askedAt: iso(j.askedAt),

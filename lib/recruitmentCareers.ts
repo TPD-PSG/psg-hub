@@ -35,6 +35,12 @@ const publicJob = (j: FeedJob) => ({
 });
 export type CareersJob = ReturnType<typeof publicJob>;
 
+/** A job in any state for its private preview link (19 Dec 2026), or null for a bad link. */
+export async function previewJob(id: number): Promise<(CareersJob & { preview: { status: string; approval: string; visibility: string } }) | null> {
+  const j = await prisma.recJob.findUnique({ where: { id }, select: { slug: true, title: true, team: true, location: true, employmentType: true, salary: true, hours: true, closingDate: true, advert: true, postedAt: true, applyForm: true, status: true, approval: true, visibility: true, company: { select: { code: true, name: true } } } });
+  return j ? { ...publicJob(j), preview: { status: j.status, approval: j.approval, visibility: j.visibility } } : null;
+}
+
 /** The jobs on the careers pages. The TWS site shows TWS jobs only; the PSG site shows both companies'. */
 export async function careersFeed(site: string | null): Promise<CareersJob[]> {
   const now = new Date();

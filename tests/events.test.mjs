@@ -7,6 +7,7 @@ import { readInfo, patchPart, publicView, cardRows } from "../lib/eventPublicCor
 import { readCall, readPayment, needsClient, fundTotals, canPay, fundStatement, payLabel, reconciliation, statementCsv } from "../lib/eventFundsCore.ts";
 import { readItem, itemShow, readDecision, readDates, keyDates, clientFund, readAccess } from "../lib/eventClientCore.ts";
 import { stagePaid, dueByBuild, feeWarning } from "../lib/eventFeeWarnCore.ts";
+import { readSponsor, readTrader, readFundraise, paperworkLine, traderFee, sponsorShow, incomeTotals, fundraiseByKind } from "../lib/eventIncomeCore.ts";
 import { cleanTime, cleanRows, cleanChannels, cleanSiteContacts, nowAndNext, typeParts, cleanLineup, cleanCues, cleanArtwork, actRows, typeChase, cleanIssue, issueWhen, issueCounts, breakDue, hoursCheck, workedMinutes, weekOf, hm } from "../lib/eventOnDayCore.ts";
 import { cleanSections, starterSections, sectionChip, proposalGaps, sectionHasContent, cleanBeat, trackingSummary, timeSpent, acceptPayments } from "../lib/eventProposalCore.ts";
 
@@ -167,6 +168,15 @@ export default () => run("events", async ({ db, users, login, check, results }) 
   const fwE = { status: "confirmed", build: "2027-06-07T12:00:00Z", end: "2027-06-15T12:00:00Z" };
   ok(feeWarning(fwE, fws, "2027-05-20") === null && feeWarning(fwE, fws, "2027-05-25").stage === "soon" && feeWarning(fwE, fws, "2027-05-25").send === null && feeWarning(fwE, fws, "2027-05-31").send === "week" && feeWarning(fwE, fws, "2027-06-07").send === "build" && feeWarning(fwE, fws, "2027-06-16") === null, "shown from two weeks before the build until it's over; sent a week before and on the build day");
   ok(feeWarning(fwE, fws, "2027-06-01").amount === 2550 && feeWarning(fwE, fws, "2027-06-01").text === "£2,550.00 of the event management fee is still to be paid before the build on Mon 7 Jun" && feeWarning({ ...fwE, status: "cancelled" }, fws, "2027-06-01") === null && feeWarning(fwE, [fws[0]], "2027-06-01") === null, "the warning says how much and when; none for cancelled or fully paid events");
+  // Stage 4.4: income
+  ok("error" in readSponsor({ name: "" }, true) && "error" in readSponsor({ name: "x", value: "lots" }, true) && readSponsor({ name: "Brewery", value: "£2,500" }, true).value === 2500 && "error" in readTrader({ name: "x", percent: 150 }, true) && "error" in readFundraise({ label: "" }, true) && readFundraise({ label: "Raffle", kind: "nope" }, true).kind === "donation", "sponsors, traders and fundraising are checked");
+  ok(readTrader({ name: "x", paperwork: { hygiene: true, pli: "yes", bogus: true } }, true).paperwork === '{"hygiene":true}', "only real paperwork, ticked, is kept");
+  ok(paperworkLine({ kind: "food", gas: true, paperwork: '{"hygiene":true,"pli":true,"ra":true}' }).text === "Gas cert missing" && paperworkLine({ kind: "bar", gas: false, paperwork: '{"pli":true,"licence":true,"ra":true}' }).text === "All in" && paperworkLine({ kind: "retail", gas: false, paperwork: null }).text === "Nothing in yet", "paperwork reads like the mock-up: Gas cert missing, All in");
+  ok(traderFee({ fee: 600, percent: 10 }) === "£600 + 10%" && traderFee({ fee: 450, percent: null }) === "£450" && traderFee({ fee: null, percent: 12 }) === "12% of takings", "trader fees: a fee, a share or both");
+  ok(sponsorShow({ status: "agreed", logoStatus: "to_approve" }).label === "Logo to approve" && sponsorShow({ status: "invoiced", logoStatus: "approved" }).label === "Invoiced" && sponsorShow({ status: "lost", logoStatus: "to_approve" }).label === "Lost", "a sponsor's logo waiting shows first, as in the mock-up");
+  const inTot = incomeTotals([{ status: "agreed", value: 2000 }, { status: "paid", value: 1000 }, { status: "talking", value: 9000 }, { status: "lost", value: 500 }], [{ status: "confirmed", fee: 450 }, { status: "applied", fee: 300 }, { status: "paid", fee: 200 }], [{ amount: 300, paid: true }, { amount: 150, paid: false }], 1000);
+  ok(inTot.sponsors === 3000 && inTot.sponsorsPaid === 1000 && inTot.traders === 650 && inTot.raised === 450 && inTot.toCollect === 150 && inTot.toTarget === 550, "income totals: agreed sponsors, confirmed traders, raised against the target");
+  ok(fundraiseByKind([{ kind: "raffle", amount: 120 }, { kind: "auction", amount: 400 }, { kind: "raffle", amount: 30 }]).map(k => `${k.label}:${k.amount}`).join(",") === "Raffle:150,Auction:400", "fundraising adds up by kind");
   ok("error" in cleanSections([{ kind: "nope" }]) && "error" in cleanSections("x") && cleanSections([{ kind: "prices", options: [{ name: "Good", price: "-5", items: ["a", ""] }] }]).sections[0].options[0].price === null && cleanSections([{ kind: "prices", options: [{ name: "Good", price: "-5", items: ["a", ""] }] }]).sections[0].options[0].items.length === 1, "sections are checked: real kinds only, no negative prices, empty lines dropped");
   ok(proposalGaps(st0).includes("Price every option") && proposalGaps(st0).includes("Write the concept") && proposalGaps(st0.map(x => ({ ...x, status: "done", body: x.kind === "concept" ? "A warm evening" : x.body, options: x.options.map(o => ({ ...o, price: 1000 })) }))).length === 0, "Before it goes lists what's missing, and nothing once it's ready");
   ok(bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 0 }).label === "To book" && bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 1 }).label === "Quote in" && bookingStatus({ status: "to_book", purchaseOrderId: 5, quotes: 2 }).label === "Booked" && bookingStatus({ status: "cancelled", purchaseOrderId: 5, quotes: 0 }).label === "Cancelled", "bookings read like the mock-up: to book, quote in, booked");
@@ -225,7 +235,7 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await check("member", "open the event", m2(`/api/event-records/${ev.id}`), 200);
     const sum = await (await m2(`/api/event-records/${ev.id}/summary`)).json();
     const sk = (sum.groups ?? []).flatMap(g => g.sections.map(s => s.key));
-    ok(sk.includes("overview") && sk.includes("budget") && sk.includes("contacts") && sk.includes("funds") && !sk.includes("income"), "its section menu shows the built sections an events lead sees (Client funds from stage 4.1)");
+    ok(sk.includes("overview") && sk.includes("budget") && sk.includes("contacts") && sk.includes("funds") && sk.includes("income") && !sk.includes("guests"), "its section menu shows the built sections an events lead sees (Client funds 4.1, Income 4.4)");
     await check("member", "the event's page", m2(`/events/${ev.id}`), 200);
     await check("member", "All events page", m2("/events"), 200);
 
@@ -1045,6 +1055,40 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     ok(fwBefore === 999 ? fw.warning === null : fw.warning?.amount === fwBefore - 999, "paid, it comes off the warning");
     await db.feeStage.delete({ where: { id: fwS.id } });
     await db.production.update({ where: { id: rec.productionId }, data: fwOld });
+    // 4.4: income
+    const inB = `/api/event-records/${ev.id}/income`;
+    let inJ = await (await a(inB)).json();
+    ok(inJ.canEdit && inJ.sponsors.length === 0 && inJ.charity === false, "income starts empty; fundraising waits until asked for on a festival");
+    inJ = await (await a(inB, { method: "POST", body: JSON.stringify({ sponsor: { name: "Test Brewery", benefits: "Bar branding, 20 tickets", value: 2500, status: "agreed" } }) })).json();
+    const inS = inJ.sponsors[0];
+    await check("admin", "a sponsor needs a name", a(inB, { method: "POST", body: JSON.stringify({ sponsor: { name: "" } }) }), 400);
+    inJ = await (await a(`${inB}/sponsors/${inS.id}`, { method: "PUT", body: JSON.stringify({ logo: { name: "logo.png", dataUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==" } }) })).json();
+    ok(inJ.sponsors[0].show.label === "Logo to approve", "a logo goes up to approve");
+    await check("admin", "asking for changes says what", a(`${inB}/sponsors/${inS.id}`, { method: "PUT", body: JSON.stringify({ logoDecision: "changes" }) }), 400);
+    inJ = await (await a(`${inB}/sponsors/${inS.id}`, { method: "PUT", body: JSON.stringify({ logoDecision: "approved" }) })).json();
+    r = await a(`${inB}/sponsors/${inS.id}`);
+    ok(inJ.sponsors[0].logoStatus === "approved" && inJ.sponsors[0].show.label === "Agreed" && r.status === 200, "the logo is approved, and opens");
+    inJ = await (await a(`${inB}/sponsors/${inS.id}`, { method: "PUT", body: JSON.stringify({ status: "paid", invoiceRef: "INV-1" }) })).json();
+    ok(inJ.totals.sponsors === 2500 && inJ.totals.sponsorsPaid === 2500, "a paid sponsor counts as paid");
+    inJ = await (await a(inB, { method: "POST", body: JSON.stringify({ trader: { name: "Test Pizza Van", kind: "food", pitch: "F1", size: "6 × 3 m", fee: 450, gas: true, status: "confirmed", paperwork: { hygiene: true, pli: true, ra: true } } }) })).json();
+    const inT = inJ.traders[0];
+    ok(inT.paperwork.text === "Gas cert missing" && inT.feeLabel === "£450" && inJ.totals.traders === 450, "a trader: pitch, fee and the paperwork still missing");
+    inJ = await (await a(`${inB}/traders/${inT.id}`, { method: "PUT", body: JSON.stringify({ paperwork: { hygiene: true, pli: true, ra: true, gas: true } }) })).json();
+    ok(inJ.traders[0].paperwork.text === "All in", "with the gas certificate in, it's all in");
+    await a(inB, { method: "PUT", body: JSON.stringify({ fundraiseTarget: 1000 }) });
+    await a(inB, { method: "POST", body: JSON.stringify({ fundraise: { kind: "raffle", label: "Test raffle tickets", amount: 320 } }) });
+    inJ = await (await a(inB, { method: "POST", body: JSON.stringify({ fundraise: { kind: "auction", label: "Test lot 1", donor: "A donor", winner: "A bidder", amount: 400, paid: false } }) })).json();
+    const inL = inJ.fundraising.find(x => x.label === "Test lot 1");
+    ok(inJ.charity && inJ.totals.raised === 720 && inJ.totals.toCollect === 400 && inJ.totals.toTarget === 280 && inJ.byKind.length === 2, "fundraising against the target, with what's still to collect");
+    inJ = await (await a(`${inB}/fundraise/${inL.id}`, { method: "PUT", body: JSON.stringify({ paid: true }) })).json();
+    ok(inJ.totals.toCollect === 0, "the winner pays");
+    await check("member", "Finance keep income", m4(inB, { method: "POST", body: JSON.stringify({ fundraise: { label: "Test Finance donation", amount: 5 } }) }), 201);
+    await check("freelancer", "crew: not income", f2(inB), 403);
+    await check("admin", "taking a trader off", a(`${inB}/traders/${inT.id}`, { method: "DELETE" }), 200);
+    await db.eventSponsor.deleteMany({ where: { eventRecordId: ev.id } });
+    await db.eventTrader.deleteMany({ where: { eventRecordId: ev.id } });
+    await db.eventFundraise.deleteMany({ where: { eventRecordId: ev.id } });
+    await db.eventRecord.update({ where: { id: ev.id }, data: { fundraiseTarget: null } });
     ph = await (await f2(`/api/crew-app/events/${ev.id}`)).json();
     ok(ph.myIssues[0].status === "action" && ph.myIssues[0].action === "Stewards sent", "…and the reporter sees it on their phone");
     il = await (await a(`/api/event-records/${ev.id}/issues`, { method: "POST", body: JSON.stringify({ text: "Bin full, food court" }) })).json();

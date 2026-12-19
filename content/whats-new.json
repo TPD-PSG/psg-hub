@@ -1,5 +1,14 @@
 [
   {
+    "key": "events-income",
+    "shippedAt": "2026-12-19",
+    "area": "productions",
+    "access": "module:events",
+    "link": "/events",
+    "title": "Events: income",
+    "summary": "Each event now has an Income section. Sponsors: what they get, their value, invoice number and status, plus their logo to approve, or ask for changes. Traders and concessions: pitch, size, a fee and/or a share of takings, and the paperwork still missing (hygiene, public liability, gas certificate, risk assessment, licence). Charity events: fundraising from donations, raffles, auctions and pledges against a target, with what's still to collect. Kept in the Hub; nothing goes to Sage yet."
+  },
+  {
     "key": "events-fee-due-at-build",
     "shippedAt": "2026-12-19",
     "area": "productions",

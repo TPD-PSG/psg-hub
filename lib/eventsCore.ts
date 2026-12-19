@@ -82,7 +82,7 @@ export const ALL_SECTIONS = EVENT_GROUPS.flatMap(g => g.sections);
 export const sectionByKey = (k: string) => ALL_SECTIONS.find(s => s.key === k);
 
 // Sections built so far: the rest stay out of the menu until their stage is done (stage 1.1, 19 Dec 2026)
-export const BUILT_SECTIONS = new Set(["overview", "checklist", "dates", "funds", "clientview", "suppliers", "safety", "contract", "onday", "schedule", "advancing", "rider", "crew", "contacts", "accommodation", "budget", "haulage", "documents", "links"]);
+export const BUILT_SECTIONS = new Set(["overview", "checklist", "dates", "funds", "clientview", "income", "suppliers", "safety", "contract", "onday", "schedule", "advancing", "rider", "crew", "contacts", "accommodation", "budget", "haulage", "documents", "links"]);
 
 // Sections that depend on the event type (mock-up 23). Every other section is on for every type.
 // Defaults per type; any event can switch a section on or off (EventRecord.sections).

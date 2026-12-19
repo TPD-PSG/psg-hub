@@ -10304,6 +10304,10 @@ model EventRecord {
   clientItems   EventClientItem[]
   clientMsgs    EventClientMessage[]
   feeWarnings   EventFeeWarning[] // stage 4.3
+  // Stage 4.4: income (sponsors, traders and concessions, fundraising)
+  sponsors      EventSponsor[]
+  traders       EventTrader[]
+  fundraising   EventFundraise[]
   radioChannels String?
   siteContacts  String?
   // Stage 3.1b, by event type: line-up (artists, speakers, presenters), cue sheet with script, stand artwork
@@ -10322,6 +10326,8 @@ model EventRecord {
   fundSignedOffBy String?
   // Stage 4.2: key dates the client sees besides the build, open and de-rig: JSON [{ label, date, time }]
   clientDates     String?
+  // Stage 4.4: a charity event's fundraising target
+  fundraiseTarget Float?
   eventsLeadId Int? // a User; no relation, so the User model stays as it is
   createdById  Int?
   createdAt    DateTime   @default(now())
@@ -10588,6 +10594,74 @@ model EventFeeWarning {
   sentAt        DateTime    @default(now())
 
   @@unique([eventRecordId, kind])
+}
+
+// Events stage 4.4 (19 Dec 2026, mock-up "Income"): money an event brings in besides the fee. Sponsors (what they
+// get, value, invoice, logo approval), traders and concessions (pitch, fee or a share, paperwork) and, for charity
+// events, fundraising (donations, raffles, auctions) against a target. Kept in the Hub; nothing goes to Sage yet.
+model EventSponsor {
+  id            Int         @id @default(autoincrement())
+  eventRecordId Int
+  eventRecord   EventRecord @relation(fields: [eventRecordId], references: [id], onDelete: Cascade)
+  name          String
+  contact       String?
+  email         String?
+  benefits      String? // what they get
+  value         Float?
+  status        String      @default("talking") // talking | agreed | invoiced | paid | lost
+  invoiceRef    String?
+  invoicedAt    DateTime?
+  paidAt        DateTime?
+  logoName      String?
+  logoMime      String?
+  logoKey       String?
+  logoData      String      @default("")
+  logoStatus    String      @default("none") // none | to_approve | approved | changes
+  logoBy        String?
+  logoNote      String?
+  notes         String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([eventRecordId])
+}
+
+model EventTrader {
+  id            Int         @id @default(autoincrement())
+  eventRecordId Int
+  eventRecord   EventRecord @relation(fields: [eventRecordId], references: [id], onDelete: Cascade)
+  name          String
+  kind          String      @default("food") // food | bar | retail | other
+  contact       String?
+  email         String?
+  pitch         String? // F1
+  size          String? // 6 × 3 m
+  fee           Float?
+  percent       Float? // a share of takings, as well as or instead of the fee
+  gas           Boolean     @default(false) // cooks with gas: a gas safety certificate is needed
+  paperwork     String? // JSON { hygiene, pli, gas, ra, licence }: true once in
+  status        String      @default("applied") // applied | offered | confirmed | paid | cancelled
+  notes         String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([eventRecordId])
+}
+
+model EventFundraise {
+  id            Int         @id @default(autoincrement())
+  eventRecordId Int
+  eventRecord   EventRecord @relation(fields: [eventRecordId], references: [id], onDelete: Cascade)
+  kind          String      @default("donation") // donation | raffle | auction | collection | pledge | other
+  label         String // "Raffle tickets", "Lot 4: signed shirt"
+  donor         String? // who gave it (an auction lot, a prize, a donation)
+  winner        String? // who won it (auction, raffle prize)
+  amount        Float       @default(0)
+  paid          Boolean     @default(true) // pledges and auction winners pay later
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([eventRecordId])
 }
 
 model EventRunSheet {

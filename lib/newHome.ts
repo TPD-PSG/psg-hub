@@ -12,6 +12,8 @@ import { homeRoleOf, pinsFor, PIN_DEFAULTS, hiddenNeedsFor, setHiddenNeeds, NEED
 import { createHash } from "crypto";
 import { renewalAlerts } from "./renewalAlerts";
 import type { EntityOverviewRow } from "./entityOverview";
+import { canUseEvents } from "./eventsCore.ts";
+import { eventsFocusYear, eventsTeamYear } from "./eventSettings";
 
 const DAY = 86_400_000;
 export type CalEvent = { id: string; type: string; kdType?: string; title: string; production: string | null; productionId: number | null; startDate: string; endDate?: string | null; color: string; href?: string; venue?: string };
@@ -128,12 +130,18 @@ export async function newHomeData(viewer: { id: number; name: string; role: stri
 
   // ── Companies (directors): one row each, live, pipeline, next 14 days ───────────────────
   const in14 = new Date(now.getTime() + 14 * DAY);
-  const companies = homeRole === "director" && got.entityOverview ? got.entityOverview.rows.map(r => ({
+  type CompanyRow = { name: string; spaceSlug: string | null; href?: string; live: number; pipeline: { open: number; weighted: number } | null; next14: number; events?: { year: number; revenue: number; target: number | null } };
+  const companies: CompanyRow[] | null = homeRole === "director" && got.entityOverview ? got.entityOverview.rows.map(r => ({
     name: r.name, spaceSlug: r.spaceSlug,
     live: r.live?.count ?? 0,
     pipeline: r.pipeline ? { open: r.pipeline.open, weighted: r.pipeline.weighted } : null,
     next14: (r.dates ?? []).filter(d => new Date(d.at) <= in14).length,
   })) : null;
+  // The events team's row (Events stage 1.5b): revenue against its own target, live events, pencilled pipeline
+  if (companies && canUseEvents(viewer.role, viewer.permissions)) {
+    const ev = await eventsTeamYear(eventsFocusYear(now), now);
+    companies.push({ name: "Events team", spaceSlug: null, href: "/events", live: ev.live, pipeline: { open: ev.pipelineCount, weighted: ev.pipeline }, next14: ev.next14, events: { year: ev.year, revenue: ev.revenue, target: ev.target } });
+  }
 
   // ── Spaces: PSG, the person's company spaces, and Rentals & Crew (coming) ───────────────
   // Apps spaces (13 Dec 2026) only for those who can see the Apps section

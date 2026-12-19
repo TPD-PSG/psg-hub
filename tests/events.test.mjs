@@ -1,5 +1,5 @@
 import { run } from "./lib.mjs";
-import { eventsRoleOf, visibleGroups, sectionOn, hiddenProdSections, eventNumber, datesLine, shortDates, eventDays, cleanTeamRoles, teamRowStatus, splitEventFee, weeklyFeePayments, checklistDue, checklistStatus, checklistOwner, cleanTemplateItems } from "../lib/eventsCore.ts";
+import { eventsRoleOf, visibleGroups, sectionOn, hiddenProdSections, eventNumber, datesLine, shortDates, eventDays, cleanTeamRoles, teamRowStatus, splitEventFee, weeklyFeePayments, checklistDue, checklistStatus, checklistOwner, cleanTemplateItems, roleSees, cleanRules } from "../lib/eventsCore.ts";
 
 // Events (build plan, 18 Dec 2026). Stage 1.1: who gets Events and which events, New event, the list, an
 // event's page and sections, its production kept out of Productions, and the events roles on the shared
@@ -39,12 +39,18 @@ export default () => run("events", async ({ db, users, login, check, results }) 
   ok(eventNumber(2027, 1) === "EV-27-001", "event numbers read EV-27-001");
   ok(datesLine("2027-06-07", "2027-06-11", "2027-06-13", "2027-06-15") === "build 7 Jun, live 11–13 Jun 2027, de-rig to 15 Jun", "the header's dates read like the mock-up");
   ok(shortDates("2027-06-11", "2027-06-13") === "11–13 Jun", "the list's dates read like the mock-up");
+  // Set up's rules (stage 1.5b)
+  ok(sectionOn("accommodation", "outdoor", null, { typeSections: { accommodation: { outdoor: false } } }) === false && sectionOn("accommodation", "outdoor", { accommodation: true }, { typeSections: { accommodation: { outdoor: false } } }) === true, "Set up's sections per type apply, and an event's own switch still wins");
+  ok(roleSees("crew", "contacts", { roleSections: { crew: ["onday", "contacts"] } }) && !roleSees("crew", "contacts") && roleSees("director", "funds", { roleSections: { director: [] } }), "Set up's who-sees-what applies; directors always see everything");
+  const cr = cleanRules({ typeSections: { guests: { outdoor: true, boat: true }, nope: { outdoor: true }, overview: { outdoor: false } }, roleSections: { crew: ["onday", "nope"], director: [], wizard: ["budget"] } });
+  ok(JSON.stringify(cr) === JSON.stringify({ typeSections: { guests: { outdoor: true } }, roleSections: { crew: ["onday"] } }), "Set up only keeps real sections, types and roles (and never limits directors or the Overview)");
   // Countdown checklist rules (stage 1.5)
   ok(checklistDue("2027-06-07", 12, null)?.toISOString().startsWith("2027-03-15") && checklistDue("2027-06-07", 12, "2027-03-20")?.toISOString().startsWith("2027-03-20") && checklistDue(null, 4, null) === null, "a checklist date counts back from the build, unless it has its own date");
   ok(checklistStatus("2027-03-15", null, "2027-03-18").label === "3 days late" && checklistStatus("2027-03-29", null, "2027-03-24").label === "Due in 5 days" && checklistStatus("2027-04-12", null, "2027-03-24").label === "To do" && checklistStatus("2027-03-15", "2027-03-10", "2027-03-18").label === "Done", "late, due in N days, to do and done read like the mock-up");
   ok(checklistOwner("Events lead", "Sam", []) === "Sam" && checklistOwner("Site manager", "Sam", [{ role: "Site manager", name: "Alex" }]) === "Alex" && checklistOwner("PM", "Sam", [{ role: "PM" }]) === null, "an item's who fills in with the events lead or the person in that team role");
   ok(cleanTemplateItems([{ weeks: 2, title: "B" }, { weeks: 8, title: "A", who: "PM" }, { weeks: 200, title: "too far" }, { weeks: 3, title: " " }]).map(i => i.title).join() === "A,B", "template items are tidied and sorted furthest out first");
 
+  const savedSettings = await db.setting.findMany({ where: { key: { in: ["events.rules", "events.targets"] } } });
   try {
     const m = await login(member.email), f = await login(freelancer.email), a = await login(admin.email);
 
@@ -205,6 +211,27 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     ok(r.status === 200 && !(await r.json()).items.some(i => i.id === added.id), "remove an item");
     await check("member", "remove a template", m2(`/api/event-records/templates/${tt.id}`, { method: "DELETE" }), 200);
 
+    // ── Stage 1.5b: Set up — sections per type, who sees what, the target; Home and BD ──
+    let st = await (await m2("/api/event-records/settings")).json();
+    ok(st.canEditTypes === true && st.canEditAccess === false && st.typeSections.guests?.awards === true && st.roleSections.pm && !st.roleSections.pm.includes("funds"), "Set up shows the sections per type and who sees what; an events lead can change the sections, not the access");
+    r = await m2("/api/event-records/settings", { method: "PUT", body: JSON.stringify({ typeSections: { ...st.typeSections, accommodation: { ...st.typeSections.accommodation, outdoor: false } } }) });
+    ok(r.status === 200 && (await r.json()).typeSections.accommodation.outdoor === false, "an events lead turns Accommodation off for outdoor events");
+    let menu = (await (await m2(`/api/event-records/${ev.id}/summary`)).json()).groups.flatMap(g => g.sections.map(x => x.key));
+    ok(!menu.includes("accommodation") && menu.includes("crew"), "…and it leaves an outdoor event's menu");
+    await m2("/api/event-records/settings", { method: "PUT", body: JSON.stringify({ typeSections: st.typeSections }) });
+    menu = (await (await m2(`/api/event-records/${ev.id}/summary`)).json()).groups.flatMap(g => g.sections.map(x => x.key));
+    ok(menu.includes("accommodation"), "turned back on, it's back");
+    await check("member", "an events lead can't change who sees what", m2("/api/event-records/settings", { method: "PUT", body: JSON.stringify({ roleSections: st.roleSections }) }), 403);
+    await check("member", "…or the target", m2("/api/event-records/settings", { method: "PUT", body: JSON.stringify({ target: { year: 2027, amount: 1 } }) }), 403);
+    await check("admin", "a director sets the 2027 target", a("/api/event-records/settings", { method: "PUT", body: JSON.stringify({ target: { year: 2027, amount: 400000 } }) }), 200);
+    await check("admin", "a target needs a sensible year", a("/api/event-records/settings", { method: "PUT", body: JSON.stringify({ target: { year: 99, amount: 5 } }) }), 400);
+    const list27 = await (await m2("/api/event-records?year=2027")).json();
+    ok(list27.figures.target === 400000, "All events shows revenue against the 2027 target");
+    const bd = await (await a("/bd")).text();
+    ok(bd.includes("Events team 2027") && bd.includes("£400,000 target"), "BD shows the events team's revenue against its target");
+    const dash = await (await a("/api/dashboard/entities")).json();
+    ok(!(dash.rows ?? []).some(x => (x.live?.shows ?? []).some(p => p.id === rec.productionId)), "events aren't counted in the companies' live shows on Home (the events team has its own row)");
+
     // ── Stage 1.4: from a won quote or tender, and Copy an event ───────────────
     const qClient = await db.client.findFirst({ select: { id: true } });
     const quote = await db.quote.create({ data: { number: `S-TEST-${Date.now()}`, title: "Test Awards Night quote", jobType: "events", status: "accepted", decidedAt: new Date(), clientId: qClient.id,
@@ -270,6 +297,8 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await check("member", "a browser can't send the Events mark itself", m4(`/api/productions/${rec.productionId}/contacts`, { headers: { "x-hub-events-door": "1" } }), 400);
     await check("member", "Finance: sees the checklist", m4(`/api/event-records/${ev.id}/checklist`), 200);
     await check("member", "Finance can't change the checklist", m4(`/api/event-records/${ev.id}/checklist`, { method: "POST", body: JSON.stringify({ weeks: 1, title: "x" }) }), 403);
+    await check("member", "Finance: sees Set up", m4("/api/event-records/settings"), 200);
+    await check("member", "Finance can't change Set up", m4("/api/event-records/settings", { method: "PUT", body: JSON.stringify({ typeSections: {} }) }), 403);
     await check("member", "Finance can't change templates", m4("/api/event-records/templates", { method: "POST", body: JSON.stringify({ name: "x" }) }), 403);
     await check("member", "Finance can't set up events", m4("/api/event-records", { method: "POST", body: JSON.stringify({ name: "x", eventType: "outdoor" }) }), 403);
 
@@ -279,9 +308,17 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await db.productionTeam.create({ data: { productionId: rec.productionId, userId: freelancer.id } });
     await check("freelancer", "crew on the team: opens it", f2(`/api/event-records/${ev.id}`), 200);
     await check("freelancer", "crew: not the shared contacts sheet", f2(`/api/productions/${rec.productionId}/contacts`), 403);
+    st = await (await a("/api/event-records/settings")).json();
+    await check("admin", "a director lets crew see contacts", a("/api/event-records/settings", { method: "PUT", body: JSON.stringify({ roleSections: { ...st.roleSections, crew: ["onday", "contacts"] } }) }), 200);
+    await check("freelancer", "…so crew on the team now get the contacts sheet", f2(`/api/productions/${rec.productionId}/contacts`), 200);
+    await a("/api/event-records/settings", { method: "PUT", body: JSON.stringify({ roleSections: st.roleSections }) });
+    await check("freelancer", "…and not once it's taken off again", f2(`/api/productions/${rec.productionId}/contacts`), 403);
+    await check("freelancer", "crew: not Set up", f2("/api/event-records/settings"), 403);
     await check("freelancer", "crew: not the checklist", f2(`/api/event-records/${ev.id}/checklist`), 403);
     await check("freelancer", "crew can't set up events", f2("/api/event-records", { method: "POST", body: JSON.stringify({ name: "x", eventType: "outdoor" }) }), 403);
   } finally {
+    await db.setting.deleteMany({ where: { key: { in: ["events.rules", "events.targets"] } } }).catch(() => {});
+    for (const st of savedSettings) await db.setting.create({ data: { key: st.key, value: st.value } }).catch(() => {});
     await db.eventChecklistTemplate.deleteMany({ where: { name: { startsWith: "Test " } } }).catch(() => {});
     for (const id of made) {
       const e = await db.eventRecord.findUnique({ where: { id }, select: { productionId: true } });

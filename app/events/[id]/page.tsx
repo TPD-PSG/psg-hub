@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { requireEvent, eventJson } from "@/lib/events";
 import { loadProductionForViewer } from "@/lib/productionData";
 import { visibleGroups } from "@/lib/eventsCore";
+import { eventsRules } from "@/lib/eventSettings";
 import type { Production } from "@/app/productions/[id]/shared";
 import EventView, { type EventData } from "./EventView";
 
@@ -24,7 +25,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   return (
     <div className="nl-scope">
       <EventView key={id} initial={event} initialProd={JSON.parse(JSON.stringify(prod.data)) as Production}
-        groups={visibleGroups(r, event.eventType, event.sections)} canEdit={r !== "crew" && r !== "finance"} canSwitchPm={r === "lead" || r === "director"} canManageTeam={got.v.role === "admin" || got.v.role === "member"} />
+        groups={visibleGroups(r, event.eventType, event.sections, await eventsRules())} canEdit={r !== "crew" && r !== "finance"} canSwitchPm={r === "lead" || r === "director"} canManageTeam={got.v.role === "admin" || got.v.role === "member"} />
     </div>
   );
 }

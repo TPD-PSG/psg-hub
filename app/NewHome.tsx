@@ -165,8 +165,9 @@ export default function NewHome({ viewer, data, shows, alerts = [] }: { viewer: 
           {data.companies ? (
             <Panel title="Companies" more={{ href: "/director", label: "Director dashboard" }} pad={false}>
               {data.companies.length === 0 ? <EmptyState title="No companies yet" /> : data.companies.map(c => (
-                <ListRow key={c.name} href={c.spaceSlug ? `/spaces/${c.spaceSlug}` : "/director"} title={c.name}
-                  line={c.live || c.pipeline?.open || c.next14 ? [`${plural(c.live, "live show")}`, c.pipeline && data.seeBd ? `${k(c.pipeline.weighted)} pipeline` : null, `${plural(c.next14, "date")} in the next 14 days`].filter(Boolean).join(" · ") : "Nothing on"} />
+                <ListRow key={c.name} href={c.href ?? (c.spaceSlug ? `/spaces/${c.spaceSlug}` : "/director")} title={c.name}
+                  line={c.events ? [`${c.events.year}: ${k(c.events.revenue)}${c.events.target ? ` of ${k(c.events.target)} target` : " confirmed"}`, plural(c.live, "live event"), c.pipeline?.open ? `${k(c.pipeline.weighted)} pencilled` : null, `${plural(c.next14, "build")} in the next 14 days`].filter(Boolean).join(" · ")
+                    : c.live || c.pipeline?.open || c.next14 ? [`${plural(c.live, "live show")}`, c.pipeline && data.seeBd ? `${k(c.pipeline.weighted)} pipeline` : null, `${plural(c.next14, "date")} in the next 14 days`].filter(Boolean).join(" · ") : "Nothing on"} />
               ))}
             </Panel>
           ) : (

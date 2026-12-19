@@ -93,9 +93,17 @@ export const TYPE_SECTION_DEFAULTS: Record<string, Partial<Record<EventType, boo
   dates: { outdoor: true, conference: false, awards: false, stand: true, private: false, charity: false, community: false },
 };
 
-/** Is this section switched on for an event of this type, with its own changes? */
-export function sectionOn(key: string, type: string, overrides: Record<string, boolean> | null | undefined): boolean {
+/** What Events › Set up has changed from the defaults (stage 1.5): sections per type, and who sees what. */
+export type EventsRules = {
+  typeSections?: Record<string, Partial<Record<string, boolean>>>;
+  roleSections?: Partial<Record<string, string[]>>;
+};
+
+/** Is this section switched on for an event of this type, with its own changes (and Set up's)? */
+export function sectionOn(key: string, type: string, overrides: Record<string, boolean> | null | undefined, rules?: EventsRules | null): boolean {
   if (overrides && typeof overrides[key] === "boolean") return overrides[key];
+  const set = rules?.typeSections?.[key]?.[type];
+  if (typeof set === "boolean") return set;
   const d = TYPE_SECTION_DEFAULTS[key];
   if (!d) return true;
   return d[type as EventType] ?? true;
@@ -145,24 +153,53 @@ export const ROLE_SECTIONS: Record<EventsRole, string[]> = {
   // Crew: run sheets and site contacts, on the day
   crew: ["onday"],
 };
-export const roleSees = (r: EventsRole | null, key: string) => !!r && ROLE_SECTIONS[r].includes(key);
+/** Does this role see this section? Directors always see everything; the rest as Set up says, else the defaults. */
+export function roleSees(r: EventsRole | null, key: string, rules?: EventsRules | null): boolean {
+  if (!r) return false;
+  if (r === "director") return true;
+  const set = rules?.roleSections?.[r];
+  return (Array.isArray(set) ? set : ROLE_SECTIONS[r]).includes(key);
+}
 
 /** The sections this person sees on this event, in panel order: built, on for the type, allowed for the role. */
-export function visibleGroups(r: EventsRole | null, type: string, overrides: Record<string, boolean> | null | undefined) {
+export function visibleGroups(r: EventsRole | null, type: string, overrides: Record<string, boolean> | null | undefined, rules?: EventsRules | null) {
   return EVENT_GROUPS
-    .map(g => ({ label: g.label, sections: g.sections.filter(s => BUILT_SECTIONS.has(s.key) && sectionOn(s.key, type, overrides) && roleSees(r, s.key)) }))
+    .map(g => ({ label: g.label, sections: g.sections.filter(s => BUILT_SECTIONS.has(s.key) && sectionOn(s.key, type, overrides, rules) && roleSees(r, s.key, rules)) }))
     .filter(g => g.sections.length);
 }
 
 /** Productions section keys this role may not use on an event's production (enforced by lib/access). */
-export function hiddenProdSections(r: EventsRole | null): string[] {
-  return ALL_SECTIONS.filter(s => s.prod && !roleSees(r, s.key)).map(s => s.prod as string)
+export function hiddenProdSections(r: EventsRole | null, rules?: EventsRules | null): string[] {
+  return ALL_SECTIONS.filter(s => s.prod && !roleSees(r, s.key, rules)).map(s => s.prod as string)
     // Productions-only sections an event never shows: off for anyone reaching it as an event
     .concat(r === "crew" ? ["callsheets", "tour", "reports", "closedown", "notes", "meetings", "tasks"] : []);
 }
 
 /** The request header the door (proxy) sets on an Events-only visit to a production API (lib/access). */
 export const EVENTS_DOOR = "x-hub-events-door";
+
+/** Tidy Set up's sections-per-type and who-sees-what before saving: known sections, types and roles only. */
+export function cleanRules(raw: unknown): EventsRules {
+  const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const out: EventsRules = {};
+  if (o.typeSections && typeof o.typeSections === "object") {
+    out.typeSections = {};
+    for (const [k, v] of Object.entries(o.typeSections as Record<string, unknown>)) {
+      if (k === "overview" || !ALL_KEYS.includes(k) || !v || typeof v !== "object") continue;
+      const row: Partial<Record<string, boolean>> = {};
+      for (const [t, on] of Object.entries(v as Record<string, unknown>)) if (isEventType(t) && typeof on === "boolean") row[t] = on;
+      out.typeSections[k] = row;
+    }
+  }
+  if (o.roleSections && typeof o.roleSections === "object") {
+    out.roleSections = {};
+    for (const [r, v] of Object.entries(o.roleSections as Record<string, unknown>)) {
+      if (!isEventsRole(r) || r === "director" || !Array.isArray(v)) continue;
+      out.roleSections[r] = [...new Set(v.filter((k): k is string => typeof k === "string" && ALL_KEYS.includes(k)))];
+    }
+  }
+  return out;
+}
 
 // ── Countdown checklist (stage 1.5, mock-up "Checklist") ──────────────────────
 export type ChecklistTemplateItem = { weeks: number; title: string; who: string | null };

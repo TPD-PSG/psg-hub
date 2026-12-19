@@ -24,7 +24,8 @@ export async function GET() {
   };
 
   const limit = role === "admin" ? null : await companyLimit(Number(user.id)); // companies they can see
-  const where: Record<string, unknown> = { archived: false, ...entityWhere(limit) };
+  // Events kept to Events (stage 1.5b: the events team has its own row on Home) until PSG manage the production
+  const where: Record<string, unknown> = { archived: false, eventOnly: false, ...entityWhere(limit) };
   if (role !== "admin" && !perms.allProductions) where.team = { some: { userId: Number(user.id) } };
   const range = { startDate: true, endDate: true } as const;
 

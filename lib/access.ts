@@ -6,6 +6,7 @@ import { parsePerms, hiddenSectionsFor } from "@/lib/permissions";
 import { companyLimit, inScope } from "@/lib/companyScope";
 import { headers } from "next/headers";
 import { eventsRoleOf, seesAllEvents, hiddenProdSections, EVENTS_DOOR } from "@/lib/eventsCore";
+import { eventsRules } from "@/lib/eventSettings";
 
 type Access = { session: Session; role: string; userId: number; hidden: Set<string> } | { error: NextResponse };
 
@@ -37,7 +38,7 @@ export async function requireProductionAccess(productionId: string | number, sec
       const asProduction = !viaEventsDoor && !ev.eventOnly && (role === "member" && parsePerms(user.permissions).allProductions || !!team) && !(role === "member" && !parsePerms(user.permissions).modules.includes("productions"));
       if (!asEvent && !asProduction) return { error: NextResponse.json({ error: "You don't have access to this event" }, { status: 403 }) };
       if (!asProduction) {
-        hidden = new Set(hiddenProdSections(r));
+        hidden = new Set(hiddenProdSections(r, await eventsRules())); // Events › Set up › Who sees what
         if (section && hidden.has(section)) return { error: NextResponse.json({ error: "You don't have access to this section" }, { status: 403 }) };
         const limit = await companyLimit(userId);
         if (limit) {

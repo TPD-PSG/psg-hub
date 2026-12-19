@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireEvent } from "@/lib/events";
 import { eventDays, roleSees } from "@/lib/eventsCore";
+import { eventsRules } from "@/lib/eventSettings";
 import { crewItems, staffItems } from "@/lib/plannerServer";
 import { clashesWith, type PlanItem, type Clash } from "@/lib/planner";
 import { ownedFor, hiresAround } from "@/lib/rentalAccess";
@@ -57,7 +58,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
     }
   }
   // Site plans and drawings: the documents in a folder whose name says site, plan, CAD or drawing
-  const docs = roleSees(got.v.eventsRole, "documents")
+  const docs = roleSees(got.v.eventsRole, "documents", await eventsRules())
     ? await prisma.productionDocument.findMany({ where: { productionId: pid }, select: { id: true, name: true, folder: true, updatedAt: true }, orderBy: { updatedAt: "desc" }, take: 40 })
     : [];
   const site = docs.filter(d => /site|plan|cad|drawing|map/i.test(`${d.folder} ${d.name}`)).slice(0, 6);

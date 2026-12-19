@@ -2,6 +2,7 @@
 import { prisma } from "@/lib/prisma";
 import { eventWhere, type EventViewer } from "@/lib/events";
 import { WON_STATUSES } from "@/lib/eventsCore";
+import { eventsTargets } from "@/lib/eventSettings";
 
 export async function loadEventList(v: EventViewer, year: number) {
   const rows = await prisma.eventRecord.findMany({
@@ -24,7 +25,7 @@ export async function loadEventList(v: EventViewer, year: number) {
   const figures = {
     confirmed: won.length,
     revenue: won.reduce((s, e) => s + (e.value ?? 0), 0),
-    target: null as number | null, // Set up › Target (stage 1.5)
+    target: (await eventsTargets())[String(year)] ?? null, // Events › Set up › Target (stage 1.5b)
     pipeline: inYear.filter(e => e.status === "pencilled").reduce((s, e) => s + (e.value ?? 0), 0),
     pipelineCount: inYear.filter(e => e.status === "pencilled").length,
   };

@@ -4,6 +4,7 @@
 // Each view and modal lives in its own file in this folder.
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { confirmDialog } from "@/components/Dialogs";
 import { STAGES, weightedValue, stuckReason, isOpen } from "@/lib/bdPipeline";
 import { alertDialog } from "@/components/Dialogs";
@@ -22,7 +23,10 @@ import { AddClientModal } from "./ClientModals";
 export type { Client, Opportunity, EntityOption, UserOption, BDInitial } from "./bdTypes";
 
 // Opportunities and clients arrive with the page (loaded on the server by page.tsx)
-export default function BDView({ initial }: { initial: BDInitial }) {
+/** The events team's year (Events stage 1.5b), shown to people with Events. */
+export type EventsTeamYear = { year: number; target: number | null; revenue: number; confirmed: number; pipeline: number; pipelineCount: number };
+
+export default function BDView({ initial, events }: { initial: BDInitial; events?: EventsTeamYear | null }) {
   const router = useRouter();
   const [opps, setOpps] = useState<Opportunity[]>(initial?.opps ?? []);
   const [clients, setClients] = useState<Client[]>(initial?.clients ?? []);
@@ -254,6 +258,16 @@ export default function BDView({ initial }: { initial: BDInitial }) {
           </button>
         </div>
       </div>
+
+      {events && (
+        <Link href="/events" className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border px-4 py-3 text-sm hover:bg-white/5" style={{ borderColor: "var(--psg-card-border)" }} aria-label="Events team">
+          <span className="font-semibold text-white">{`Events team ${events.year}`}</span>
+          <span>{fmtValue(events.revenue) ?? "£0"} confirmed{events.target ? ` of ${fmtValue(events.target)} target (${Math.round((events.revenue / events.target) * 100)}%)` : ""} · {events.confirmed} event{events.confirmed === 1 ? "" : "s"}</span>
+          <span style={{ color: "var(--psg-muted)" }}>{fmtValue(events.pipeline) ?? "£0"} pencilled ({events.pipelineCount})</span>
+          {events.target != null && <span className="h-1.5 rounded-full overflow-hidden" style={{ width: 120, background: "var(--psg-card-border)" }}><span className="block h-full" style={{ width: `${Math.min(100, (events.revenue / events.target) * 100)}%`, background: "var(--psg-blue)" }} /></span>}
+          <span className="ml-auto text-blue-300">All events →</span>
+        </Link>
+      )}
 
       {/* View toggle + stage filter */}
       <div className="flex items-center gap-3 flex-wrap">

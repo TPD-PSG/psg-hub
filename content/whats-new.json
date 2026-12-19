@@ -1,5 +1,14 @@
 [
  {
+  "key": "events-setup",
+  "shippedAt": "2026-12-19T23:00:00Z",
+  "area": "productions",
+  "access": "module:events",
+  "link": "/events/setup",
+  "title": "Events set up: sections per type, who sees what, and the events target",
+  "summary": "Events › Set up has three new tabs. Event types and sections sets which sections each type of event has; any event can still switch one on or off. Who sees what sets which sections the events lead, PM, Finance and crew see inside an event (directors always see everything). Target holds the events team's revenue target for each year. All events shows revenue against it, and the events team now has its own row in Companies on Home and on the Business Development page. Events stay out of the company rows until PSG manage the production."
+ },
+ {
   "key": "events-checklist",
   "shippedAt": "2026-12-19T22:00:00Z",
   "area": "productions",

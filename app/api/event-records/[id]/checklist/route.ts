@@ -4,12 +4,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireEvent } from "@/lib/events";
 import { roleSees } from "@/lib/eventsCore";
+import { eventsRules } from "@/lib/eventSettings";
 import { applyTemplate, canEditChecklist, checklistJson, readItem } from "@/lib/eventChecklist";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const got = await requireEvent((await params).id);
   if ("error" in got) return got.error;
-  if (!roleSees(got.v.eventsRole, "checklist")) return NextResponse.json({ error: "The checklist isn't part of your events role" }, { status: 403 });
+  if (!roleSees(got.v.eventsRole, "checklist", await eventsRules())) return NextResponse.json({ error: "The checklist isn't part of your events role" }, { status: 403 });
   return NextResponse.json(await checklistJson(got.event));
 }
 

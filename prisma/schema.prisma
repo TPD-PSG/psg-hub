@@ -10296,6 +10296,9 @@ model EventRecord {
   runSheets     EventRunSheet[]
   issues        EventIssue[]
   sites         EventSite[] // stage 3.6: dates and sites for roadshows and series
+  // Stage 4.1: client funds (the client's money held as their agent; kept in the Hub only, not Sage, for now)
+  fundCalls     EventFundCall[]
+  fundPayments  EventFundPayment[]
   radioChannels String?
   siteContacts  String?
   // Stage 3.1b, by event type: line-up (artists, speakers, presenters), cue sheet with script, stand artwork
@@ -10308,6 +10311,10 @@ model EventRecord {
   // Stage 3.7: the public info page (JSON: opening times, site map, getting there, FAQs, updates) and its link code
   publicInfo      String?
   publicCode      String?  @unique
+  // Stage 4.1: the client approves supplier invoices over this (null: £1,000); the final statement's sign-off
+  fundLimit       Float?
+  fundSignedOffAt DateTime?
+  fundSignedOffBy String?
   eventsLeadId Int? // a User; no relation, so the User model stays as it is
   createdById  Int?
   createdAt    DateTime   @default(now())
@@ -10447,6 +10454,68 @@ model EventSite {
   updatedAt     DateTime    @updatedAt
 
   @@index([eventRecordId, day])
+}
+
+// Events stage 4.1 (19 Dec 2026, mock-up "Client funds"): funds calls to the client, supplier invoices paid from
+// their money (the client approves any over the event's limit; nothing is paid until the funds are held), refunds,
+// and the invoice and receipt behind every payment. The Hub only, not Sage, until the accountant says how.
+model EventFundCall {
+  id             Int         @id @default(autoincrement())
+  eventRecordId  Int
+  eventRecord    EventRecord @relation(fields: [eventRecordId], references: [id], onDelete: Cascade)
+  label          String
+  amount         Float
+  dueKind        String      @default("date") // on_booking | date
+  dueDate        DateTime?
+  status         String      @default("draft") // draft | sent | received
+  sentAt         DateTime?
+  receivedAt     DateTime?
+  receivedAmount Float?
+  reference      String?
+  createdById    Int?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@index([eventRecordId])
+}
+
+model EventFundPayment {
+  id            Int                @id @default(autoincrement())
+  eventRecordId Int
+  eventRecord   EventRecord        @relation(fields: [eventRecordId], references: [id], onDelete: Cascade)
+  kind          String             @default("supplier") // supplier | refund
+  supplierId    Int? // a Supplier; no relation
+  payee         String
+  what          String?
+  reference     String? // their invoice number
+  amount        Float
+  dueDate       DateTime?
+  status        String             @default("approved") // client | approved | paid | rejected
+  clientOkAt    DateTime?
+  clientOkBy    String? // who approved for the client, and how
+  paidAt        DateTime?
+  paidRef       String?
+  notes         String?
+  createdById   Int?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  files         EventFundFile[]
+
+  @@index([eventRecordId])
+}
+
+model EventFundFile {
+  id        Int              @id @default(autoincrement())
+  paymentId Int
+  payment   EventFundPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  kind      String // invoice | receipt
+  name      String
+  mime      String
+  fileKey   String?
+  data      String           @default("")
+  createdAt DateTime         @default(now())
+
+  @@index([paymentId])
 }
 
 model EventRunSheet {

@@ -1,5 +1,14 @@
 [
   {
+    "key": "events-client-funds",
+    "shippedAt": "2026-12-19",
+    "area": "productions",
+    "access": "module:events",
+    "link": "/events",
+    "title": "Events: client funds",
+    "summary": "Each event now has a Client funds section for the client's money PSG holds and pays out at cost. Raise funds calls and mark them received, add supplier invoices with the invoice attached, and pay them from the fund. Anything over the event's limit (£1,000 unless you change it) waits for the client's approval, and nothing can be paid unless the money is held. The fund statement shows every payment in and out with a running balance and exports to a spreadsheet. After the event it shows what to refund to the client or raise as a final call. Client money stays in the Hub for now and isn't sent to Sage."
+  },
+  {
     "key": "marketing-briefs-now",
     "shippedAt": "2026-12-19",
     "area": "business",

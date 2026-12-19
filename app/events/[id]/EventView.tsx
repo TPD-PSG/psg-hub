@@ -27,6 +27,7 @@ import OverviewPanel from "./Overview";
 import ChecklistPanel from "./Checklist";
 import WeatherPanel from "./Weather";
 import SitesPanel from "./Sites";
+import FundsPanel from "./Funds";
 import SuppliersPanel from "./Suppliers";
 import SafetyPanel from "./Safety";
 import ContractPanel from "./Contract";
@@ -104,6 +105,7 @@ function Inner({ initial, initialProd, groups, canEdit, canSwitchPm, canManageTe
       {section === "checklist" && <ChecklistPanel eventId={event.id} canEdit={canEdit} teamRoles={event.teamRoles.map(t => t.role)} />}
       {section === "checklist" && <WeatherPanel eventId={event.id} canEdit={canEdit} />}
       {section === "dates" && <SitesPanel eventId={event.id} />}
+      {section === "funds" && <FundsPanel eventId={event.id} />}
       {section === "suppliers" && <SuppliersPanel eventId={event.id} />}
       {section === "safety" && <SafetyPanel eventId={event.id} tabProps={tabProps} canEditHs={canEdit && (userRole === "admin" || userRole === "member")} />}
       {section === "contract" && <ContractPanel eventId={event.id} />}

@@ -2,7 +2,7 @@
 
 PSG mailing list stage 2 (19 Dec 2026). Plan: https://claude.ai/artifact/DoLS7A2nhpKC24YrJRbHRf
 
-Each PSG app (Stage Door, Stagecycle, Night Run, x-over, Stagestruck) sends the PSG Hub the people who book a demo, sign up, start a trial or pay, and anyone who signs up for news only. The Hub puts them on the one PSG list with that app ticked under **Apps news**. Ticketnest keeps its own list.
+Each PSG app (Stage Door, Stagecycle, x-over, Stagestruck) sends the PSG Hub the people who book a demo, sign up, start a trial or pay, and anyone who signs up for news only. The Hub puts them on the one PSG list with that app ticked under **Apps news**. Ticketnest keeps its own list. Night Run sends nobody (Toby, 19 Dec 2026: hauliers that use it compete with PSG's own haulage, and its screens never name PSG); its brand stays an app in the Hub.
 
 ## The app's secret
 
@@ -10,7 +10,7 @@ Each app has its own secret. Make a 64-character password (letters and numbers o
 
 | Where | Variable |
 |---|---|
-| PSG Hub (Railway › Variables) | `MAILING_LIST_TOKEN_STAGE_DOOR` (the app key in capitals, dashes as underscores: `MAILING_LIST_TOKEN_STAGECYCLE`, `_NIGHT_RUN`, `_X_OVER`, `_STAGESTRUCK`) |
+| PSG Hub (Railway › Variables) | `MAILING_LIST_TOKEN_STAGE_DOOR` (the app key in capitals, dashes as underscores: `MAILING_LIST_TOKEN_STAGECYCLE`, `_X_OVER`, `_STAGESTRUCK`) |
 | The app (Railway or DigitalOcean) | `PSG_HUB_MAILING_LIST_TOKEN` |
 
 Until both are set, the app can't send anyone, and its forms work as before.
@@ -25,7 +25,7 @@ Until both are set, the app can't send anyone, and its forms work as before.
 ] }
 ```
 
-- `app`: the app key set on the brand (Marketing › Brands, budgets & approvers): `stage-door`, `stagecycle`, `night-run`, `x-over`, `stagestruck`.
+- `app`: the app key set on the brand (Marketing › Brands, budgets & approvers): `stage-door`, `stagecycle`, `x-over`, `stagestruck` (`night-run` is set on its brand, but Night Run is given no secret).
 - `source`: `demo`, `signup`, `trial` or `customer` join at once under the soft opt-in. `newsletter` gets a confirm email first (double opt-in).
 - `optOut: true` means they ticked "Don't send me PSG app news". The Hub saves nothing. The app may also leave them out.
 - Up to 200 contacts a call. One contact's fields can also go at the top level, without `contacts`.

@@ -4,6 +4,7 @@
 // with its draft quote, and venue holds with when they end. Opening an enquiry marks it seen.
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { Button, Chip, Panel } from "@/components/nl";
 import { Modal } from "@/components/Modal";
@@ -104,6 +105,7 @@ export default function EnquiriesView({ initial }: { initial: Enquiries }) {
 }
 
 function EnquiryModal({ e, canEdit, onClose, onAction, onHold }: { e: Enquiry; canEdit: boolean; onClose: () => void; onAction: (a: "close" | "reopen") => Promise<void>; onHold: () => void }) {
+  const router = useRouter();
   const row = (k: string, v: React.ReactNode) => (v ? <div className="flex gap-3 py-2 text-sm" style={line}><span className="nl-caps shrink-0" style={{ width: 90 }}>{k}</span><span className="flex-1" style={{ whiteSpace: "pre-wrap" }}>{v}</span></div> : null);
   return (
     <Modal title={e.organisation ?? e.name} onClose={onClose}>
@@ -118,6 +120,7 @@ function EnquiryModal({ e, canEdit, onClose, onAction, onHold }: { e: Enquiry; c
         <div className="flex flex-wrap gap-2 mt-3">
           {e.quote && <Button href={e.quote.link}>{e.quote.status === "draft" ? "Work on the quote" : "Open the quote"}</Button>}
           {e.eventRecordId && <Button kind="outline" href={`/events/${e.eventRecordId}`}>Open the event</Button>}
+          {canEdit && e.open && <Button kind="outline" onClick={() => void fetch("/api/event-records/proposals", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enquiryId: e.id }) }).then(r => r.json()).then(j => { if (j.id) router.push(`/events/proposals/${j.id}`); })}>Make a proposal</Button>}
           {canEdit && e.open && <Button kind="outline" onClick={onHold}>Hold a venue</Button>}
           {canEdit && e.open && <Button kind="outline" onClick={() => void onAction("close")}>Close it</Button>}
           {canEdit && e.status.label === "Closed" && <Button kind="outline" onClick={() => void onAction("reopen")}>Reopen</Button>}

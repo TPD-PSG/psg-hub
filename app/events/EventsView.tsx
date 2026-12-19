@@ -43,6 +43,7 @@ export default function EventsView({ initial, canCreate }: { initial: ListData; 
         {canCreate && (
           <div className="ml-auto flex flex-wrap gap-2">
             <Button kind="outline" href="/events/enquiries">Enquiries</Button>
+            <Button kind="outline" href="/events/proposals">Proposals</Button>
             <Button kind="outline" href="/events/suppliers">Suppliers</Button>
             <Button kind="outline" href="/events/setup">Set up</Button>
             <Button kind="outline" icon={Copy} onClick={() => setCopying(true)}>Copy an event</Button>

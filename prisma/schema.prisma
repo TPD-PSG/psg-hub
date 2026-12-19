@@ -10320,6 +10320,29 @@ model EventBookingQuote {
   @@index([bookingId])
 }
 
+// Events stage 2.7 (19 Dec 2026, mock-up "Proposal builder"): a proposal built from an enquiry, in sections to reorder
+// (cover, concept and mood board, venue, price options, case studies, team, timeline, terms). sections is JSON
+// [{ id, kind, title, status draft|check|done, body, images, venue, options, caseStudyIds, cvIds, team, timeline }].
+// Sending, tracking and the client accepting come in stage 2.8.
+model EventProposal {
+  id          Int       @id @default(autoincrement())
+  enquiryId   Int?
+  quoteId     Int? // the enquiry's draft quote, which the accepted option becomes
+  title       String
+  clientName  String
+  venue       String?
+  eventDate   DateTime?
+  guests      Int?
+  version     Int       @default(1)
+  status      String    @default("draft") // draft | sent | accepted | declined
+  sections    String    @default("[]")
+  createdById Int?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([enquiryId])
+}
+
 // Events stage 2.6 (19 Dec 2026, mock-up "Enquiries and venue holds"): new events work, from the PSG website's
 // enquiry form (Events option) or added by the team. Each lands with a draft quote (jobType "events"), like Rentals.
 // quoteId, leadId and eventRecordId have no relations so other models stay untouched.

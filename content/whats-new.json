@@ -1,5 +1,14 @@
 [
   {
+    "key": "events-proposal-builder",
+    "shippedAt": "2026-12-19",
+    "area": "productions",
+    "access": "module:events",
+    "link": "/events/proposals",
+    "title": "Events: build a proposal from an enquiry",
+    "summary": "Open an enquiry and press Make a proposal. It starts with the usual sections (cover, concept and mood board, venue, Good / Better / Best prices, case studies, team, timeline, terms), which you can drag into any order. Claude can draft the words, you can pick photos from Marketing's cleared library and case studies or CVs from the Tenders library, and Preview shows it as the client will see it. Download PDF is there too. Sending it to the client comes next."
+  },
+  {
     "key": "events-enquiries-venue-holds",
     "shippedAt": "2026-12-19",
     "area": "productions",

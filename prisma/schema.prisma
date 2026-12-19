@@ -10247,6 +10247,7 @@ model EventRecord {
   emp          String? // JSON [{ key, title, status, note }]: the event management plan's parts (stage 2.3)
   safetyNumbers String? // JSON { capacity, medical, security, stewards, notes }: numbers per day (stage 2.3)
   licences     EventLicence[] // licences and dates (stage 2.3)
+  signoffSends String? // JSON [{ at, to, by, pages }]: the sign-off pack sent to the SAG or venue (stage 2.4)
   eventsLeadId Int? // a User; no relation, so the User model stays as it is
   createdById  Int?
   createdAt    DateTime   @default(now())

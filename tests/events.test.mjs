@@ -345,6 +345,25 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     ok(r.status === 200 && !(await r.json()).licences.some(l => l.id === lic1.id), "remove a licence");
     ok((await (await m2(`/api/event-records/${ev.id}/summary`)).json()).groups?.some(g => g.sections.some(x => x.key === "safety")), "Safety and licensing is in the event's menu");
 
+    // ── Stage 2.4: the one-PDF sign-off pack ─────────────────────────────────
+    await db.productionDocument.create({ data: { productionId: rec.productionId, name: "Test site plan v3.pdf", mime: "application/pdf", data: Buffer.from("%PDF-1.4 test").toString("base64"), folder: "Site plans" } });
+    let so = await (await m2(`/api/event-records/${ev.id}/signoff`)).json();
+    ok(so.event?.name && so.emp?.length >= 8 && so.numbers?.security === 24 && so.sitePlans?.some(d => d.name === "Test site plan v3.pdf") && so.pack === null, "the sign-off pack has the event, EMP, numbers and site plans");
+    ok(so.certificates?.some(c => c.supplier === stagingCo.name && c.certificate === "Wind rating" && c.wind === 38) && so.certificates.some(c => c.supplier === stagingCo.name && /^Public liability/.test(c.certificate)), "each booked supplier's certificates, PLI and wind limit, for the pack");
+    const fakePdf = "data:application/pdf;base64," + Buffer.from("%PDF-1.4 test pack").toString("base64");
+    await check("member", "the pack can't go before the H&S pack is countersigned", m2(`/api/event-records/${ev.id}/signoff/send`, { method: "POST", body: JSON.stringify({ to: "sag@example.test", message: "Hello", pdf: fakePdf }) }), 409);
+    const psgCo = await db.hsCompany.findUnique({ where: { code: "PSG" } });
+    if (psgCo) {
+      await db.hsShowPack.create({ data: { productionId: rec.productionId, companyId: psgCo.id, writtenAt: new Date(), writtenName: "Test writer", reviewedAt: new Date(), reviewedName: "Test reviewer", counterAt: new Date(), counterName: "Test director" } });
+      so = await (await m2(`/api/event-records/${ev.id}/signoff`)).json();
+      ok(so.pack?.countersigned === true && so.pack.status === "signed", "a countersigned H&S pack lets it go");
+      await check("member", "sending needs an email address", m2(`/api/event-records/${ev.id}/signoff/send`, { method: "POST", body: JSON.stringify({ to: "nope", message: "Hello", pdf: fakePdf }) }), 400);
+      await check("member", "sending needs the PDF", m2(`/api/event-records/${ev.id}/signoff/send`, { method: "POST", body: JSON.stringify({ to: "sag@example.test", message: "Hello", pdf: "data:application/pdf;base64,bm90IGEgcGRm" }) }), 400);
+      await check("member", "sending needs a message", m2(`/api/event-records/${ev.id}/signoff/send`, { method: "POST", body: JSON.stringify({ to: "sag@example.test", message: " ", pdf: fakePdf }) }), 400);
+      saf = await (await m2(`/api/event-records/${ev.id}/safety`)).json();
+      ok(saf.pack?.countersigned === true && saf.emp.find(p => p.key === "ras")?.show.label !== undefined, "Safety and licensing sees the H&S pack");
+    }
+
     // ── Stage 1.4: from a won quote or tender, and Copy an event ───────────────
     const qClient = await db.client.findFirst({ select: { id: true } });
     const quote = await db.quote.create({ data: { number: `S-TEST-${Date.now()}`, title: "Test Awards Night quote", jobType: "events", status: "accepted", decidedAt: new Date(), clientId: qClient.id,
@@ -417,6 +436,8 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await check("member", "Finance: sees the supplier directory", m4("/api/event-records/suppliers"), 200);
     await check("member", "Finance: sees kit and crew", m4(`/api/event-records/${ev.id}/kit`), 200);
     await check("member", "Finance: sees safety and licensing", m4(`/api/event-records/${ev.id}/safety`), 200);
+    await check("member", "Finance: can look at the sign-off pack", m4(`/api/event-records/${ev.id}/signoff`), 200);
+    await check("member", "Finance can't send it", m4(`/api/event-records/${ev.id}/signoff/send`, { method: "POST", body: "{}" }), 403);
     await check("member", "Finance can't add licences", m4(`/api/event-records/${ev.id}/safety/licences`, { method: "POST", body: JSON.stringify({ what: "x" }) }), 403);
     await check("member", "Finance can't change the power plan", m4(`/api/event-records/${ev.id}/kit`, { method: "PUT", body: JSON.stringify({ power: {} }) }), 403);
     await check("member", "Finance can't change templates", m4("/api/event-records/templates", { method: "POST", body: JSON.stringify({ name: "x" }) }), 403);
@@ -438,6 +459,7 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await check("freelancer", "crew: not the supplier directory", f2("/api/event-records/suppliers"), 403);
     await check("freelancer", "crew: not kit and crew", f2(`/api/event-records/${ev.id}/kit`), 403);
     await check("freelancer", "crew: not safety and licensing", f2(`/api/event-records/${ev.id}/safety`), 403);
+    await check("freelancer", "crew: not the sign-off pack", f2(`/api/event-records/${ev.id}/signoff`), 403);
     await check("freelancer", "crew: not the checklist", f2(`/api/event-records/${ev.id}/checklist`), 403);
     await check("freelancer", "crew can't set up events", f2("/api/event-records", { method: "POST", body: JSON.stringify({ name: "x", eventType: "outdoor" }) }), 403);
   } finally {

@@ -1,5 +1,14 @@
 [
  {
+  "key": "events-signoff-pack",
+  "shippedAt": "2026-12-20T02:30:00Z",
+  "area": "productions",
+  "access": "module:events",
+  "link": "/events",
+  "title": "Events: one-PDF sign-off pack for the SAG or venue",
+  "summary": "In an event's Safety and licensing, the Sign-off pack makes one PDF for the Safety Advisory Group or venue: a cover with the event and its H&S sign-off, a contents page, the event management plan, numbers per day, licences and dates, every booked supplier's certificates (with wind limits), the site plans list, then every risk assessment and method statement from the H&S pack. Preview or download it, or Send to SAG from the Hub with the site plans attached; it can be sent once a director has countersigned the H&S pack, and the Hub records when and who it went to."
+ },
+ {
   "key": "apps-ticketnest-numbers",
   "shippedAt": "2026-12-20T00:50:00.000Z",
   "area": "hub",

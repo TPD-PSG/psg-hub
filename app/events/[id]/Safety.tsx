@@ -12,6 +12,7 @@ import { EMP_STATUS, LICENCE_DATE_KINDS, LICENCE_STATUS, LICENCE_SUGGESTIONS, ty
 import type { TabProps } from "@/app/productions/[id]/shared";
 import HealthSafetyTab from "@/app/productions/[id]/tabs/HealthSafety";
 import { inputStyle } from "../eventUi";
+import SignoffPack from "./SignoffPack";
 
 type Tone = "good" | "warn" | "bad" | null;
 type Emp = { key: string; title: string; status: EmpStatus; note: string; show: { label: string; tone: Tone; auto: boolean } };
@@ -30,6 +31,7 @@ export default function SafetyPanel({ eventId, tabProps, canEditHs }: { eventId:
   const [d, setD] = useState<Data | null>(null);
   const [error, setError] = useState("");
   const [modal, setModal] = useState<"emp" | "numbers" | number | "new" | null>(null);
+  const [tick, setTick] = useState(0);
   useEffect(() => {
     fetch(base).then(async r => { const j = await r.json().catch(() => ({})); if (r.ok) setD(j); else setError(j.error ?? "Couldn't load safety and licensing"); }).catch(() => setError("Couldn't load safety and licensing"));
   }, [base]);
@@ -38,7 +40,7 @@ export default function SafetyPanel({ eventId, tabProps, canEditHs }: { eventId:
     const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { setError(j.error ?? "That didn't save"); return false; }
-    setD(j); return true;
+    setD(j); setTick(t => t + 1); return true;
   }
   if (!d) return error ? <p role="alert" className="text-sm m-0" style={{ color: "var(--nl-bad)" }}>{error}</p> : <p className="text-sm m-0">Loading…</p>;
   const n = d.numbers;
@@ -101,6 +103,8 @@ export default function SafetyPanel({ eventId, tabProps, canEditHs }: { eventId:
         {d.wind && <p className="text-sm m-0 mt-2">{`Lowest wind limit: ${d.wind.mph} mph gusts (${d.wind.supplier}).`}</p>}
         <p className="text-xs m-0 mt-2" style={muted}>Certificates are kept on each supplier in Events › Suppliers.</p>
       </Panel>
+
+      <SignoffPack eventId={eventId} canEdit={d.canEdit} refreshKey={tick} />
 
       <p className="text-xs m-0" style={muted}>The H&amp;S below uses the H&amp;S section: group risk scale, RA layout, competent person review and director countersign.</p>
       <HealthSafetyTab {...tabProps} canEdit={canEditHs} />

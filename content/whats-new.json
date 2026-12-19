@@ -1,5 +1,14 @@
 [
   {
+    "key": "events-run-sheets",
+    "shippedAt": "2026-12-19",
+    "area": "productions",
+    "access": "module:events",
+    "link": "/events",
+    "title": "Events: run sheets for every day, radio channels and site contacts",
+    "summary": "Open an event and go to Run sheets and on the day. Each build, live and de-rig day has its own run sheet, timed to the minute (time, what, where, who), which sorts itself into time order. Start with the usual lines or copy another day, then Mark Ready when it's checked, and Print it. Beside it, set the radio channels and pick the site contacts (with their channel) from the event's contacts. Crew on the event see Ready run sheets and the site contacts; sending them to the crew app comes next."
+  },
+  {
     "key": "events-proposal-send-accept",
     "shippedAt": "2026-12-19",
     "area": "productions",

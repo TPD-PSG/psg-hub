@@ -28,6 +28,7 @@ import ChecklistPanel from "./Checklist";
 import SuppliersPanel from "./Suppliers";
 import SafetyPanel from "./Safety";
 import ContractPanel from "./Contract";
+import OnDayPanel from "./OnDay";
 import type { TeamRole } from "@/lib/eventsCore";
 
 export type EventData = {
@@ -102,6 +103,7 @@ function Inner({ initial, initialProd, groups, canEdit, canSwitchPm, canManageTe
       {section === "suppliers" && <SuppliersPanel eventId={event.id} />}
       {section === "safety" && <SafetyPanel eventId={event.id} tabProps={tabProps} canEditHs={canEdit && (userRole === "admin" || userRole === "member")} />}
       {section === "contract" && <ContractPanel eventId={event.id} />}
+      {section === "onday" && <OnDayPanel eventId={event.id} />}
       {section === "schedule" && <ScheduleTab {...tabProps} />}
       {section === "advancing" && <AdvancingTab {...tabProps} />}
       {section === "rider" && <RiderTab {...tabProps} />}

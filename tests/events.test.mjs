@@ -1,6 +1,7 @@
 import { run } from "./lib.mjs";
 import { eventsRoleOf, visibleGroups, sectionOn, hiddenProdSections, eventNumber, datesLine, shortDates, eventDays, cleanTeamRoles, teamRowStatus, splitEventFee, weeklyFeePayments, checklistDue, checklistStatus, checklistOwner, cleanTemplateItems, roleSees, cleanRules, certSummary, bookingStatus, cleanPower, cleanPasses, passTotal, supplierSchedule, planHeadcount, empTemplate, cleanEmp, empLabel, cleanNumbers, licenceWhen, readLicence, cleanCancellation, cancellationRows, feeSummary, cleanInsurance, insuranceRows, isEventsEnquiry, cleanEnquiry, enquiryStatus, holdEnds } from "../lib/eventsCore.ts";
 import { BASE } from "./lib.mjs";
+import { cleanTime, cleanRows, cleanChannels, cleanSiteContacts, nowAndNext } from "../lib/eventOnDayCore.ts";
 import { cleanSections, starterSections, sectionChip, proposalGaps, sectionHasContent, cleanBeat, trackingSummary, timeSpent, acceptPayments } from "../lib/eventProposalCore.ts";
 
 // Events (build plan, 18 Dec 2026). Stage 1.1: who gets Events and which events, New event, the list, an
@@ -77,6 +78,15 @@ export default () => run("events", async ({ db, users, login, check, results }) 
   const pay = acceptPayments(26000, 50, new Date("2027-11-05T12:00:00Z"), today);
   ok(pay.length === 2 && pay[0].amount === 13000 && pay[0].dueDate.toISOString().slice(0, 10) === "2026-12-19" && pay[1].amount === 13000 && pay[1].dueDate.toISOString().slice(0, 10) === "2027-10-08", "accepting: half on signing, the balance four weeks before the event");
   ok(acceptPayments(1000, 100, null, today).length === 1 && acceptPayments(1000, 30, new Date("2026-12-25T12:00:00Z"), today)[1].dueDate.toISOString().slice(0, 10) === "2026-12-19", "all on signing at 100%; never due before today");
+  // Stage 3.1: run sheets
+  ok(cleanTime("9:05") === "09:05" && cleanTime("0905") === "09:05" && cleanTime("13.30") === "13:30" && cleanTime("25:00") === null && cleanTime("soon") === null, "run sheet times read 9:05, 0905 and 13.30, and refuse 25:00");
+  const crs = cleanRows([{ time: "13:30", what: "Act 1 on stage" }, { time: "", what: "", where: "" }, { time: "11:00", what: "Gates open", who: "All" }, { time: "11:00", what: "Second at eleven" }]);
+  ok("rows" in crs && crs.rows.map(r => r.time + r.what).join("|") === "11:00Gates open|11:00Second at eleven|13:30Act 1 on stage", "lines sort into time order, blank lines dropped, same-time lines keep their order");
+  ok("error" in cleanRows([{ time: "x", what: "y" }]) && "error" in cleanRows([{ time: "10:00" }]), "a line needs a real time and a what");
+  ok("error" in cleanChannels([{ ch: 1, label: "a" }, { ch: 1, label: "b" }]) && "error" in cleanChannels([{ ch: 0, label: "a" }]) && JSON.stringify(cleanChannels([{ ch: 3, label: "Stage" }, { ch: 1, label: "Site" }]).channels) === '[{"ch":1,"label":"Site"},{"ch":3,"label":"Stage"}]', "radio channels: numbered once each, in order");
+  ok("error" in cleanSiteContacts([{ contactId: 9 }], [1], []) && "error" in cleanSiteContacts([{ contactId: 1, radio: 4 }], [1], [1]) && cleanSiteContacts([{ contactId: 1, radio: 1 }, { contactId: 1 }], [1], [1]).siteContacts.length === 1, "site contacts come from the event's contacts, on its channels");
+  const nn = nowAndNext(crs.rows, "12:00");
+  ok(nn.now?.what === "Second at eleven" && nn.next?.what === "Act 1 on stage" && nowAndNext(crs.rows, "07:00").now === null, "now and next on a run sheet");
   ok("error" in cleanSections([{ kind: "nope" }]) && "error" in cleanSections("x") && cleanSections([{ kind: "prices", options: [{ name: "Good", price: "-5", items: ["a", ""] }] }]).sections[0].options[0].price === null && cleanSections([{ kind: "prices", options: [{ name: "Good", price: "-5", items: ["a", ""] }] }]).sections[0].options[0].items.length === 1, "sections are checked: real kinds only, no negative prices, empty lines dropped");
   ok(proposalGaps(st0).includes("Price every option") && proposalGaps(st0).includes("Write the concept") && proposalGaps(st0.map(x => ({ ...x, status: "done", body: x.kind === "concept" ? "A warm evening" : x.body, options: x.options.map(o => ({ ...o, price: 1000 })) }))).length === 0, "Before it goes lists what's missing, and nothing once it's ready");
   ok(bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 0 }).label === "To book" && bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 1 }).label === "Quote in" && bookingStatus({ status: "to_book", purchaseOrderId: 5, quotes: 2 }).label === "Booked" && bookingStatus({ status: "cancelled", purchaseOrderId: 5, quotes: 0 }).label === "Cancelled", "bookings read like the mock-up: to book, quote in, booked");
@@ -603,6 +613,29 @@ export default () => run("events", async ({ db, users, login, check, results }) 
 
     // ── Other roles ────────────────────────────────────────────────────────────
     await check("admin", "a director sees every event", a(`/api/event-records/${ev.id}`), 200);
+    // ── Stage 3.1: run sheets and on the day ───────────────────────────────
+    let od = await (await m2(`/api/event-records/${ev.id}/onday`)).json();
+    ok(od.canEdit === true && od.days.length === 9 && od.days[0].day === "2027-06-07" && od.days[0].phase === "Build" && od.days.find(x => x.day === "2027-06-12")?.phase === "Live" && od.sheets.length === 0, "On the day lists every day, build to de-rig, with no run sheets yet");
+    r = await m2(`/api/event-records/${ev.id}/onday/sheets`, { method: "PUT", body: JSON.stringify({ day: "2027-06-12", rows: [{ time: "13:30", what: "Act 1 on stage", where: "Main stage", who: "Stage manager" }, { time: "11:00", what: "Gates open", where: "Main gate", who: "All" }] }) });
+    od = await r.json();
+    ok(r.status === 200 && od.sheets[0].day === "2027-06-12" && od.sheets[0].status === "draft" && od.sheets[0].rows[0].what === "Gates open", "a day's run sheet saves, in time order, as a draft");
+    await check("member", "a run sheet line needs a real time", m2(`/api/event-records/${ev.id}/onday/sheets`, { method: "PUT", body: JSON.stringify({ day: "2027-06-12", rows: [{ time: "later", what: "x" }] }) }), 400);
+    await check("member", "an empty run sheet can't be Ready", m2(`/api/event-records/${ev.id}/onday/sheets`, { method: "PUT", body: JSON.stringify({ day: "2027-06-13", status: "ready" }) }), 400);
+    od = await (await m2(`/api/event-records/${ev.id}/onday/sheets`, { method: "PUT", body: JSON.stringify({ day: "2027-06-13", copyFrom: "2027-06-12" }) })).json();
+    ok(od.sheets.find(x => x.day === "2027-06-13")?.rows.length === 2, "another day is copied in");
+    od = await (await m2(`/api/event-records/${ev.id}/onday/sheets`, { method: "PUT", body: JSON.stringify({ day: "2027-06-12", status: "ready" }) })).json();
+    ok(od.sheets.find(x => x.day === "2027-06-12")?.status === "ready", "it's marked Ready");
+    od = await (await m2(`/api/event-records/${ev.id}/onday/sheets?day=2027-06-13`, { method: "DELETE" })).json();
+    ok(!od.sheets.some(x => x.day === "2027-06-13"), "a draft day is deleted");
+    await check("member", "channels need a number", m2(`/api/event-records/${ev.id}/onday`, { method: "PUT", body: JSON.stringify({ channels: [{ ch: "", label: "Site" }] }) }), 400);
+    od = await (await m2(`/api/event-records/${ev.id}/onday`, { method: "PUT", body: JSON.stringify({ channels: [{ ch: 3, label: "Stage" }, { ch: 1, label: "Site and production" }] }) })).json();
+    ok(od.channels.map(c => c.ch).join() === "1,3", "radio channels are set");
+    const siteC = await db.productionContact.create({ data: { productionId: rec.productionId, name: "Test Site Manager", role: "Site manager", phone: "07000 000000", email: "test-site@example.test" } });
+    await check("member", "a site contact's channel must be one of the event's", m2(`/api/event-records/${ev.id}/onday`, { method: "PUT", body: JSON.stringify({ siteContacts: [{ contactId: siteC.id, radio: 9 }] }) }), 400);
+    od = await (await m2(`/api/event-records/${ev.id}/onday`, { method: "PUT", body: JSON.stringify({ siteContacts: [{ contactId: siteC.id, radio: 1 }] }) })).json();
+    ok(od.siteContacts[0]?.name === "Test Site Manager" && od.siteContacts[0].radio === 1 && od.siteContacts[0].phone === "07000 000000", "site contacts are picked from the event's contacts, with their channel");
+    await m2(`/api/event-records/${ev.id}/onday/sheets`, { method: "PUT", body: JSON.stringify({ day: "2027-06-11", rows: [{ time: "09:00", what: "Draft only" }] }) });
+
     await setPerms(member, { modules: ["productions", "events"], allProductions: false, eventsRole: "pm" });
     await db.productionTeam.deleteMany({ where: { productionId: rec.productionId, userId: member.id } });
     const m3 = await login(member.email);
@@ -645,11 +678,17 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await check("member", "Finance can't change templates", m4("/api/event-records/templates", { method: "POST", body: JSON.stringify({ name: "x" }) }), 403);
     await check("member", "Finance can't set up events", m4("/api/event-records", { method: "POST", body: JSON.stringify({ name: "x", eventType: "outdoor" }) }), 403);
 
+    await check("member", "Finance: not the run sheets", m4(`/api/event-records/${ev.id}/onday`), 403);
+    await check("member", "Finance can't change run sheets", m4(`/api/event-records/${ev.id}/onday/sheets`, { method: "PUT", body: JSON.stringify({ day: "2027-06-12", rows: [] }) }), 403);
     await setPerms(freelancer, { modules: ["events"], allProductions: false });
     const f2 = await login(freelancer.email);
     await check("freelancer", "crew not on the team: refused", f2(`/api/event-records/${ev.id}`), 403);
     await db.productionTeam.create({ data: { productionId: rec.productionId, userId: freelancer.id } });
     await check("freelancer", "crew on the team: opens it", f2(`/api/event-records/${ev.id}`), 200);
+    r = await f2(`/api/event-records/${ev.id}/onday`);
+    const crewOd = await r.json();
+    ok(r.status === 200 && crewOd.canEdit === false && crewOd.sheets.length === 1 && crewOd.sheets[0].day === "2027-06-12" && crewOd.days.length === 1 && crewOd.contacts.length === 0 && crewOd.siteContacts[0]?.email === null && crewOd.siteContacts[0]?.phone === "07000 000000", "crew see Ready run sheets only, site contacts with phones, not the contacts sheet or emails");
+    await check("freelancer", "crew can't change run sheets", f2(`/api/event-records/${ev.id}/onday/sheets`, { method: "PUT", body: JSON.stringify({ day: "2027-06-12", rows: [] }) }), 403);
     await check("freelancer", "crew: not the shared contacts sheet", f2(`/api/productions/${rec.productionId}/contacts`), 403);
     st = await (await a("/api/event-records/settings")).json();
     await check("admin", "a director lets crew see contacts", a("/api/event-records/settings", { method: "PUT", body: JSON.stringify({ roleSections: { ...st.roleSections, crew: ["onday", "contacts"] } }) }), 200);

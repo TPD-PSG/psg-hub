@@ -10255,6 +10255,10 @@ model EventRecord {
   signoffSends String? // JSON [{ at, to, by, pages }]: the sign-off pack sent to the SAG or venue (stage 2.4)
   insurance    String? // JSON { cancellation: { insurer, amount, status, policy }, client: { status, insurer, expires } } (stage 2.5)
   contracts    EventContract[] // the contract and its variations, signed online (stage 2.5)
+  // Stage 3.1 (on the day): run sheets per day; radio channels [{ ch, label }]; site contacts [{ contactId, radio }]
+  runSheets     EventRunSheet[]
+  radioChannels String?
+  siteContacts  String?
   eventsLeadId Int? // a User; no relation, so the User model stays as it is
   createdById  Int?
   createdAt    DateTime   @default(now())
@@ -10318,6 +10322,25 @@ model EventBookingQuote {
   createdAt    DateTime     @default(now())
 
   @@index([bookingId])
+}
+
+// Events stage 3.1 (19 Dec 2026, mock-up "On the day"): a day's run sheet, timed to the minute. rows is JSON
+// [{ id, time HH:MM, what, where, who, notes }], kept in time order. Ready = checked, to send to phones (3.2).
+model EventRunSheet {
+  id            Int         @id @default(autoincrement())
+  eventRecordId Int
+  eventRecord   EventRecord @relation(fields: [eventRecordId], references: [id], onDelete: Cascade)
+  day           String // YYYY-MM-DD
+  status        String      @default("draft") // draft | ready
+  rows          String      @default("[]")
+  notes         String?
+  publishedAt   DateTime? // sent to phones (stage 3.2)
+  publishedById Int?
+  updatedById   Int?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([eventRecordId, day])
 }
 
 // Events stage 2.7 (19 Dec 2026, mock-up "Proposal builder"): a proposal built from an enquiry, in sections to reorder

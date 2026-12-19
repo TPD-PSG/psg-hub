@@ -312,7 +312,7 @@ export default function PostsTab({ admin, initialView }: { admin: boolean; initi
 }
 
 // One post's record (stage 1e): approvals, changes, and what was posted or failed, newest first
-const ACTION: Record<string, string> = { approved: "Approved", sent_back: "Sent back", changed: "Changed after approval", cancelled: "Cancelled", posted: "Posted", failed: "Failed" };
+const ACTION: Record<string, string> = { approved: "Approved", sent_back: "Sent back", redrafted: "Redrafted by the bot", rejected: "Rejected", changed: "Changed after approval", cancelled: "Cancelled", posted: "Posted", failed: "Failed" };
 function PostHistory({ postId }: { postId: number }) {
   const [rows, setRows] = useState<{ id: number; at: string; action: string; detail: string | null; user: { name: string } | null }[] | null>(null);
   useEffect(() => {

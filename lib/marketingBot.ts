@@ -10,7 +10,7 @@ import { extractJson } from "@/lib/claude";
 import { sendEmail } from "@/lib/mail";
 import { deliver, wantsEmail } from "@/lib/notifyPrefs";
 import {
-  BOT_SYSTEM, DRAFT_SCHEMA, LOOK_BACK_DAYS, batchEmail, botPrompt, cleanDrafts,
+  BOT_SYSTEM, DRAFT_SCHEMA, LOOK_BACK_DAYS, batchEmail, botPrompt, cleanDrafts, nextWeekStart,
   type OfferedAsset, type Source,
 } from "@/lib/marketingBotCore";
 
@@ -116,14 +116,20 @@ export async function findSources(now = new Date()): Promise<Source[]> {
   for (const b of briefs) {
     fresh.push({ key: `brief:${b.id}`, type: "brief", id: b.id, label: b.text.slice(0, 60), brandId: b.brandId ?? brands[0]?.id ?? null, productionId: b.productionId, when: iso(b.createdAt), facts: `Brief from ${b.createdBy?.name ?? "the team"}: ${b.text}` });
   }
-  const back = await prisma.marketingPost.findMany({ where: { status: "sent_back" }, select: { id: true, title: true, caption: true, channel: true, brandId: true, productionId: true, sentBackNote: true, updatedAt: true } });
-  for (const p of back) {
-    fresh.push({
-      key: `sent_back:${p.id}`, type: "sent_back", id: p.id, label: p.title, brandId: p.brandId, productionId: p.productionId, when: iso(p.updatedAt),
-      facts: `Earlier draft for ${p.channel ?? "a channel"}: "${(p.caption ?? "").slice(0, 1500)}". The approver's note: ${p.sentBackNote?.trim() || "(no note)"}. Write one replacement post for the same channel.`,
-    });
-  }
+  const back = await prisma.marketingPost.findMany({ where: { status: "sent_back" }, select: SENT_BACK_SELECT });
+  for (const p of back) fresh.push(sentBackSource(p));
   return fresh.sort((a, b) => b.when.localeCompare(a.when));
+}
+
+const SENT_BACK_SELECT = { id: true, title: true, caption: true, channel: true, brandId: true, productionId: true, sentBackNote: true, updatedAt: true } as const;
+type SentBackRow = { id: number; title: string; caption: string | null; channel: string | null; brandId: number | null; productionId: number | null; sentBackNote: string | null; updatedAt: Date };
+
+/** A post the approver sent back, as an item for the bot to rewrite using their note. */
+function sentBackSource(p: SentBackRow): Source {
+  return {
+    key: `sent_back:${p.id}`, type: "sent_back", id: p.id, label: p.title, brandId: p.brandId, productionId: p.productionId, when: p.updatedAt.toISOString(),
+    facts: `Earlier draft for ${p.channel ?? "a channel"}: "${(p.caption ?? "").slice(0, 1500)}". The approver's note, which says what they want instead (follow it; it may ask for a different post altogether): ${p.sentBackNote?.trim() || "(no note)"}. Write one replacement post for the same channel.`,
+  };
 }
 
 const ukDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
@@ -218,6 +224,59 @@ export async function buildBatch(weekStart: string, opts: { userId?: number | nu
   }
   await prisma.marketingBatch.update({ where: { id: batch.id }, data: { builtAt: now, error: errors.length ? errors.join("\n").slice(0, 2000) : null } });
   return result;
+}
+
+export type RedraftResult = { ok: true; title: string } | { ok: false; error: string };
+
+/**
+ * Redraft one rejected post straight away (19 Dec 2026), instead of waiting for the weekly run.
+ * The post must already be sent back with the approver's note. It is rewritten in place on the same
+ * channel and goes back into its batch to be approved; it keeps its time if that hasn't passed. If
+ * the bot fails, the post stays sent back, so the weekly run still picks it up.
+ */
+export async function redraftPost(postId: number, opts: { now?: Date; draft?: Drafter } = {}): Promise<RedraftResult> {
+  const now = opts.now ?? new Date();
+  const draft = opts.draft ?? claudeDrafter;
+  const post = await prisma.marketingPost.findUnique({
+    where: { id: postId },
+    select: { ...SENT_BACK_SELECT, status: true, notes: true, scheduledAt: true, batch: { select: { id: true, weekStart: true } }, brand: { select: { id: true, name: true, voice: true, guidance: true } } },
+  });
+  if (!post || post.status !== "sent_back") return { ok: false, error: "This post isn't waiting to be redrafted" };
+  if (!post.brand || !post.channel) return { ok: false, error: "This post has no brand or channel, so the bot can't redraft it" };
+  const brand = post.brand;
+  const channel = post.channel;
+  const weekStart = post.batch?.weekStart ?? nextWeekStart(now);
+  const src = sentBackSource(post);
+  const assets: OfferedAsset[] = await prisma.marketingAsset.findMany({
+    where: { rights: "cleared", kind: { not: "video" }, OR: [{ brandId: brand.id, productionId: null }, ...(post.productionId ? [{ productionId: post.productionId }] : [])] },
+    select: { id: true, title: true, needsCredit: true, creditLine: true, productionId: true },
+    orderBy: { id: "desc" }, take: 60,
+  });
+  const history = (await prisma.marketingPost.findMany({ where: { brandId: brand.id, status: { in: ["posted", "scheduled", "approved"] } }, select: { caption: true }, orderBy: { id: "desc" }, take: 10 })).map(p => p.caption ?? "").filter(Boolean);
+  let d;
+  try {
+    const raw = await draft(BOT_SYSTEM, botPrompt({ ...brand, channels: [channel] }, weekStart, [src], assets, history));
+    d = cleanDrafts(raw, { weekStart, channels: [channel], sources: [src], assets })[0];
+  } catch (e) {
+    return { ok: false, error: `The bot couldn't redraft it just now (${e instanceof Error ? e.message : String(e)}). It stays sent back and will be redrafted in the weekly run.` };
+  }
+  if (!d) return { ok: false, error: "The bot didn't come back with a usable post. It stays sent back and will be redrafted in the weekly run." };
+  const keepTime = post.scheduledAt && post.scheduledAt > now ? post.scheduledAt : d.scheduledAt;
+  const batchId = post.batch?.id ?? (await prisma.marketingBatch.upsert({ where: { weekStart }, create: { weekStart }, update: {} })).id;
+  const done = await prisma.$transaction(async tx => {
+    // Only if nobody changed it meanwhile
+    const n = await tx.marketingPost.updateMany({ where: { id: post.id, status: "sent_back" }, data: { status: "in_batch" } });
+    if (!n.count) return false;
+    await tx.marketingPostAsset.deleteMany({ where: { postId: post.id } });
+    await tx.marketingPost.update({
+      where: { id: post.id },
+      data: { caption: d.caption, title: d.title, scheduledAt: keepTime, batchId, byBot: true, attempts: 0, lastError: null, notes: [...new Set([post.notes, d.notes].flatMap(x => (x ? x.split(" · ") : [])))].join(" · ") || null, assets: { create: d.assetIds.map(assetId => ({ assetId })) } },
+    });
+    await tx.marketingBatch.update({ where: { id: batchId }, data: { approvedAt: null, approvedById: null } });
+    await tx.marketingAudit.create({ data: { userId: null, action: "redrafted", postId: post.id, batchId, brandName: brand.name, channel, title: d.title, detail: "Redrafted straight away from the approver's note" } });
+    return true;
+  });
+  return done ? { ok: true, title: d.title } : { ok: false, error: "Someone changed this post while it was being redrafted. Reload to see it." };
 }
 
 /** Who approves a brand: its named approvers, or with none named, the admins. */

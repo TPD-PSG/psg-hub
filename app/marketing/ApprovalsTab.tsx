@@ -3,6 +3,8 @@
 // Untick anything to change, add a note, and press Approve & schedule: ticked posts are scheduled
 // for their set time and unticked ones go back to the bot with the note. Only a brand's approvers
 // can tick its posts; others see them greyed.
+// Reject (19 Dec 2026): any one post can be rejected on its own card. Say what you want instead and
+// the bot redrafts it there and then (it comes back into the batch to approve), or just drop it.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { channelLabel } from "@/lib/marketingCore";
 import { SOURCE_LABEL } from "@/lib/marketingBotCore";
@@ -22,6 +24,11 @@ export default function ApprovalsTab({ initialBatch }: { initialBatch: number | 
   const [note, setNote] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  // Rejecting one post: which card is open, the note, and each card's result
+  const [rejecting, setRejecting] = useState<number | null>(null);
+  const [rejectNote, setRejectNote] = useState("");
+  const [rejectBusy, setRejectBusy] = useState<number | null>(null);
+  const [cardMsg, setCardMsg] = useState<Record<number, { ok: boolean; text: string }>>({});
 
   useEffect(() => {
     fetch("/api/marketing/batches").then(r => (r.ok ? r.json() : null)).then(x => {
@@ -32,12 +39,13 @@ export default function ApprovalsTab({ initialBatch }: { initialBatch: number | 
     }).catch(() => setList([]));
   }, []);
 
-  const load = useCallback(async (id: number) => {
+  // keepUnticked: posts the approver had already unticked stay unticked after a reload
+  const load = useCallback(async (id: number, keepUnticked?: Set<number>) => {
     const r = await fetch(`/api/marketing/batches/${id}`);
     if (!r.ok) { setD(null); return; }
     const x: Detail = await r.json();
     setD(x);
-    setTicked(new Set(x.posts.filter(p => p.status === "in_batch" && p.brandId != null && x.approves[p.brandId]).map(p => p.id)));
+    setTicked(new Set(x.posts.filter(p => p.status === "in_batch" && p.brandId != null && x.approves[p.brandId] && !keepUnticked?.has(p.id)).map(p => p.id)));
   }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- load the chosen week
   useEffect(() => { if (batchId) load(batchId); }, [batchId, load]);
@@ -64,6 +72,23 @@ export default function ApprovalsTab({ initialBatch }: { initialBatch: number | 
     setMsg({ ok: true, text: [x.approved ? `${x.approved} scheduled` : null, x.sentBack ? `${x.sentBack} sent back to the bot` : null, x.briefs ? `${x.briefs} website brief${x.briefs === 1 ? "" : "s"} made` : null].filter(Boolean).join(", ") + "." });
     setNote("");
     load(d.id);
+  };
+
+  const reject = async (p: Post, redraft: boolean) => {
+    if (!d) return;
+    if (redraft && !rejectNote.trim()) { setCardMsg(c => ({ ...c, [p.id]: { ok: false, text: "Say what you want instead first." } })); return; }
+    setRejectBusy(p.id);
+    setCardMsg(c => { const n = { ...c }; delete n[p.id]; return n; });
+    const r = await fetch(`/api/marketing/${p.id}/reject`, { method: "POST", body: JSON.stringify({ note: rejectNote, redraft }) });
+    const x = await r.json().catch(() => ({}));
+    setRejectBusy(null);
+    if (r.ok) { setRejecting(null); setRejectNote(""); }
+    setCardMsg(c => ({ ...c, [p.id]: r.ok
+      ? { ok: true, text: redraft ? "Redrafted: check the new version, then tick it to approve." : "Rejected. It won't go out." }
+      : { ok: false, text: x.error ?? "Couldn't reject it" } }));
+    // Keep the approver's other unticks; the redrafted post comes back ticked
+    const keep = new Set(mine.filter(q => !ticked.has(q.id) && q.id !== p.id).map(q => q.id));
+    load(d.id, keep);
   };
 
   if (list && !list.length) {
@@ -99,6 +124,9 @@ export default function ApprovalsTab({ initialBatch }: { initialBatch: number | 
           const waiting = p.status === "in_batch";
           const can = waiting && p.brandId != null && !!d!.approves[p.brandId];
           const on = ticked.has(p.id);
+          const canReject = p.brandId != null && !!d!.approves[p.brandId] && ["in_batch", "scheduled", "approved", "failed"].includes(p.status);
+          const open = rejecting === p.id;
+          const cm = cardMsg[p.id];
           const pic = p.assets?.find(a => a.asset.fileMime.startsWith("image/"))?.asset;
           return (
             <div key={p.id} className="border flex flex-col" style={{ ...card, borderColor: on ? "#e5e7eb" : "var(--psg-card-border)", opacity: waiting ? 1 : 0.6 }}>
@@ -118,9 +146,27 @@ export default function ApprovalsTab({ initialBatch }: { initialBatch: number | 
                 <p className="text-sm text-white whitespace-pre-wrap break-words line-clamp-6">{p.caption}</p>
                 {p.sourceLabel && <p className="text-xs" style={muted}>From: {SOURCE_LABEL[p.sourceType ?? ""] ?? "Hub"} · {p.sourceLabel}</p>}
                 {p.notes && <p className="text-xs" style={{ color: "#fcd34d" }}>{p.notes}</p>}
-                {!waiting && <p className="text-xs" style={muted}>{p.status === "scheduled" ? "Scheduled" : p.status === "sent_back" ? "Sent back to the bot" : p.status}</p>}
+                {!waiting && !cm && <p className="text-xs" style={muted}>{p.status === "scheduled" ? "Scheduled" : p.status === "sent_back" ? "Sent back to the bot" : p.status === "cancelled" ? "Rejected" : p.status}</p>}
                 {waiting && !can && <p className="text-xs" style={muted}>Waiting for {p.brand?.name ?? "its"} approver</p>}
+                {cm && <p className="text-xs" style={{ color: cm.ok ? "#86efac" : "#fca5a5" }}>{cm.text}</p>}
               </div>
+              {canReject && (
+                <div className="px-4 pb-4 space-y-2">
+                  {!open ? (
+                    <button disabled={rejectBusy != null} onClick={() => { setRejecting(p.id); setRejectNote(""); }} className="text-xs px-3 py-1.5 border disabled:opacity-50" style={{ borderColor: "rgba(252,165,165,0.6)", color: "#fca5a5" }}>Reject</button>
+                  ) : (
+                    <>
+                      <textarea value={rejectNote} onChange={e => setRejectNote(e.target.value)} rows={3} autoFocus className={`${inp} w-full`} style={inpStyle}
+                        placeholder="What do you want instead? e.g. 'Make it about the get-in at the Lyceum, shorter, and thank the crew'" aria-label={`What you want instead of ${p.title}`} />
+                      <div className="flex flex-wrap gap-2">
+                        <button disabled={rejectBusy != null} onClick={() => reject(p, true)} className="text-xs px-3 py-1.5 font-semibold bg-white disabled:opacity-50" style={{ color: "#0b1437" }}>{rejectBusy === p.id ? "Redrafting…" : "Reject & redraft now"}</button>
+                        <button disabled={rejectBusy != null} onClick={() => reject(p, false)} className="text-xs px-3 py-1.5 border disabled:opacity-50" style={{ borderColor: "rgba(252,165,165,0.6)", color: "#fca5a5" }}>Just reject it</button>
+                        <button disabled={rejectBusy != null} onClick={() => setRejecting(null)} className="text-xs px-3 py-1.5" style={muted}>Keep it</button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
           );
         })}

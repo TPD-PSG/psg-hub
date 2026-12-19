@@ -1,5 +1,14 @@
 [
   {
+    "key": "marketing-reject-redraft",
+    "shippedAt": "2026-12-19",
+    "area": "business",
+    "access": "module:marketing",
+    "link": "/marketing?tab=approvals",
+    "title": "Marketing: reject a post and get a new draft straight away",
+    "summary": "Every post on the Approvals page now has a Reject button. Type what you want instead and press Reject & redraft now: the bot rewrites that post there and then, on the same channel and at the same time, and it comes back ticked for you to check and approve. Or press Just reject it to drop the post. You can also reject a post you've already approved, as long as it hasn't gone out. Each rejection, and the note, shows in the post's history."
+  },
+  {
     "key": "events-weather",
     "shippedAt": "2026-12-19",
     "area": "productions",

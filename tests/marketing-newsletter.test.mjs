@@ -65,10 +65,10 @@ export default () => run("marketing-newsletter", async ({ db, users, login, anon
     { brandId: 3, name: "x-over", releases: [], roadmap: [] },
   ];
   const parts = draftParts(apps);
-  ok(parts.length === 2 && parts[0].from === "releases" && parts[0].body === "New this month:\n- Fire roll call on tablets\n- Faster sign-in\n- Visitor badges", "an app's releases that month become its part, tidied and without repeats");
-  ok(parts[1].from === "roadmap" && parts[1].body === "Coming soon:\n- Carbon totals\n- Venue reports", "an app with no releases gets Coming soon from Now then Next; Later isn't used");
+  ok(parts.length === 2 && parts[0].from === "releases" && parts[0].body === "New this month:\n\n- Fire roll call on tablets\n- Faster sign-in\n- Visitor badges", "an app's releases that month become its part, tidied and without repeats");
+  ok(parts[1].from === "roadmap" && parts[1].body === "Coming soon:\n\n- Carbon totals\n- Venue reports", "an app with no releases gets Coming soon from Now then Next; Later isn't used");
   ok(!parts.some(p => p.brandId === 3), "an app with nothing to say has no part");
-  ok(partsFor(parts, [2, 9]).map(p => p.brandId).join() === "2" && issueBody("Hello", partsFor(parts, [2])) === "Hello\n\n## Stagecycle\n\nComing soon:\n- Carbon totals\n- Venue reports", "each person gets the intro and only their apps' parts");
+  ok(partsFor(parts, [2, 9]).map(p => p.brandId).join() === "2" && issueBody("Hello", partsFor(parts, [2])) === "Hello\n\n## Stagecycle\n\nComing soon:\n\n- Carbon totals\n- Venue reports", "each person gets the intro and only their apps' parts");
   ok(appsReason(parts) === "You get this because you use or asked about Stage Door and Stagecycle.", "the footer names their apps");
   ok(monthLabel("2026-12") === "December 2026" && previousMonth("2027-01") === "2026-12" && draftWords("2026-12").subject.includes("December 2026"), "months");
   ok(draftDue(1, false) && draftDue(7, false) && !draftDue(8, false) && !draftDue(1, true), "drafted on the 1st (up to the 7th if the server was down), once");

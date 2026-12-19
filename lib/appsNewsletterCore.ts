@@ -48,9 +48,9 @@ export function draftParts(apps: DraftApp[]): IssuePart[] {
   const parts: IssuePart[] = [];
   for (const a of apps) {
     const notes = noteLines(a.releases);
-    if (notes.length) { parts.push({ brandId: a.brandId, title: a.name, body: `New this month:\n${notes.map(n => `- ${n}`).join("\n")}`, from: "releases" }); continue; }
+    if (notes.length) { parts.push({ brandId: a.brandId, title: a.name, body: `New this month:\n\n${notes.map(n => `- ${n}`).join("\n")}`, from: "releases" }); continue; }
     const soon = [...a.roadmap.filter(r => r.column === "now"), ...a.roadmap.filter(r => r.column === "next")].map(r => r.title.trim()).filter(Boolean).slice(0, 3);
-    if (soon.length) parts.push({ brandId: a.brandId, title: a.name, body: `Coming soon:\n${soon.map(t => `- ${t}`).join("\n")}`, from: "roadmap" });
+    if (soon.length) parts.push({ brandId: a.brandId, title: a.name, body: `Coming soon:\n\n${soon.map(t => `- ${t}`).join("\n")}`, from: "roadmap" });
   }
   return parts;
 }

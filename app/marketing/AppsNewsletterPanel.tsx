@@ -123,7 +123,7 @@ export default function AppsNewsletterPanel() {
           {preview?.id === i.id && (
             <div className="bg-white p-2 overflow-auto" style={{ maxHeight: 600 }}>
               <p className="text-xs text-gray-600 mb-2">As someone with every app ticked sees it. Others get only their apps&apos; parts.</p>
-              <iframe title={`Preview of ${i.subject}`} srcDoc={i.html} sandbox="" className="w-full" style={{ height: 520, border: 0 }} />
+              <iframe title={`Preview of ${i.subject}`} srcDoc={`<!doctype html><html><body style="margin:0;background:#fff">${i.html}</body></html>`} sandbox="" className="w-full" style={{ height: 520, border: 0 }} />
             </div>
           )}
         </div>

@@ -10244,6 +10244,9 @@ model EventRecord {
   bookings     EventBooking[] // Suppliers and kit (stage 2.1)
   powerPlan    String? // JSON { generators, fuel, refuel, distribution, notes }: Suppliers and kit power plan (stage 2.2)
   passes       String? // JSON { groups: [{ group, count, access }], issuedWith }: accreditation and wristbands (stage 2.2)
+  emp          String? // JSON [{ key, title, status, note }]: the event management plan's parts (stage 2.3)
+  safetyNumbers String? // JSON { capacity, medical, security, stewards, notes }: numbers per day (stage 2.3)
+  licences     EventLicence[] // licences and dates (stage 2.3)
   eventsLeadId Int? // a User; no relation, so the User model stays as it is
   createdById  Int?
   createdAt    DateTime   @default(now())
@@ -10307,6 +10310,25 @@ model EventBookingQuote {
   createdAt    DateTime     @default(now())
 
   @@index([bookingId])
+}
+
+// Events stage 2.3 (19 Dec 2026, mock-up "Safety and licensing"): a licence, application or date the event needs:
+// premises licence, TENs, road closure, SAG meetings, noise plan. dateKind: by (deadline) | on (a meeting) | applied.
+model EventLicence {
+  id            Int         @id @default(autoincrement())
+  eventRecordId Int
+  eventRecord   EventRecord @relation(fields: [eventRecordId], references: [id], onDelete: Cascade)
+  what          String
+  dateKind      String      @default("by")
+  date          DateTime?
+  status        String      @default("to_apply") // to_apply | draft | applied | booked | granted | refused | done
+  reference     String?
+  notes         String?
+  sortOrder     Int         @default(0)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([eventRecordId])
 }
 
 // Events stage 1.5: countdown checklist templates (Events › Set up › Templates). An event starts from the

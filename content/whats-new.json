@@ -1,5 +1,14 @@
 [
  {
+  "key": "events-safety",
+  "shippedAt": "2026-12-20T01:30:00Z",
+  "area": "productions",
+  "access": "module:events",
+  "link": "/events",
+  "title": "Events: Safety and licensing",
+  "summary": "Each event now has a Safety and licensing section. The event management plan lists its parts from the template (fire plan, crowd management, welfare, weather and so on) with where each is up to; risk assessments and method statements are counted from the event's H&S pack, and the weather plan shows the lowest wind limit from the booked suppliers' certificates. Set the numbers per day (capacity, medical, SIA security, stewards), track licences and dates (premises licence or TENs, road closures, SAG meetings, noise plan), and see every booked supplier's certificates. The H&S pack, accidents and H&S documents sit underneath, exactly as on a production."
+ },
+ {
   "key": "apps-icons-psg-products",
   "shippedAt": "2026-12-20T00:40:00.000Z",
   "area": "hub",

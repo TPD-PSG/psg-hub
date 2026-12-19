@@ -82,7 +82,7 @@ export const ALL_SECTIONS = EVENT_GROUPS.flatMap(g => g.sections);
 export const sectionByKey = (k: string) => ALL_SECTIONS.find(s => s.key === k);
 
 // Sections built so far: the rest stay out of the menu until their stage is done (stage 1.1, 19 Dec 2026)
-export const BUILT_SECTIONS = new Set(["overview", "checklist", "suppliers", "schedule", "advancing", "rider", "crew", "contacts", "accommodation", "budget", "haulage", "documents", "links"]);
+export const BUILT_SECTIONS = new Set(["overview", "checklist", "suppliers", "safety", "schedule", "advancing", "rider", "crew", "contacts", "accommodation", "budget", "haulage", "documents", "links"]);
 
 // Sections that depend on the event type (mock-up 23). Every other section is on for every type.
 // Defaults per type; any event can switch a section on or off (EventRecord.sections).
@@ -467,3 +467,77 @@ export function planHeadcount(content: { roles: { id: string }[]; days: { id: st
   return content.roles.reduce((s, r) => s + Math.max(0, ...content.days.map(d => content.cells[`${r.id}:${d.id}`]?.count ?? 0)), 0);
 }
 export const PICK_BOOKED = new Set(["confirmed", "sheet_sent", "times_confirmed"]);
+
+// ── Stage 2.3 (19 Dec 2026, mock-up "Safety and licensing"): the EMP, numbers per day, licences ──
+export const EMP_STATUS = { to_write: "To write", draft: "Draft", done: "Done", na: "Not needed" } as const;
+export type EmpStatus = keyof typeof EMP_STATUS;
+export type EmpItem = { key: string; title: string; status: EmpStatus; note: string };
+/** The EMP's parts from the template: the same for every type, with traffic and road closures for events outdoors. */
+export function empTemplate(type: string): EmpItem[] {
+  const parts: [string, string][] = [
+    ["overview", "Event overview and contacts"], ["ras", "Risk assessments (group 1–25 scale)"], ["methods", "Method statements: build, de-rig"],
+    ["fire", "Fire plan"], ["crowd", "Crowd management plan"], ["welfare", "Accessibility and welfare"], ["weather", "Weather plan and wind limits"],
+    ["numbers", "Medical, security, stewarding"],
+  ];
+  if (["outdoor", "community", "charity"].includes(type)) parts.push(["traffic", "Traffic and road closures"]);
+  return parts.map(([key, title]) => ({ key, title, status: "to_write", note: "" }));
+}
+/** The stored EMP, or the template's when there isn't one. Unknown statuses read as To write; up to 30 parts. */
+export function cleanEmp(raw: unknown, type: string): EmpItem[] {
+  if (!Array.isArray(raw) || !raw.length) return empTemplate(type);
+  const seen = new Set<string>();
+  return raw.slice(0, 30).map((x, i) => {
+    const o = x && typeof x === "object" ? (x as Record<string, unknown>) : {};
+    const title = txt(o.title, 120);
+    let key = txt(o.key, 40) || `part${i}`;
+    if (seen.has(key)) key = `${key}${i}`;
+    seen.add(key);
+    const status = typeof o.status === "string" && o.status in EMP_STATUS ? (o.status as EmpStatus) : "to_write";
+    return { key, title, status, note: txt(o.note, 300) };
+  }).filter(p => p.title);
+}
+export type EmpAuto = { ras: { count: number; signed: boolean }; methods: number; wind: { mph: number; supplier: string } | null; numbersSet: boolean };
+/** What each EMP part shows: the risk assessments and method statements come from the H&S pack, the weather plan from supplier wind limits. */
+export function empLabel(p: EmpItem, a: EmpAuto): { label: string; tone: "good" | "warn" | "bad" | null; auto: boolean } {
+  if (p.key === "ras" && a.ras.count) return { label: `${a.ras.count} RA${a.ras.count === 1 ? "" : "s"}${a.ras.signed ? " · countersigned" : ""}`, tone: a.ras.signed ? "good" : "warn", auto: true };
+  if (p.key === "methods" && a.methods) return { label: `${a.methods} written`, tone: "warn", auto: true };
+  if (p.key === "weather" && a.wind && p.status !== "done") return { label: `Lowest wind limit ${a.wind.mph} mph (${a.wind.supplier})`, tone: "warn", auto: true };
+  if (p.key === "numbers" && a.numbersSet && p.status !== "done") return { label: "Numbers set", tone: "good", auto: true };
+  const tone = p.status === "done" ? "good" : p.status === "draft" ? "warn" : p.status === "na" ? null : "bad";
+  return { label: EMP_STATUS[p.status], tone, auto: false };
+}
+
+export type SafetyNumbers = { capacity: number | null; medical: number | null; security: number | null; stewards: number | null; notes: string };
+const whole = (v: unknown) => { if (v === "" || v == null) return null; const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 && n <= 1000000 ? n : null; };
+export function cleanNumbers(raw: unknown): SafetyNumbers {
+  const b = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  return { capacity: whole(b.capacity), medical: whole(b.medical), security: whole(b.security), stewards: whole(b.stewards), notes: txt(b.notes, 1000) };
+}
+export const numbersSet = (n: SafetyNumbers) => n.medical != null || n.security != null || n.stewards != null;
+
+export const LICENCE_STATUS = {
+  to_apply: { label: "To apply", tone: "bad" }, draft: { label: "Draft", tone: "warn" }, applied: { label: "With council", tone: "warn" },
+  booked: { label: "Booked", tone: "good" }, granted: { label: "Granted", tone: "good" }, refused: { label: "Refused", tone: "bad" }, done: { label: "Done", tone: "good" },
+} as const;
+export type LicenceStatus = keyof typeof LICENCE_STATUS;
+export const LICENCE_DATE_KINDS = { by: "Due by", on: "On", applied: "Applied" } as const;
+export const LICENCE_SUGGESTIONS = ["Premises licence", "Temporary event notice (TEN)", "Venue licence check", "Road closure order", "SAG meeting", "Noise management plan", "Street trading consent", "Alcohol licence (DPS named)"];
+/** How a licence's date reads: "applied 20 Nov", "by 1 Mar", "Tue 9 Feb". */
+export function licenceWhen(kind: string, date: Date | string | null): string {
+  if (!date) return kind === "on" ? "Date to set" : "–";
+  const d = new Date(date);
+  if (kind === "on") return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/London" });
+  const dm = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Europe/London" });
+  return kind === "applied" ? `applied ${dm}` : `by ${dm}`;
+}
+/** A licence from a request body: what it is (needed when creating), when, its status and reference. */
+export function readLicence(b: Record<string, unknown>, creating: boolean): { error: string } | { what?: string; dateKind?: string; date?: Date | null; status?: LicenceStatus; reference?: string | null; notes?: string | null } {
+  const out: { what?: string; dateKind?: string; date?: Date | null; status?: LicenceStatus; reference?: string | null; notes?: string | null } = {};
+  if (creating || b.what !== undefined) { const w = txt(b.what, 120); if (!w) return { error: "Say what the licence or date is" }; out.what = w; }
+  if (b.dateKind !== undefined) { if (typeof b.dateKind !== "string" || !(b.dateKind in LICENCE_DATE_KINDS)) return { error: "Unknown date kind" }; out.dateKind = b.dateKind; }
+  if (b.date !== undefined) { if (b.date === null || b.date === "") out.date = null; else { const d = new Date(String(b.date)); if (isNaN(d.getTime())) return { error: "That date isn't valid" }; out.date = d; } }
+  if (b.status !== undefined) { if (typeof b.status !== "string" || !(b.status in LICENCE_STATUS)) return { error: "Unknown status" }; out.status = b.status as LicenceStatus; }
+  if (b.reference !== undefined) out.reference = txt(b.reference, 120) || null;
+  if (b.notes !== undefined) out.notes = txt(b.notes, 1000) || null;
+  return out;
+}

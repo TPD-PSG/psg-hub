@@ -1,5 +1,5 @@
 import { run } from "./lib.mjs";
-import { eventsRoleOf, visibleGroups, sectionOn, hiddenProdSections, eventNumber, datesLine, shortDates, eventDays, cleanTeamRoles, teamRowStatus, splitEventFee, weeklyFeePayments, checklistDue, checklistStatus, checklistOwner, cleanTemplateItems, roleSees, cleanRules, certSummary, bookingStatus, cleanPower, cleanPasses, passTotal, supplierSchedule, planHeadcount } from "../lib/eventsCore.ts";
+import { eventsRoleOf, visibleGroups, sectionOn, hiddenProdSections, eventNumber, datesLine, shortDates, eventDays, cleanTeamRoles, teamRowStatus, splitEventFee, weeklyFeePayments, checklistDue, checklistStatus, checklistOwner, cleanTemplateItems, roleSees, cleanRules, certSummary, bookingStatus, cleanPower, cleanPasses, passTotal, supplierSchedule, planHeadcount, empTemplate, cleanEmp, empLabel, cleanNumbers, licenceWhen, readLicence } from "../lib/eventsCore.ts";
 
 // Events (build plan, 18 Dec 2026). Stage 1.1: who gets Events and which events, New event, the list, an
 // event's page and sections, its production kept out of Productions, and the events roles on the shared
@@ -55,6 +55,15 @@ export default () => run("events", async ({ db, users, login, check, results }) 
   const sch = supplierSchedule([{ what: "Stage", supplier: "A", arriveAt: "2027-06-07T06:00:00Z", leaveAt: "2027-06-14T10:00:00Z" }, { what: "Loos", supplier: null, arriveAt: "2027-06-08T09:00:00Z", leaveAt: null, cancelled: true }], [{ departureAt: "2027-06-07T05:00:00Z", cargo: null, company: "Night Run" }]);
   ok(sch.length === 3 && sch[0].kind === "haulage" && sch[0].what === "Haulage" && sch[1].kind === "arrive" && sch[2].kind === "leave", "the supplier schedule runs in time order, without cancelled bookings");
   ok(planHeadcount({ roles: [{ id: "a" }, { id: "b" }], days: [{ id: "1" }, { id: "2" }], cells: { "a:1": { count: 2 }, "a:2": { count: 4 }, "b:2": { count: 1 } } }) === 5, "crew needed from a crew booking: the busiest day of each role");
+  // Safety and licensing rules (stage 2.3)
+  ok(empTemplate("outdoor").some(p => p.key === "traffic") && !empTemplate("conference").some(p => p.key === "traffic") && empTemplate("awards").length === 8, "the EMP template: traffic and road closures only for events outdoors");
+  const emp1 = cleanEmp([{ key: "fire", title: "Fire plan", status: "draft" }, { key: "fire", title: "Own part", status: "bogus" }, { title: "" }], "outdoor");
+  ok(emp1.length === 2 && emp1[1].key !== "fire" && emp1[1].status === "to_write" && cleanEmp(null, "awards").length === 8, "a saved EMP keeps its parts, keys stay unique, unknown statuses read To write");
+  const auto0 = { ras: { count: 12, signed: false }, methods: 0, wind: { mph: 38, supplier: "Marquee Co" }, numbersSet: true };
+  ok(empLabel({ key: "ras", title: "", status: "to_write", note: "" }, auto0).label === "12 RAs" && empLabel({ key: "weather", title: "", status: "to_write", note: "" }, auto0).label === "Lowest wind limit 38 mph (Marquee Co)" && empLabel({ key: "numbers", title: "", status: "to_write", note: "" }, auto0).label === "Numbers set" && empLabel({ key: "fire", title: "", status: "draft", note: "" }, auto0).label === "Draft", "EMP rows read from the H&S pack, wind limits and numbers like the mock-up");
+  ok(cleanNumbers({ capacity: "5000", medical: -1, security: "12.4" }).capacity === 5000 && cleanNumbers({ medical: -1 }).medical === null && cleanNumbers({ security: "12.4" }).security === 12, "numbers per day are whole and not negative");
+  ok(licenceWhen("applied", "2026-11-20T12:00:00Z") === "applied 20 Nov" && licenceWhen("by", "2027-03-01T12:00:00Z") === "by 1 Mar" && licenceWhen("on", "2027-02-09T12:00:00Z") === "Tue 9 Feb", "licence dates read like the mock-up");
+  ok("error" in readLicence({}, true) && "error" in readLicence({ what: "x", status: "nope" }, true) && !("error" in readLicence({ what: "SAG meeting 1", dateKind: "on", date: "2027-02-09", status: "booked" }, true)), "a licence needs a name and a known status");
   // Countdown checklist rules (stage 1.5)
   ok(checklistDue("2027-06-07", 12, null)?.toISOString().startsWith("2027-03-15") && checklistDue("2027-06-07", 12, "2027-03-20")?.toISOString().startsWith("2027-03-20") && checklistDue(null, 4, null) === null, "a checklist date counts back from the build, unless it has its own date");
   ok(checklistStatus("2027-03-15", null, "2027-03-18").label === "3 days late" && checklistStatus("2027-03-29", null, "2027-03-24").label === "Due in 5 days" && checklistStatus("2027-04-12", null, "2027-03-24").label === "To do" && checklistStatus("2027-03-15", "2027-03-10", "2027-03-18").label === "Done", "late, due in N days, to do and done read like the mock-up");
@@ -316,6 +325,26 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     ok(r.status === 200 && kit.power.generators === "2 x 100 kVA + backup" && kit.power.refuel === "07:00" && kit.passes.groups.length === 2 && kit.passes.issuedWith === "laminate", "save the power plan and passes");
     await check("member", "nothing to save is refused", m2(`/api/event-records/${ev.id}/kit`, { method: "PUT", body: "{}" }), 400);
 
+    // ── Stage 2.3: safety and licensing ───────────────────────────────────────
+    let saf = await (await m2(`/api/event-records/${ev.id}/safety`)).json();
+    ok(saf.canEdit === true && saf.emp?.length >= 8 && saf.emp.every(p => p.show?.label) && saf.pack === null, "the EMP starts from the template (no H&S pack yet)");
+    ok(saf.certificates?.some(c => c.supplierId === stagingCo.id && c.kinds.includes("Wind rating") && c.kinds.includes("PLI")) && saf.wind?.mph === 38, "booked suppliers' certificates and the lowest wind limit");
+    ok(saf.emp.find(p => p.key === "weather")?.show.label === `Lowest wind limit 38 mph (${stagingCo.name})`, "the weather plan reads the wind limit");
+    r = await m2(`/api/event-records/${ev.id}/safety`, { method: "PUT", body: JSON.stringify({ emp: saf.emp.map(p => (p.key === "fire" ? { ...p, status: "draft" } : p)).concat([{ title: "Test drone plan", status: "to_write" }]), numbers: { capacity: 5000, medical: 6, security: 24, stewards: 40 } }) });
+    saf = await r.json();
+    ok(r.status === 200 && saf.emp.find(p => p.key === "fire")?.status === "draft" && saf.emp.some(p => p.title === "Test drone plan") && saf.numbers.security === 24 && saf.emp.find(p => p.key === "numbers")?.show.label === "Numbers set", "save the EMP's parts and the numbers");
+    r = await m2(`/api/event-records/${ev.id}/safety/licences`, { method: "POST", body: JSON.stringify({ what: "SAG meeting 1", dateKind: "on", date: "2027-02-09", status: "booked" }) });
+    saf = await r.json();
+    const lic1 = saf.licences?.find(l => l.what === "SAG meeting 1");
+    ok(r.status === 201 && lic1?.when === "Tue 9 Feb" && lic1.show.label === "Booked", "add a licence or date");
+    await check("member", "a licence needs a name", m2(`/api/event-records/${ev.id}/safety/licences`, { method: "POST", body: "{}" }), 400);
+    r = await m2(`/api/event-records/${ev.id}/safety/licences/${lic1.id}`, { method: "PUT", body: JSON.stringify({ status: "done", reference: "SAG/27/04" }) });
+    saf = await r.json();
+    ok(saf.licences.find(l => l.id === lic1.id)?.show.label === "Done" && saf.licences.find(l => l.id === lic1.id)?.reference === "SAG/27/04", "change a licence's status");
+    r = await m2(`/api/event-records/${ev.id}/safety/licences/${lic1.id}`, { method: "DELETE" });
+    ok(r.status === 200 && !(await r.json()).licences.some(l => l.id === lic1.id), "remove a licence");
+    ok((await (await m2(`/api/event-records/${ev.id}/summary`)).json()).groups?.some(g => g.sections.some(x => x.key === "safety")), "Safety and licensing is in the event's menu");
+
     // ── Stage 1.4: from a won quote or tender, and Copy an event ───────────────
     const qClient = await db.client.findFirst({ select: { id: true } });
     const quote = await db.quote.create({ data: { number: `S-TEST-${Date.now()}`, title: "Test Awards Night quote", jobType: "events", status: "accepted", decidedAt: new Date(), clientId: qClient.id,
@@ -387,6 +416,8 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await check("member", "Finance can't book suppliers", m4(`/api/event-records/${ev.id}/bookings`, { method: "POST", body: JSON.stringify({ what: "x" }) }), 403);
     await check("member", "Finance: sees the supplier directory", m4("/api/event-records/suppliers"), 200);
     await check("member", "Finance: sees kit and crew", m4(`/api/event-records/${ev.id}/kit`), 200);
+    await check("member", "Finance: sees safety and licensing", m4(`/api/event-records/${ev.id}/safety`), 200);
+    await check("member", "Finance can't add licences", m4(`/api/event-records/${ev.id}/safety/licences`, { method: "POST", body: JSON.stringify({ what: "x" }) }), 403);
     await check("member", "Finance can't change the power plan", m4(`/api/event-records/${ev.id}/kit`, { method: "PUT", body: JSON.stringify({ power: {} }) }), 403);
     await check("member", "Finance can't change templates", m4("/api/event-records/templates", { method: "POST", body: JSON.stringify({ name: "x" }) }), 403);
     await check("member", "Finance can't set up events", m4("/api/event-records", { method: "POST", body: JSON.stringify({ name: "x", eventType: "outdoor" }) }), 403);
@@ -406,6 +437,7 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await check("freelancer", "crew: not the bookings", f2(`/api/event-records/${ev.id}/bookings`), 403);
     await check("freelancer", "crew: not the supplier directory", f2("/api/event-records/suppliers"), 403);
     await check("freelancer", "crew: not kit and crew", f2(`/api/event-records/${ev.id}/kit`), 403);
+    await check("freelancer", "crew: not safety and licensing", f2(`/api/event-records/${ev.id}/safety`), 403);
     await check("freelancer", "crew: not the checklist", f2(`/api/event-records/${ev.id}/checklist`), 403);
     await check("freelancer", "crew can't set up events", f2("/api/event-records", { method: "POST", body: JSON.stringify({ name: "x", eventType: "outdoor" }) }), 403);
   } finally {

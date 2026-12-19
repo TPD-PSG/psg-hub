@@ -1,5 +1,13 @@
 [
   {
+  "key": "tv-screens-sharper-logos",
+  "shippedAt": "2026-12-19T14:00:00Z",
+  "area": "admin",
+  "access": "admin",
+  "title": "TV screens: sharper logos on older TVs",
+  "summary": "TV screens now get logos made close to the size they show at, instead of one very large picture that older TVs shrink badly. The logo in the corner, on the Welcome page and on the night clock should look much crisper on screens like the London office TV. Company logos (such as TWS) are resized the same way."
+ },
+ {
     "key": "events-proposal-builder",
     "shippedAt": "2026-12-19",
     "area": "productions",

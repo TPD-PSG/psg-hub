@@ -101,7 +101,7 @@ export default function TvView({ token, initial }: { token: string; initial: Scr
       <div data-g="col" style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, /* not inset: older TV browsers (18 Dec 2026) */ background: "#000", color: "#6b7280", fontFamily: FONT, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "3vh", ["--g" as string]: "3vh", cursor: "none" }}>
         <style>{GAP_FALLBACK}</style>
         {/* eslint-disable-next-line @next/next/no-img-element -- the screen's own logo route */}
-        <img src={feed.look.logoUrl} alt={feed.look.company} style={{ ...ABOVE_SNOW, height: "10vh", width: "auto", opacity: 0.35, background: "#fff", padding: "1vh 1.5vh", borderRadius: 8 }} />
+        <img src={feed.look.logoSmall ?? feed.look.logoUrl} alt={feed.look.company} style={{ ...ABOVE_SNOW, height: "10vh", width: "auto", opacity: 0.35, background: "#fff", padding: "1vh 1.5vh", borderRadius: 8 }} />
         <div data-tvtime="" style={{ fontSize: "16vh", fontWeight: 200, fontVariantNumeric: "tabular-nums", color: "#8b93a3" }}>{time(now)}</div>
         <div data-tvdate="" style={{ fontSize: "3vh" }}>{longDate(now)}</div>
         {gone && <div style={{ fontSize: "2.2vh", color: "#f28b82" }}>This screen&apos;s link has been switched off</div>}
@@ -115,7 +115,7 @@ export default function TvView({ token, initial }: { token: string; initial: Scr
       {/* Top strip: logo, screen name, clock */}
       <header data-g="row" style={{ display: "flex", alignItems: "center", gap: "2vw", ["--g" as string]: "2vw", padding: "2.5vh 3vw", borderBottom: "1px solid rgba(255,255,255,0.12)" }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- the screen's own logo route */}
-        <img src={feed.look.logoUrl} alt={feed.look.company} style={{ ...ABOVE_SNOW, height: "6vh", width: "auto", background: "#fff", padding: "0.6vh 1vh", borderRadius: 6 }} />
+        <img src={feed.look.logoSmall ?? feed.look.logoUrl} alt={feed.look.company} style={{ ...ABOVE_SNOW, height: "6vh", width: "auto", background: "#fff", padding: "0.6vh 1vh", borderRadius: 6 }} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div data-tvlabel="" style={{ fontSize: "3.4vh", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{TV_PAGES.find(p => p.key === page)?.label ?? ""}</div>
           <div style={{ fontSize: "2vh", color: "rgba(255,255,255,0.65)" }}>{feed.name} · {feed.place}</div>
@@ -171,7 +171,7 @@ function Welcome({ feed, now }: { feed: ScreenFeed; now: Date }) {
   return (
     <div data-g="col" style={{ height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", gap: "3vh", ["--g" as string]: "3vh" }}>
       {/* eslint-disable-next-line @next/next/no-img-element -- the screen's own logo route */}
-      <img src={feed.look.logoUrl} alt={feed.look.company} style={{ ...ABOVE_SNOW, height: "18vh", width: "auto", background: "#fff", padding: "2vh 3vh", borderRadius: 14 }} />
+      <img src={feed.look.logoLarge ?? feed.look.logoUrl} alt={feed.look.company} style={{ ...ABOVE_SNOW, height: "18vh", width: "auto", background: "#fff", padding: "2vh 3vh", borderRadius: 14 }} />
       <div style={{ fontSize: "7vh", fontWeight: 700 }}>{hello}</div>
       <div data-tvtime="" style={{ fontSize: "20vh", fontWeight: 200, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{time(now)}</div>
       <div data-tvdate="" style={{ fontSize: "4vh", color: "rgba(255,255,255,0.75)" }}>{longDate(now)}</div>

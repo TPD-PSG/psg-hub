@@ -98,6 +98,10 @@ export async function screenFeed(token: string, now = new Date()) {
       company: company ? company.shortName || company.name : "Production Solutions Group",
       color: company?.color && /^#[0-9a-f]{6}$/i.test(company.color) ? company.color : "#0a193d",
       logoUrl: company?.logoMime ? `/api/tv/${token}/logo` : "/psg-logo.png",
+      // Sized copies (19 Dec 2026): older TV browsers shrink a big picture badly, so each place gets one close to
+      // the size it shows at. small: the corner and the night clock; large: the Welcome page.
+      logoSmall: company?.logoMime ? `/api/tv/${token}/logo?h=160` : "/tv/psg-logo-160.png",
+      logoLarge: company?.logoMime ? `/api/tv/${token}/logo?h=400` : "/tv/psg-logo-400.png",
     },
     pages: shown.length ? shown : ["welcome"],
     at: now.toISOString(),

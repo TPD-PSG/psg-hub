@@ -31,6 +31,7 @@ import FundsPanel from "./Funds";
 import ClientViewPanel from "./ClientView";
 import IncomePanel from "./Income";
 import WrapPanel from "./Wrap";
+import AskClaude from "./AskClaude";
 import SuppliersPanel from "./Suppliers";
 import SafetyPanel from "./Safety";
 import ContractPanel from "./Contract";
@@ -59,7 +60,8 @@ const toForm = (e: EventData): EventForm => ({
 /** "[Park], [Town]" */
 export const placeOf = (e: EventData) => (e.production.venueRef ? [e.production.venueRef.name, e.production.venueRef.city].filter(Boolean).join(", ") : e.production.venue);
 
-function Inner({ initial, initialProd, groups, canEdit, canSwitchPm, canManageTeam }: { initial: EventData; initialProd: Production; groups: Groups; canEdit: boolean; canSwitchPm: boolean; canManageTeam: boolean }) {
+function Inner({ initial, initialProd, groups, canEdit, canSwitchPm, canManageTeam, canAsk = false }: { initial: EventData; initialProd: Production; groups: Groups; canEdit: boolean; canSwitchPm: boolean; canManageTeam: boolean; canAsk?: boolean }) {
+  const [asking, setAsking] = useState(false);
   const params = useSearchParams();
   const { data: session } = useSession();
   const userRole = (session?.user as { role?: string } | undefined)?.role ?? "member";
@@ -101,7 +103,7 @@ function Inner({ initial, initialProd, groups, canEdit, canSwitchPm, canManageTe
             <Team event={event} canManage={canManageTeam} onChange={reload} />
           </div>
         </div>
-        {canEdit && <div className="ml-auto flex gap-2"><Button kind="outline" onClick={() => setEditing(true)}>Edit</Button></div>}
+        {(canEdit || canAsk) && <div className="ml-auto flex gap-2">{canAsk && <Button kind="outline" onClick={() => setAsking(true)}>✦ Ask Claude</Button>}{canEdit && <Button kind="outline" onClick={() => setEditing(true)}>Edit</Button>}</div>}
       </header>
 
       {section === "overview" && <OverviewPanel event={event} canEdit={canEdit} canSwitchPm={canSwitchPm} onChange={e => { setEvent(e); void reload(); }} />}
@@ -128,6 +130,7 @@ function Inner({ initial, initialProd, groups, canEdit, canSwitchPm, canManageTe
       {section === "links" && <LinksTab {...tabProps} />}
       {!section && <p className="text-sm" style={{ color: "var(--nl-text-muted)" }}>Nothing on this event is open to you yet. Run sheets for crew arrive with the On the day stage.</p>}
 
+      {asking && <AskClaude eventId={event.id} onClose={() => setAsking(false)} />}
       {editing && <EditEvent event={event} onClose={() => setEditing(false)} onSaved={e => { setEvent(e); setEditing(false); void reload(); }} />}
     </div>
   );
@@ -201,6 +204,6 @@ function EditEvent({ event, onClose, onSaved }: { event: EventData; onClose: () 
   );
 }
 
-export default function EventView(props: { initial: EventData; initialProd: Production; groups: Groups; canEdit: boolean; canSwitchPm: boolean; canManageTeam: boolean }) {
+export default function EventView(props: { initial: EventData; initialProd: Production; groups: Groups; canEdit: boolean; canSwitchPm: boolean; canManageTeam: boolean; canAsk?: boolean }) {
   return <Suspense><Inner {...props} /></Suspense>;
 }

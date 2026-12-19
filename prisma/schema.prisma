@@ -10338,6 +10338,7 @@ model EventRecord {
   rebookId        Int? // next year's pencilled event
   ratings         EventRating[]
   alertsSent      EventAlert[]
+  claudeDrafts    EventDraft[]
   eventsLeadId Int? // a User; no relation, so the User model stays as it is
   createdById  Int?
   createdAt    DateTime   @default(now())
@@ -10672,6 +10673,24 @@ model EventFundraise {
   updatedAt     DateTime    @updatedAt
 
   @@index([eventRecordId])
+}
+
+// Events stage 5.3 (19 Dec 2026): ✦ Ask Claude on an event. What Claude wrote, kept as a draft until a person reviews it.
+model EventDraft {
+  id            Int         @id @default(autoincrement())
+  eventRecordId Int
+  eventRecord   EventRecord @relation(fields: [eventRecordId], references: [id], onDelete: Cascade)
+  task          String // emp | ra | runsheet | debrief | overdue | ask
+  question      String? // what was asked, for "ask"
+  text          String
+  status        String      @default("draft") // draft | reviewed
+  createdById   Int
+  createdByName String
+  reviewedBy    String?
+  reviewedAt    DateTime?
+  createdAt     DateTime    @default(now())
+
+  @@index([eventRecordId, createdAt])
 }
 
 // Events stage 5.2 (19 Dec 2026): an alert already sent for an event (a checklist item overdue, a certificate

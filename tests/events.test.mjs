@@ -8,6 +8,7 @@ import { readCall, readPayment, needsClient, fundTotals, canPay, fundStatement, 
 import { readItem, itemShow, readDecision, readDates, keyDates, clientFund, readAccess } from "../lib/eventClientCore.ts";
 import { stagePaid, dueByBuild, feeWarning } from "../lib/eventFeeWarnCore.ts";
 import { dashboard } from "../lib/eventDashboardCore.ts";
+import { readAsk, prompt as claudePrompt, factText, TASKS as CLAUDE_TASKS } from "../lib/eventClaudeCore.ts";
 import { overdueItems, waitingTooLong, certProblems, unsent, listLine } from "../lib/eventAlertsCore.ts";
 import { readWrapJson, patchWrap, readRating, budgetRows, margin as wrapMargin, extras as wrapExtras, feeLine, closeBlockers, nextYear } from "../lib/eventWrapCore.ts";
 import { readSponsor, readTrader, readFundraise, paperworkLine, traderFee, sponsorShow, incomeTotals, fundraiseByKind } from "../lib/eventIncomeCore.ts";
@@ -203,6 +204,11 @@ export default () => run("events", async ({ db, users, login, check, results }) 
   const alC = [{ id: 5, name: "Staging Co", certs: [{ kind: "Public liability", receivedAt: null, expiresAt: null }], insuranceExpiry: null, insuranceCover: null }, { id: 6, name: "Power Ltd", certs: [{ kind: "Gas safe", receivedAt: "2027-01-01", expiresAt: "2028-01-01" }], insuranceExpiry: null, insuranceCover: null }];
   ok(certProblems("2027-06-07", "2027-06-15", alC, "2027-04-01").length === 0 && certProblems("2027-06-07", "2027-06-15", alC, "2027-05-20").map(x => x.name).join() === "Staging Co" && certProblems("2027-06-07", "2027-06-15", alC, "2027-06-20").length === 0, "certificates: checked from three weeks before the build until the de-rig");
   ok(unsent([{ key: "a" }, { key: "b" }], new Set(["a"])).length === 1 && listLine(["a", "b", "c", "d", "e"]) === "a, b, c and 2 more", "each alert goes once; long lists are shortened");
+  // Stage 5.3: Ask Claude
+  ok("error" in readAsk({ task: "nope" }) && "error" in readAsk({ task: "ask", question: "  " }) && readAsk({ task: "emp" }).question === null && readAsk({ task: "ask", question: "Who is the medic?" }).question === "Who is the medic?", "Ask Claude: a real job, and a question when asking");
+  ok(claudePrompt("ask", "- x", "Q?").includes("Question: Q?") && !claudePrompt("emp", "- x").includes("Question:") && claudePrompt("ra", "F").includes("1–25"), "each job has its own instructions; questions go with asks only");
+  ok(factText([{ title: "Event", lines: ["A", null, "", false] }, { title: "Empty", lines: [null] }]) === "Event:\n- A" && factText([{ title: "Big", lines: ["x".repeat(500)] }], 100).endsWith("[facts cut short]"), "facts skip empties and are capped");
+  ok(Object.keys(CLAUDE_TASKS).length === 6, "six Ask Claude jobs");
   ok("error" in cleanSections([{ kind: "nope" }]) && "error" in cleanSections("x") && cleanSections([{ kind: "prices", options: [{ name: "Good", price: "-5", items: ["a", ""] }] }]).sections[0].options[0].price === null && cleanSections([{ kind: "prices", options: [{ name: "Good", price: "-5", items: ["a", ""] }] }]).sections[0].options[0].items.length === 1, "sections are checked: real kinds only, no negative prices, empty lines dropped");
   ok(proposalGaps(st0).includes("Price every option") && proposalGaps(st0).includes("Write the concept") && proposalGaps(st0.map(x => ({ ...x, status: "done", body: x.kind === "concept" ? "A warm evening" : x.body, options: x.options.map(o => ({ ...o, price: 1000 })) }))).length === 0, "Before it goes lists what's missing, and nothing once it's ready");
   ok(bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 0 }).label === "To book" && bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 1 }).label === "Quote in" && bookingStatus({ status: "to_book", purchaseOrderId: 5, quotes: 2 }).label === "Booked" && bookingStatus({ status: "cancelled", purchaseOrderId: 5, quotes: 0 }).label === "Cancelled", "bookings read like the mock-up: to book, quote in, booked");
@@ -1155,6 +1161,21 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await db.eventContract.delete({ where: { id: wrV.id } });
     await db.eventRating.deleteMany({ where: { eventRecordId: ev.id } });
     await db.eventRecord.update({ where: { id: ev.id }, data: { status: wrOld.status, wrap: null, extrasSent: null, extrasSentAt: null, extrasSentBy: null, closedAt: null, closedBy: null, closeMargin: null, rebookId: null } });
+    // 5.3: Ask Claude (access and drafts; Claude itself isn't called in tests)
+    const clB = `/api/event-records/${ev.id}/claude`;
+    let clJ = await (await a(clB)).json();
+    ok(clJ.tasks.length === 6 && Array.isArray(clJ.drafts), "a director sees all six Ask Claude jobs");
+    clJ = await (await m4(clB)).json();
+    ok(clJ.tasks.length > 0 && !clJ.tasks.some(t => t.key === "runsheet"), "Finance don't get run sheet jobs (no run sheets in their role)");
+    await check("member", "Finance can't ask for a run sheet", m4(clB, { method: "POST", body: JSON.stringify({ task: "runsheet" }) }), 403);
+    await check("freelancer", "crew: no Ask Claude", f2(clB), 403);
+    await check("admin", "a job Claude doesn't do", a(clB, { method: "POST", body: JSON.stringify({ task: "sing" }) }), 400);
+    await check("admin", "a question needs words", a(clB, { method: "POST", body: JSON.stringify({ task: "ask", question: "" }) }), 400);
+    const clD = await db.eventDraft.create({ data: { eventRecordId: ev.id, task: "overdue", text: "Test draft", createdById: users.find(u => u.role === "admin").id, createdByName: "Test" } });
+    clJ = await (await a(`${clB}/${clD.id}`, { method: "PUT", body: JSON.stringify({ reviewed: true }) })).json();
+    ok(clJ.drafts.find(x => x.id === clD.id)?.status === "reviewed" && clJ.drafts.find(x => x.id === clD.id)?.reviewedBy, "a person marks a draft reviewed");
+    await check("freelancer", "crew can't touch drafts", f2(`${clB}/${clD.id}`, { method: "DELETE" }), 403);
+    await check("admin", "a draft is taken off", a(`${clB}/${clD.id}`, { method: "DELETE" }), 200);
     // 5.1: dashboard
     const dbY = (await db.eventRecord.findUnique({ where: { id: ev.id }, select: { liveStart: true } })).liveStart?.getUTCFullYear() ?? 2027;
     const dbJ = await (await a(`/api/event-records/dashboard?year=${dbY}`)).json();

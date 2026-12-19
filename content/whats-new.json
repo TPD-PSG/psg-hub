@@ -1,5 +1,14 @@
 [
   {
+    "key": "events-ask-claude",
+    "shippedAt": "2026-12-19",
+    "area": "productions",
+    "access": "module:events",
+    "link": "/events",
+    "title": "Events: ✦ Ask Claude on an event",
+    "summary": "Each event now has a ✦ Ask Claude button by Edit. Claude can draft the event management plan, a risk assessment (1–25 scale) or a run sheet, summarise the debrief, list what's overdue, or answer a question about the event. It works only from that event's details in the Hub and the parts your role sees, and puts [placeholders] where something's missing rather than guessing. Every answer is kept on the event as a draft until someone checks it and marks it reviewed."
+  },
+  {
     "key": "events-teams-alerts",
     "shippedAt": "2026-12-19",
     "area": "productions",

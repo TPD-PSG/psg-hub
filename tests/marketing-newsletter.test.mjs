@@ -1,4 +1,5 @@
 import { run } from "./lib.mjs";
+import { listCsv, listFilter, listSummary, matches, stateOf } from "../lib/mailingListCore.ts";
 import { draftParts, draftDue, draftWords, issueBody, issueInput, monthLabel, partsFor, previousMonth, appsReason } from "../lib/appsNewsletterCore.ts";
 import { contactInput, canReceive, bodyHtml, newsletterEmail, reasonLine, cleanEmail, brandIdsOf, newsletterInput, consentLabel, chosenBrandIds, preferenceSections, preferencesPage, appContactInput, appContactPlan, appTokenEnv, isPersonalEmail, ICO_NUMBER, PRIVACY_EMAIL } from "../lib/marketingEmailCore.ts";
 
@@ -75,6 +76,24 @@ export default () => run("marketing-newsletter", async ({ db, users, login, anon
   const ed = issueInput({ subject: " Hi ", intro: "Hello", parts: [{ brandId: 1, title: "Stage Door", body: "x", from: "releases" }, { brandId: 1, title: "Again", body: "y" }, { brandId: 2, title: "Stagecycle", body: "  " }, { brandId: 99, title: "Not an app", body: "z" }] }, [1, 2]);
   ok(!("error" in ed) && ed.parts.length === 1 && ed.subject === "Hi", "an edit keeps app brands only, once each, and drops emptied parts");
   ok("error" in issueInput({ subject: "Hi", intro: "Hello", parts: [] }, [1]), "an issue needs at least one part");
+
+  // Marketing › Mailing list (19 Dec): the whole list in one place, Apps as a whole, and a download
+  const lb = [{ id: 1, name: "PSG", isApp: false }, { id: 2, name: "Stage Door", isApp: true }, { id: 3, name: "Stagecycle", isApp: true }];
+  const now = Date.now(), old = new Date(now - 90 * 86400e3);
+  const lc = [
+    { id: 1, email: "a@venue.test", name: "Ann", organisation: "The Grand", brandIds: "[1,2]", consentSource: "app", consentNote: "Stage Door: demo request", consentAt: new Date(now), confirmedAt: new Date(now), unsubscribedAt: null, createdAt: new Date(now) },
+    { id: 2, email: "b@venue.test", name: "=HYPERLINK(1)", organisation: null, brandIds: "[1]", consentSource: "soft_opt_in", consentNote: null, consentAt: old, confirmedAt: old, unsubscribedAt: null, createdAt: old },
+    { id: 3, email: "c@venue.test", name: null, organisation: null, brandIds: "[3]", consentSource: "website", consentNote: null, consentAt: old, confirmedAt: null, unsubscribedAt: null, createdAt: old },
+    { id: 4, email: "d@venue.test", name: null, organisation: null, brandIds: "[3]", consentSource: "app", consentNote: null, consentAt: old, confirmedAt: old, unsubscribedAt: old, createdAt: old },
+  ];
+  const sum = listSummary(lc, lb, now);
+  ok(sum.getting === 2 && sum.waiting === 1 && sum.unsubscribed === 1 && sum.psg === 2 && sum.apps === 1 && sum.newThisMonth === 1, "the numbers: getting emails, waiting, unsubscribed, PSG news and Apps as a whole, new in 30 days");
+  ok(sum.brands.find(b => b.id === 2).count === 1 && sum.brands.find(b => b.id === 3).count === 0 && sum.sources[0].count === 1, "each brand counts only people a newsletter would reach");
+  const lf = o => listFilter(new URLSearchParams(o));
+  ok(lc.filter(c => matches(c, lf({ section: "apps", status: "all" }), lb)).map(c => c.id).join() === "1,3,4" && lc.filter(c => matches(c, lf({ section: "psg" }), lb)).map(c => c.id).join() === "1,2", "Apps and PSG news filter on what people have ticked");
+  ok(lc.filter(c => matches(c, lf({ q: "grand" }), lb)).length === 1 && lf({ section: "<x>", status: "nope" }).section === "all" && stateOf(lc[2]) === "waiting", "search, and a bad filter falls back");
+  const csv = listCsv(lc.slice(0, 2), lb);
+  ok(csv.includes('"PSG","Stage Door","From an app"') === false && csv.includes('"Ann","The Grand","Getting emails","PSG","Stage Door"') && csv.includes(`"'=HYPERLINK(1)"`), "the download lists ticks under PSG news and Apps, and a formula can't run in Excel");
   ok(canReceive({ consentSource: "app", confirmedAt: new Date(), unsubscribedAt: null, brandIds: "[4]" }, 4) && /use or asked about Stage Door/.test(reasonLine("app", "Stage Door")), "app contacts may be sent the app's news, and are told why");
   ok(/PSG news/.test(pg) && /Apps news/.test(pg) && /value="2" checked/.test(pg) && !/value="1" checked/.test(pg) && /Unsubscribe from everything/.test(pg) && !/<script/.test(pg) && pg.includes("tok&lt;"), "the page shows both sections with their ticks and an unsubscribe-all button, and no scripts");
 
@@ -94,6 +113,11 @@ export default () => run("marketing-newsletter", async ({ db, users, login, anon
     r = await send(a, "/api/marketing/contacts", "POST", { email: `added.${t}@example.test`, name: "Ali", brandIds: [ours.id], consentNote: "Ticked the box at the ABTT show" });
     const added = await json(r);
     ok(r.status === 201 && added.consentSource === "hub" && added.confirmedAt && added.brandIds.includes(ours.id), "someone added with their agreement is on the list at once");
+    const ml = await json(await a(`/api/marketing/mailing-list?section=${ours.id}&q=${t}`));
+    ok(ml.contacts.some(x => x.id === added.id) && ml.summary.getting >= 1 && ml.brands.some(b => b.id === ours.id), "Marketing › Mailing list shows them under their brand");
+    const dl = await a(`/api/marketing/mailing-list?section=${ours.id}&q=${t}&format=csv`);
+    ok(dl.status === 200 && /text\/csv/.test(dl.headers.get("content-type") ?? "") && (await dl.text()).includes(`added.${t}@example.test`), "and the spreadsheet download has them");
+    ok((await m("/api/marketing/mailing-list")).status === 403, "people without Marketing can't see the mailing list");
 
     // From clients (soft opt-in)
     ok((await send(a, "/api/marketing/contacts/import", "POST", { brandId: ours.id, clientIds: [] })).status === 400, "import needs the clients");

@@ -1,5 +1,14 @@
 [
   {
+    "key": "psg-mailing-list-page",
+    "shippedAt": "2026-12-19",
+    "area": "business",
+    "access": "module:marketing",
+    "link": "/marketing?tab=list",
+    "title": "Marketing: the whole PSG mailing list in one place",
+    "summary": "Marketing has a new Mailing list tab. At the top: how many people get emails, how many are on PSG news and on Apps as a whole, how many are waiting to confirm or have unsubscribed, and how many joined in the last 30 days. Below that are counts for each brand and app, and how people joined. Click any number to see those people. You can filter by who, status and how they joined, or search, and Download spreadsheet gives you everyone shown. Adding and erasing people stays in Email, Google & reviews."
+  },
+  {
     "key": "events-crew-hours",
     "shippedAt": "2026-12-19",
     "area": "productions",

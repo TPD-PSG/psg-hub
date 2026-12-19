@@ -15,6 +15,7 @@ import LeadsPanel from "./LeadsPanel";
 import WebsiteTab from "./WebsiteTab";
 import AdsTab from "./AdsTab";
 import EmailTab from "./EmailTab";
+import MailingListTab from "./MailingListTab";
 import PrTab from "./PrTab";
 import { eyebrow, muted, type MarketingTab, type Overview } from "./marketingTypes";
 
@@ -26,6 +27,7 @@ const TABS: { key: MarketingTab; label: string }[] = [
   { key: "campaigns", label: "Campaigns & leads" },
   { key: "ads", label: "Ads" },
   { key: "email", label: "Email, Google & reviews" },
+  { key: "list", label: "Mailing list" },
   { key: "pr", label: "Competitors, PR & bids" },
   { key: "seo", label: "SEO" },
   { key: "website", label: "Website briefs" },
@@ -73,6 +75,7 @@ export default function MarketingShell({ socialPilot = true, admin, initialTab, 
       {tab === "campaigns" && <div className="space-y-8"><CampaignsTab /><LeadsPanel /></div>}
       {tab === "ads" && <AdsTab />}
       {tab === "email" && <EmailTab />}
+      {tab === "list" && <MailingListTab onOpenEmail={() => go("email")} />}
       {tab === "pr" && <PrTab />}
       {tab === "seo" && <SeoTab />}
       {tab === "website" && <WebsiteTab />}

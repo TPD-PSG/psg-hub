@@ -117,6 +117,8 @@ export const NOTIFY_KINDS = [
   { key: "event_issue_reported", label: "Crew report a live issue from their phone at an event you're on", area: "Events", audience: "staff", needs: { module: "events" } },
   { key: "event_hours_over", label: "Crew at an event you're on pass 12 h (or the 14 h maximum) in a day", area: "Events", audience: "staff", needs: { module: "events" } },
   { key: "event_weather_over", label: "The forecast for an event you're on goes over a supplier's wind limit", area: "Events", audience: "staff", needs: { module: "events" } },
+  { key: "event_client_update", label: "A client signs off, comments, approves an invoice or messages on an event you're on", area: "Events", audience: "staff", needs: { module: "events" }, teams: true },
+  { key: "event_for_client", label: "Something from your events team: to sign off, a message, an invoice to approve", area: "Your events", audience: "client", email: true },
   { key: "event_break_due", label: "Your tea or meal break is due at an event (crew)", area: "Events", audience: "staff" },
 ] as const satisfies readonly KindDef[];
 

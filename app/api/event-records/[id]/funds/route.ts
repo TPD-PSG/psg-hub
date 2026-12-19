@@ -6,7 +6,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { fundsJson, loadFunds, readFundFile, saveFundFile } from "@/lib/eventFunds";
-import { needsClient, readCall, readPayment, statementCsv } from "@/lib/eventFundsCore";
+import { gbp, needsClient, readCall, readPayment, statementCsv } from "@/lib/eventFundsCore";
+import { notify } from "@/lib/clientPortal";
+import { clientUserIds } from "@/lib/eventClient";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const got = await loadFunds((await params).id, false);
@@ -55,6 +57,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const kind = p.kind ?? "supplier";
     const made = await prisma.eventFundPayment.create({ data: { eventRecordId: got.event.id, kind, supplierId: p.supplierId ?? null, payee: p.payee!, what: p.what ?? null, reference: p.reference ?? null, amount: p.amount!, dueDate: p.dueDate ?? null, notes: p.notes ?? null, status: needsClient(p.amount!, rec?.fundLimit ?? null, kind) ? "client" : "approved", createdById: got.v.userId } });
     if (file) await saveFundFile(made.id, "invoice", file);
+    // Stage 4.2: the client approves it from their login
+    if (made.status === "client") await notify(await clientUserIds(got.event.id), { kind: "event_for_client", title: `An invoice to approve: ${made.payee} · ${gbp(made.amount)}`, body: got.event.production.name, link: `/my-events?e=${got.event.id}` });
   } else return NextResponse.json({ error: "Add a funds call or a payment" }, { status: 400 });
   return NextResponse.json(await fundsJson(got.event.id, got.v.eventsRole), { status: 201 });
 }

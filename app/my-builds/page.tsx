@@ -6,6 +6,7 @@ import { spaceTokens } from "@/lib/spaceTheme";
 import ClientShell from "./ClientShell";
 import MyBuilds, { type MyBuildsData } from "./MyBuilds";
 import { prisma } from "@/lib/prisma";
+import { clientEventsLink } from "@/lib/eventClient";
 
 export default async function MyBuildsPage() {
   const session = await auth();
@@ -14,9 +15,10 @@ export default async function MyBuildsPage() {
   const brand = data?.brand ?? null;
   // Hires (PSG Rentals & Crew) sit alongside builds once there's a rentals space
   const rentals = await prisma.entity.count({ where: { spaceKind: "rentals", hasSpace: true, archived: false } });
+  const events = await clientEventsLink(Number((session.user as { id?: string }).id)); // Events 4.2
   return (
     <div style={{ ...spaceTokens(brand?.color ?? null), fontFamily: "var(--tws-font), system-ui, sans-serif" } as React.CSSProperties}>
-      <ClientShell brand={brand} company={data?.me?.company ?? null} nav={rentals ? [{ href: "/my-builds", label: "Builds", on: true }, { href: "/my-hires", label: "Hires" }] : undefined}>
+      <ClientShell brand={brand} company={data?.me?.company ?? null} nav={rentals || events.length ? [{ href: "/my-builds", label: "Builds", on: true }, ...(rentals ? [{ href: "/my-hires", label: "Hires" }] : []), ...events] : undefined}>
         {data?.builds && data.me ? <MyBuilds initial={{ me: data.me, builds: data.builds, brand }} /> : (
           <div className="px-4 sm:px-10 py-10">
             <div className="max-w-xl p-6" style={{ background: "var(--tws-card)", border: "1px solid var(--tws-line)" }}>

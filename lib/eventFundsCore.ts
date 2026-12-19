@@ -63,7 +63,7 @@ export const canPay = (held: number, amount: number) => Math.round((held - amoun
 /** The fund statement: money in (calls received) and out (payments made), oldest first, with the running balance. */
 export function fundStatement(calls: C[], pays: P[]) {
   const lines = [
-    ...calls.filter(c => c.status === "received" && c.receivedAt).map(c => ({ at: new Date(c.receivedAt!).toISOString(), what: `${c.label} received`, in: c.receivedAmount ?? c.amount, out: 0 })),
+    ...calls.filter(c => c.status === "received" && c.receivedAt).map(c => ({ at: new Date(c.receivedAt!).toISOString(), what: `${c.label} received`, in: c.receivedAmount ?? c.amount, out: 0, paymentId: undefined as number | undefined })),
     ...pays.filter(p => p.status === "paid" && p.paidAt).map(p => ({ at: new Date(p.paidAt!).toISOString(), what: [p.kind === "refund" ? p.payee : `${p.payee}${p.what ? `: ${p.what}` : ""}`, p.reference ? `inv ${p.reference}` : null].filter(Boolean).join(", "), in: 0, out: p.amount, paymentId: p.id })),
   ].sort((a, b) => a.at.localeCompare(b.at));
   let bal = 0;

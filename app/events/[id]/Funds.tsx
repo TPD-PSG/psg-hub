@@ -64,7 +64,7 @@ export default function FundsPanel({ eventId }: { eventId: number }) {
       {msg && !modal && <p role="alert" className="text-sm m-0" style={{ color: "var(--nl-bad)" }}>{msg}</p>}
 
       <Panel title="Fund statement">
-        <div className="flex gap-2 mb-2"><a href={`${base}?csv=1`}><Button kind="outline" icon={Download}>Export</Button></a><span className="text-xs self-center" style={muted}>The client sees the statement and its receipts in their login (next stage).</span></div>
+        <div className="flex gap-2 mb-2"><a href={`${base}?csv=1`}><Button kind="outline" icon={Download}>Export</Button></a><span className="text-xs self-center" style={muted}>The client sees the statement and its receipts in their client login.</span></div>
         {d.statement.length === 0 ? <p className="text-sm m-0" style={muted}>Nothing in or out yet.</p> : (
           <table className="w-full text-sm" style={{ borderCollapse: "collapse" }}>
             <thead><tr className="nl-caps text-left">{["Date", "What", "In", "Out", "Balance"].map(h => <th key={h} className={`py-1 pr-2 font-normal ${h === "Date" || h === "What" ? "" : "text-right"}`}>{h}</th>)}</tr></thead>
@@ -236,7 +236,7 @@ function OpenPay({ p, d, base, msg, call, onClose }: { p: Pay; d: Data; base: st
           )}
         </div>
         {d.canEdit && p.status === "client" && (
-          <div className="flex flex-col gap-1"><span className="nl-caps">Waiting for the client</span><span className="text-xs" style={muted}>{`Over ${gbp(d.limit)}. Once the client has their login (next stage) they approve it there; until then, record their approval.`}</span>
+          <div className="flex flex-col gap-1"><span className="nl-caps">Waiting for the client</span><span className="text-xs" style={muted}>{`Over ${gbp(d.limit)}. The client approves it from their login (they've been told). If they approved it another way, record it here.`}</span>
             <div><Button kind="outline" onClick={() => { const by = window.prompt("Who approved it for the client, and how? (e.g. Sam Smith by email)"); if (by?.trim()) void call(url, "PUT", { do: "clientOk", by }); }}>Record the client&apos;s approval</Button></div></div>
         )}
         {d.canEdit && p.status === "approved" && (

@@ -10299,6 +10299,10 @@ model EventRecord {
   // Stage 4.1: client funds (the client's money held as their agent; kept in the Hub only, not Sage, for now)
   fundCalls     EventFundCall[]
   fundPayments  EventFundPayment[]
+  // Stage 4.2: the client view (the client's own login)
+  clientAccess  EventClientAccess[]
+  clientItems   EventClientItem[]
+  clientMsgs    EventClientMessage[]
   radioChannels String?
   siteContacts  String?
   // Stage 3.1b, by event type: line-up (artists, speakers, presenters), cue sheet with script, stand artwork
@@ -10315,6 +10319,8 @@ model EventRecord {
   fundLimit       Float?
   fundSignedOffAt DateTime?
   fundSignedOffBy String?
+  // Stage 4.2: key dates the client sees besides the build, open and de-rig: JSON [{ label, date, time }]
+  clientDates     String?
   eventsLeadId Int? // a User; no relation, so the User model stays as it is
   createdById  Int?
   createdAt    DateTime   @default(now())
@@ -10516,6 +10522,58 @@ model EventFundFile {
   createdAt DateTime         @default(now())
 
   @@index([paymentId])
+}
+
+// Events stage 4.2 (19 Dec 2026, mock-up "Client view"): the client's own login. Everyone at the event's client company
+// with a client login sees it (as TWS clients see their builds); a venue or planner, or anyone else, is let in here by
+// email. They see things shared for them to sign off, comment on or read, the key dates, their event fund (approving
+// supplier invoices over the limit) and messages with the team.
+model EventClientAccess {
+  id            Int         @id @default(autoincrement())
+  eventRecordId Int
+  eventRecord   EventRecord @relation(fields: [eventRecordId], references: [id], onDelete: Cascade)
+  email         String // lower case; matched to a client login
+  name          String
+  kind          String      @default("client") // client | venue_planner
+  invitedById   Int?
+  createdAt     DateTime    @default(now())
+
+  @@unique([eventRecordId, email])
+}
+
+model EventClientItem {
+  id            Int         @id @default(autoincrement())
+  eventRecordId Int
+  eventRecord   EventRecord @relation(fields: [eventRecordId], references: [id], onDelete: Cascade)
+  title         String
+  kind          String      @default("signoff") // signoff | comment | info
+  note          String?
+  fileName      String?
+  fileMime      String?
+  fileKey       String?
+  fileData      String      @default("")
+  status        String      @default("open") // open | approved | changes | seen
+  decidedAt     DateTime?
+  decidedBy     String?
+  comment       String?
+  sharedById    Int?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([eventRecordId])
+}
+
+model EventClientMessage {
+  id            Int         @id @default(autoincrement())
+  eventRecordId Int
+  eventRecord   EventRecord @relation(fields: [eventRecordId], references: [id], onDelete: Cascade)
+  fromClient    Boolean     @default(false)
+  userId        Int?
+  name          String
+  body          String
+  createdAt     DateTime    @default(now())
+
+  @@index([eventRecordId])
 }
 
 model EventRunSheet {

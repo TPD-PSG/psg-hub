@@ -1,5 +1,14 @@
 [
   {
+    "key": "events-client-view",
+    "shippedAt": "2026-12-19",
+    "area": "productions",
+    "access": "module:events",
+    "link": "/events",
+    "title": "Events: the client's own login",
+    "summary": "Clients now see their event in the same client login TWS clients use. Under Client view on an event, share things for them to sign off, comment on or read, add the key dates they see, and message them. Everyone with a client login at the event's client company sees it, and you can let in a venue or planner by email (they're invited if they have no login). The client sees their event fund (paid in, spent with suppliers, balance), opens the statement and receipts, and approves supplier invoices over the limit from their login, or asks about them. You hear whenever they sign off, comment, approve or message."
+  },
+  {
     "key": "events-client-funds",
     "shippedAt": "2026-12-19",
     "area": "productions",

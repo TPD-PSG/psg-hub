@@ -32,12 +32,15 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       const me = await prisma.user.findUnique({ where: { id: Number(user.id) }, select: { clientId: true, email: true } });
       // Designer logins (no client company) land on their designer portal
       // (also with no builds yet: the portal says so, rather than the staff home page)
-      if (!me?.clientId) redirect("/designer");
+      // (Events 4.2: a venue or planner let into an event's client view lands on their events)
+      if (!me?.clientId) redirect(me?.email && (await prisma.eventClientAccess.count({ where: { email: me.email.toLowerCase() } })) ? "/my-events" : "/designer");
       // Client logins land on their builds, or on their hires if they only hire kit from us
       if (me?.clientId) {
         const [builds, hires, storage] = await Promise.all([prisma.job.count({ where: { clientId: me.clientId } }), prisma.rentalHire.count({ where: { clientId: me.clientId } }), prisma.storageBooking.count({ where: { clientId: me.clientId, status: { notIn: ["pencil", "cancelled"] } } })]);
         // Storage (9 Dec 2026): a client who only stores with us lands on their storage
-        redirect(!builds && hires ? "/my-hires" : !builds && storage ? "/my-storage" : "/my-builds");
+        // Events 4.2: a client with only events lands on their events
+        const events = !builds && !hires && !storage ? await prisma.eventRecord.count({ where: { status: { not: "cancelled" }, OR: [{ production: { bdClientId: me.clientId } }, ...(me.email ? [{ clientAccess: { some: { email: me.email.toLowerCase() } } }] : [])] } }) : 0;
+        redirect(!builds && hires ? "/my-hires" : !builds && storage ? "/my-storage" : events ? "/my-events" : "/my-builds");
       }
     }
   }

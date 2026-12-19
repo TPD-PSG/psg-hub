@@ -10,7 +10,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import type { LucideIcon } from "lucide-react";
 import {
-  BriefcaseBusiness, Building2, CalendarDays, CheckSquare, Clapperboard, Container, FileText, Hammer, HardHat, Home, LayoutGrid, LifeBuoy, Megaphone, PartyPopper, PoundSterling, Search, Settings, Share2, ShieldCheck, Stamp, Star, UserPlus, Wrench, X,
+  BriefcaseBusiness, Building2, CalendarDays, CheckSquare, Clapperboard, Container, FileText, Hammer, HardHat, Home, LayoutGrid, LifeBuoy, Megaphone, PartyPopper, PoundSterling, Search, Settings, Share2, ShieldCheck, Stamp, Star, Ticket, UserPlus, Wrench, X,
 } from "lucide-react";
 import Icon from "@/components/Icon";
 import NotificationBell from "@/components/NotificationBell";
@@ -23,7 +23,7 @@ import { useDialogFocus } from "@/components/useDialogFocus";
 import { DEFAULT_HIDDEN_SECTIONS, parsePerms } from "@/lib/permissions";
 
 
-const ICONS: Record<string, LucideIcon> = { Building2, FileText, Home, CheckSquare, Star, Clapperboard, CalendarDays, BriefcaseBusiness, Megaphone, PoundSterling, Wrench, Share2, LifeBuoy, PartyPopper, Settings, Hammer, HardHat, Container, ShieldCheck, UserPlus, Stamp, LayoutGrid };
+const ICONS: Record<string, LucideIcon> = { Building2, FileText, Home, CheckSquare, Star, Clapperboard, CalendarDays, BriefcaseBusiness, Megaphone, PoundSterling, Wrench, Share2, LifeBuoy, PartyPopper, Settings, Hammer, HardHat, Container, ShieldCheck, UserPlus, Stamp, LayoutGrid, Ticket };
 type Counts = { tasks: number | null; productions: number | null; deals: number | null; finance: number | null; crew?: number | null };
 type Hit = { type: string; label: string; line?: string | null; href: string };
 export type ShellSpace = { slug: string; name: string; kind?: string };
@@ -44,6 +44,16 @@ export default function NewShell({ spaces, children }: { spaces: ShellSpace[]; c
   const prodId = pathname.match(/^\/productions\/(\d+)/)?.[1] ?? null;
   const inProduction = !!prodId;
   const tenderId = pathname.match(/^\/tenders\/(\d+)/)?.[1] ?? null;
+  // Events (19 Dec 2026): inside an event, its own sections (those this person's events role sees)
+  const eventId = pathname.match(/^\/events\/(\d+)/)?.[1] ?? null;
+  const [evMenu, setEvMenu] = useState<{ id: string; color: string | null; groups: { label: string; sections: { key: string; label: string }[] }[] } | null>(null);
+  useEffect(() => {
+    if (!eventId) return;
+    let live = true;
+    fetch(`/api/event-records/${eventId}/summary`).then(r => (r.ok ? r.json() : null)).then(d => { if (live && d) setEvMenu({ id: eventId, color: d.color ?? null, groups: d.groups ?? [] }); }).catch(() => {});
+    return () => { live = false; };
+  }, [eventId]);
+  const evGroups = evMenu?.id === eventId ? evMenu.groups : [];
   const section = new URLSearchParams(query).get("section") ?? "overview";
   // The top of Tenders (pipeline and library) has its own section menu
   const tenderTop = pathname === "/tenders" || pathname === "/tenders/library" || pathname === "/tenders/results";
@@ -88,6 +98,11 @@ export default function NewShell({ spaces, children }: { spaces: ShellSpace[]; c
             <Rail groups={groups} active={active} onSearch={() => setSearch(true)} />
             <SectionMenu groups={prodGroups} active={section} hrefFor={k => `/productions/${prodId}?section=${k}`} color={prod?.color ?? undefined} back={{ href: "/productions", label: "Productions" }} />
           </div>
+        ) : eventId ? (
+          <div className="flex h-full">
+            <Rail groups={groups} active={active} onSearch={() => setSearch(true)} />
+            <SectionMenu groups={evGroups} active={section} hrefFor={k => `/events/${eventId}?section=${k}`} color={evMenu?.color ?? undefined} back={{ href: "/events", label: "Events" }} />
+          </div>
         ) : tenderId ? (
           <div className="flex h-full">
             <Rail groups={groups} active={active} onSearch={() => setSearch(true)} />
@@ -125,6 +140,17 @@ export default function NewShell({ spaces, children }: { spaces: ShellSpace[]; c
               <select value={section} onChange={e => router.push(`/productions/${prodId}?section=${e.target.value}`)} className="nl-focus"
                 style={{ minHeight: 44, background: "var(--nl-panel)", color: "var(--nl-text)", border: "1px solid var(--nl-border)", padding: "0 10px", font: "600 14px var(--nl-font)" }}>
                 {prodGroups.map(g => <optgroup key={g.label} label={g.label}>{g.sections.map(x => <option key={x.key} value={x.key}>{x.label}</option>)}</optgroup>)}
+              </select>
+            </label>
+          </div>
+        )}
+        {eventId && evGroups.length > 0 && (
+          <div className="nl-phone-only px-4 pt-3">
+            <label className="flex flex-col gap-1 w-full">
+              <span className="nl-caps">Section</span>
+              <select value={section} onChange={e => router.push(`/events/${eventId}?section=${e.target.value}`)} className="nl-focus"
+                style={{ minHeight: 44, background: "var(--nl-panel)", color: "var(--nl-text)", border: "1px solid var(--nl-border)", padding: "0 10px", font: "600 14px var(--nl-font)" }}>
+                {evGroups.map(g => <optgroup key={g.label} label={g.label}>{g.sections.map(x => <option key={x.key} value={x.key}>{x.label}</option>)}</optgroup>)}
               </select>
             </label>
           </div>

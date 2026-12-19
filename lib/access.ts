@@ -4,6 +4,8 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { parsePerms, hiddenSectionsFor } from "@/lib/permissions";
 import { companyLimit, inScope } from "@/lib/companyScope";
+import { headers } from "next/headers";
+import { eventsRoleOf, seesAllEvents, hiddenProdSections, EVENTS_DOOR } from "@/lib/eventsCore";
 
 type Access = { session: Session; role: string; userId: number; hidden: Set<string> } | { error: NextResponse };
 
@@ -19,7 +21,33 @@ export async function requireProductionAccess(productionId: string | number, sec
 
   const role = user.role ?? "member";
   const userId = Number(user.id);
-  const hidden = hiddenSectionsFor(role, user.permissions);
+  let hidden = hiddenSectionsFor(role, user.permissions);
+  // Events (19 Dec 2026): an event's production is reached through Events by its team, directors and Finance,
+  // with the sections their events role allows; once "Production managed by PSG" is ticked it's also a
+  // production, by the usual rules below
+  if (role !== "admin") {
+    const ev = await prisma.production.findUnique({ where: { id: pid }, select: { eventOnly: true, eventRecord: { select: { id: true } } } });
+    // Let through the door only because they have Events: an event's production, nothing else
+    const viaEventsDoor = await headers().then(h => h.get(EVENTS_DOOR) === "1").catch(() => false);
+    if (viaEventsDoor && !ev?.eventRecord) return { error: NextResponse.json({ error: "You don't have access to this production" }, { status: 403 }) };
+    if (ev?.eventRecord) {
+      const r = eventsRoleOf(role, user.permissions);
+      const team = await prisma.productionTeam.findUnique({ where: { productionId_userId: { productionId: pid, userId } }, select: { id: true } });
+      const asEvent = !!r && (seesAllEvents(r) || !!team);
+      const asProduction = !viaEventsDoor && !ev.eventOnly && (role === "member" && parsePerms(user.permissions).allProductions || !!team) && !(role === "member" && !parsePerms(user.permissions).modules.includes("productions"));
+      if (!asEvent && !asProduction) return { error: NextResponse.json({ error: "You don't have access to this event" }, { status: 403 }) };
+      if (!asProduction) {
+        hidden = new Set(hiddenProdSections(r));
+        if (section && hidden.has(section)) return { error: NextResponse.json({ error: "You don't have access to this section" }, { status: 403 }) };
+        const limit = await companyLimit(userId);
+        if (limit) {
+          const p = await prisma.production.findUnique({ where: { id: pid }, select: { entityId: true } });
+          if (!p || !inScope(limit, p.entityId)) return { error: NextResponse.json({ error: "You don't have access to this event" }, { status: 403 }) };
+        }
+        return { session, role, userId, hidden };
+      }
+    }
+  }
   if (section && hidden.has(section)) {
     return { error: NextResponse.json({ error: "You don't have access to this section" }, { status: 403 }) };
   }

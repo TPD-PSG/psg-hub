@@ -324,6 +324,10 @@ model Production {
   meetingPolls         MeetingPoll[]
   crewExpenses         CrewExpense[]
   purchaseOrders     PurchaseOrder[]
+  // Events (build plan, 18 Dec 2026): an events-team event sits on its production row. eventOnly keeps it out
+  // of Productions until "Production managed by PSG" is ticked (Toby, 19 Dec: one shared record)
+  eventRecord        EventRecord?
+  eventOnly          Boolean                   @default(false)
 }
 
 model PerformanceSchedule {
@@ -10189,4 +10193,34 @@ model TvPairing {
   screen    TvScreen? @relation(fields: [screenId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   createdAt DateTime  @default(now())
+}
+
+// Events (build plan, 18 Dec 2026): the events team's event. It sits on a Production row, which is also its
+// linked production once "Production managed by PSG" is ticked, so schedule, crew, contacts, budget, H&S and
+// haulage are shared; client funds, contract, income and guests hang off this record and stay in Events.
+model EventRecord {
+  id           Int        @id @default(autoincrement())
+  productionId Int        @unique
+  production   Production @relation(fields: [productionId], references: [id], onDelete: Cascade)
+  number       String?    @unique // EV-27-001
+  eventType    String // outdoor | conference | awards | stand | private | charity | community (lib/eventsCore)
+  status       String     @default("pencilled") // pencilled | confirmed | live | wrap | closed | cancelled
+  clientType   String? // business | private | charity | community | venue_planner
+  bookedVia    String? // the venue or planner it came through
+  contactName  String? // the client's contact
+  liveStart    DateTime? // the production's startDate is the build, endDate the de-rig
+  liveEnd      DateTime?
+  capacity     Int?
+  value        Float? // what the event is worth to PSG, for the list and the revenue figure
+  marginTarget Float?
+  template     String? // the event template it was set up from
+  pmManaged    Boolean    @default(false) // "Production managed by PSG": shows in Productions too
+  pmOnAt       DateTime?
+  sections     String? // JSON { section: true | false }: this event's changes to its type's sections
+  eventsLeadId Int? // a User; no relation, so the User model stays as it is
+  createdById  Int?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([status])
 }

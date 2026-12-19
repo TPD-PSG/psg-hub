@@ -35,6 +35,7 @@ const STATIC_SECTIONS: Record<string, SectionDef> = {
       { label: "New Production", href: "/productions/new" },
     ],
   },
+  "/events": { title: "Events", items: [{ label: "All events", href: "/events" }] },
   "/calendar": {
     title: "Calendar",
     items: [{ label: "Calendar", href: "/calendar" }, { label: "Meeting polls", href: "/meeting-polls" }],
@@ -303,6 +304,13 @@ function SidebarInner() {
 
   const prodMatch = pathname.match(/^\/productions\/(\d+)/);
   const prodId = prodMatch?.[1] ?? null;
+  // Events (19 Dec 2026): an event's own sections, from its summary (what this person's events role sees)
+  const eventId = pathname.match(/^\/events\/(\d+)/)?.[1] ?? null;
+  const [evMenu, setEvMenu] = useState<{ id: string; name: string; groups: { label: string; sections: { key: string; label: string }[] }[] } | null>(null);
+  useEffect(() => {
+    if (!eventId) return;
+    fetch(`/api/event-records/${eventId}/summary`).then(r => (r.ok ? r.json() : null)).then(d => { if (d) setEvMenu({ id: eventId, name: d.name, groups: d.groups ?? [] }); }).catch(() => {});
+  }, [eventId]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- clears the production name when leaving a production page
@@ -363,7 +371,10 @@ function SidebarInner() {
 
   let section: SectionDef | null = null;
 
-  if (prodId) {
+  if (eventId && evMenu?.id === eventId) {
+    const on = searchParams.get("section") ?? "overview";
+    section = { title: evMenu.name, backHref: "/events", items: evMenu.groups.flatMap(g => g.sections).map(s => ({ label: s.label, href: `/events/${eventId}?section=${s.key}`, section: s.key, active: s.key === on } as NavItem & { active: boolean })) };
+  } else if (prodId) {
     const visibleSections = PRODUCTION_SECTIONS_ALL.filter(s =>
       (prodIsTour === null || prodIsTour || !TOUR_ONLY_SECTIONS.has(s.section!)) &&
       (userRole === "admin" || !hiddenSections.has(s.section!))

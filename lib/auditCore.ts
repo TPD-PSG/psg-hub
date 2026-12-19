@@ -65,6 +65,8 @@ export function permissionChanges(beforeRaw: string | null | undefined, afterRaw
     appsManage: "manage apps", appsSupportSignIn: "support sign-in to apps", storageDelete: "delete storage items", materials: "Materials & kit",
   };
   for (const k of [...flags].sort()) if (!!a[k] !== !!b[k]) out.push(`${words[k] ?? k} ${b[k] ? "on" : "off"}`);
+  // Events role (19 Dec 2026)
+  if ((a.eventsRole ?? null) !== (b.eventsRole ?? null) && b.eventsRole) out.push(`events role ${String(b.eventsRole)}`);
   return out.join("; ");
 }
 

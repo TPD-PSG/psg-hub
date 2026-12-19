@@ -35,7 +35,7 @@ export async function newHomeData(viewer: { id: number; name: string; role: stri
   const endOfToday = new Date(now); endOfToday.setHours(23, 59, 59, 999);
 
   // Productions this person may see (same rule as the productions list)
-  const prodWhere: Record<string, unknown> = { archived: false };
+  const prodWhere: Record<string, unknown> = { archived: false, eventOnly: false }; // an event shows as a production only once PSG manage it (19 Dec 2026)
   if (viewer.role !== "admin" && (viewer.role === "client" || viewer.role === "freelancer" || !perms.allProductions)) prodWhere.team = { some: { userId: viewer.id } };
   if (limit) prodWhere.entityId = { in: limit };
   const seeBudget = !hiddenSectionsFor(viewer.role, viewer.permissions).has("budget");

@@ -3,6 +3,7 @@
 // Every route is unchanged. Items a person can't use are hidden, not greyed out.
 // Browser-safe (used by the shell, the phone menu and search).
 import { canAccess, parsePerms } from "./permissions.ts";
+import { canUseEvents } from "./eventsCore.ts";
 
 export type NavLink = { label: string; href: string; keywords?: string[] };
 export type NavEntry = NavLink & { key: string; icon: string; count?: "tasks" | "productions" | "deals" | "finance" | "crew"; subs?: NavLink[]; match?: string[] };
@@ -24,6 +25,10 @@ const MAP: { label: string | null; items: (NavEntry & { show: (v: Viewer, can: (
       subs: [{ label: "Productions", href: "/productions", keywords: ["new production", "archived"] }, { label: "Venues", href: "/venues" }, { label: "Fit check", href: "/fit-check", keywords: ["venue fit", "will it fit"] }, { label: "Hotels", href: "/hotels" }, { label: "Map", href: "/map", keywords: ["venues near", "suppliers near", "where"] }, { label: "Haulage", href: "/haulage", keywords: ["trucks", "movements"] }],
       show: (v, can) => can("productions") || can("venues"),
       subShow: { "/productions": (v, can) => can("productions"), "/venues": (v, can) => can("venues"), "/fit-check": (v, can) => can("productions"), "/hotels": (v, can) => can("productions"), "/map": (v) => staff(v), "/haulage": (v, can) => staff(v) && can("productions") } },
+    // Events (build plan, 18 Dec 2026): right below Productions, for people with Events in Admin › Users (and
+    // Finance, who count as Finance for Events)
+    { key: "events", label: "Events", href: "/events", icon: "Ticket", match: ["/events"], keywords: ["events", "festival", "conference", "awards", "exhibition", "wedding", "gala", "charity", "events team"],
+      show: v => canUseEvents(v.role, v.permissions ?? null) },
     // Crew (replacing TeamTrack, 7 Dec 2026): the freelancer and crew directory, with sign-ups waiting as the count
     { key: "crew", label: "Crew", href: "/crew", icon: "HardHat", count: "crew", match: ["/crew"],
       subs: [{ label: "Crew home", href: "/crew/home", keywords: ["crewing", "crew to do", "who's working", "rentals and crew"] }, { label: "Crew directory", href: "/crew", keywords: ["freelancers", "crew", "people", "qualifications", "tickets"] }, { label: "Sign-ups", href: "/crew?signups=1", keywords: ["join", "join crew", "applications", "new crew"] }, { label: "Bookings", href: "/crew/bookings", keywords: ["crew booking", "book crew", "crew plan", "get-in", "get-out", "crew chief", "teamtrack", "job"] }, { label: "Crew grid", href: "/crew/bookings/grid", keywords: ["crew grid", "who is working", "availability", "clashes", "pencil", "confirmed", "rota"] }, { label: "Rates and IR35", href: "/crew/rates", keywords: ["rate card", "day rate", "pay rates", "overtime", "ir35", "half day"] }],

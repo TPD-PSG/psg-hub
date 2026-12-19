@@ -5,6 +5,7 @@ import { appTokenFrom } from "@/lib/appAuthCore";
 import { isReviewEmail } from "@/lib/appReviewCore";
 import { sessionForAppToken } from "@/lib/appAuth";
 import { parsePerms, canAccess, FINANCE_VIEW_ONLY_MESSAGE } from "@/lib/permissions";
+import { canUseEvents, EVENTS_DOOR } from "@/lib/eventsCore";
 import { crewMayOpen } from "@/lib/crewAppCore";
 import { financeScopeDenied } from "@/lib/financeScope";
 
@@ -90,6 +91,15 @@ function moduleDenied(pathname: string, method: string, user: { role?: string; e
   return !allowed.some(m => canAccess(perms, m, role));
 }
 
+// Events (19 Dec 2026): someone with Events but not Productions still opens an event's shared sections
+// (schedule, crew, contacts, budget, haulage), which use the production APIs. The door lets them through
+// marked with EVENTS_DOOR, and lib/access lets a marked request into an event's production only.
+const EVENT_DOOR_AREAS = [...PRODUCTION_AREAS, "/api/staff-assignments", "/api/budget-reallocation", "/api/haulage"];
+function eventsDoor(pathname: string, user: { role?: string; permissions?: string | null }): boolean {
+  if (!EVENT_DOOR_AREAS.some(p => pathname === p || pathname.startsWith(p.endsWith("-") ? p : p + "/"))) return false;
+  return canUseEvents(user.role, user.permissions ?? null);
+}
+
 // Finance "view only" (6 Dec 2026): looks and downloads, never changes. Expense claims are left out
 // so they can still put in their own (the expense routes check the rest).
 const FINANCE_WRITES = ["/api/invoices", "/api/invoice-todos", "/api/finance", "/api/emailed-invoices", "/api/invoice-import"]; // budget matching is shows work too, so not here
@@ -173,7 +183,15 @@ function handle(req: ProxyReq) {
     return NextResponse.redirect(new URL("/two-step", req.url));
   }
 
+  // Only the door sets the Events mark (below); one sent by a browser is refused
+  if (pathname.startsWith("/api/") && req.headers.has(EVENTS_DOOR)) return NextResponse.json({ error: "Bad request" }, { status: 400 });
   if (pathname.startsWith("/api/") && moduleDenied(pathname, req.method, (req.auth?.user ?? {}) as { role?: string; email?: string | null; permissions?: string | null })) {
+    const u = (req.auth?.user ?? {}) as { role?: string; email?: string | null; permissions?: string | null };
+    if (!(u.email && isReviewEmail(u.email)) && eventsDoor(pathname, u)) {
+      const h = new Headers(req.headers);
+      h.set(EVENTS_DOOR, "1");
+      return NextResponse.next({ request: { headers: h } });
+    }
     return NextResponse.json({ error: "Your account doesn't have access to this area" }, { status: 403 });
   }
   if (pathname.startsWith("/api/") && financeViewOnlyWrite(pathname, req.method, (req.auth?.user ?? {}) as { role?: string; permissions?: string | null })) {

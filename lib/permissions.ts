@@ -7,7 +7,7 @@
 // Projections tick; pay in its staff plan only for admins and those with See salaries too.
 // appsManage (13 Dec 2026): with the Apps section, can act in PSG's apps (create accounts, reply, approve, account
 // actions). appsSupportSignIn: can sign in to a customer's account to help, when the customer allows it.
-export type UserPerms = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean; financeViewOnly?: boolean; projections?: boolean; seeSalaries?: boolean; appsManage?: boolean; appsSupportSignIn?: boolean; storageDelete?: boolean; materials?: boolean };
+export type UserPerms = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean; financeViewOnly?: boolean; projections?: boolean; seeSalaries?: boolean; appsManage?: boolean; appsSupportSignIn?: boolean; storageDelete?: boolean; materials?: boolean; eventsRole?: string };
 
 /** How much of Finance › Projections this login has: "edit", "view" (Finance view only) or null. */
 export function projectionsLevel(role: string | null | undefined, rawPerms: string | null | undefined): "edit" | "view" | null {

@@ -1,0 +1,200 @@
+// Events (build plan, 18 Dec 2026): the rules every part of Events shares. Browser-safe (no database), so the
+// shell, the pages and the API all read the same types, sections and who-sees-what.
+import { parsePerms } from "./permissions.ts";
+
+// ── Event types ──────────────────────────────────────────────────────────────
+// The plan's five kinds of work; private, charity and community share a filter on the list (mock-up 1)
+export const EVENT_TYPES = [
+  { key: "outdoor", label: "Outdoor festival", group: "outdoor" },
+  { key: "conference", label: "Conference", group: "conference" },
+  { key: "awards", label: "Awards dinner", group: "awards" },
+  { key: "stand", label: "Exhibition stand", group: "stand" },
+  { key: "private", label: "Private event", group: "private" },
+  { key: "charity", label: "Charity event", group: "private" },
+  { key: "community", label: "Community event", group: "private" },
+] as const;
+export type EventType = (typeof EVENT_TYPES)[number]["key"];
+export const TYPE_GROUPS = [
+  { key: "outdoor", label: "Outdoor and festivals" },
+  { key: "conference", label: "Conferences and corporate" },
+  { key: "awards", label: "Awards and dinners" },
+  { key: "stand", label: "Exhibition stands" },
+  { key: "private", label: "Private and charity" },
+] as const;
+export const isEventType = (v: unknown): v is EventType => EVENT_TYPES.some(t => t.key === v);
+export const typeLabel = (k: string | null | undefined) => EVENT_TYPES.find(t => t.key === k)?.label ?? "Event";
+export const typeGroup = (k: string | null | undefined) => EVENT_TYPES.find(t => t.key === k)?.group ?? "outdoor";
+/** "Outdoor · [Park]" on the list: the short word for the type */
+export const typeShort = (k: string | null | undefined) => ({ outdoor: "Outdoor", conference: "Conference", awards: "Awards", stand: "Exhibition stand", private: "Private", charity: "Charity", community: "Community" } as Record<string, string>)[k ?? ""] ?? "Event";
+
+// ── Statuses ─────────────────────────────────────────────────────────────────
+export const EVENT_STATUSES = [
+  { key: "pencilled", label: "Pencilled" },
+  { key: "confirmed", label: "Confirmed" },
+  { key: "live", label: "Live" },
+  { key: "wrap", label: "Wrap-up" },
+  { key: "closed", label: "Closed" },
+  { key: "cancelled", label: "Cancelled" },
+] as const;
+export type EventStatus = (typeof EVENT_STATUSES)[number]["key"];
+export const isEventStatus = (v: unknown): v is EventStatus => EVENT_STATUSES.some(s => s.key === v);
+export const statusLabel = (k: string | null | undefined) => EVENT_STATUSES.find(s => s.key === k)?.label ?? "Pencilled";
+/** Statuses that count as won work (revenue, "events confirmed") */
+export const WON_STATUSES: readonly string[] = ["confirmed", "live", "wrap", "closed"];
+
+// ── Client types (plan, phase 1) ─────────────────────────────────────────────
+export const CLIENT_TYPES = [
+  { key: "business", label: "Business" },
+  { key: "private", label: "Private individual" },
+  { key: "charity", label: "Charity" },
+  { key: "community", label: "Community group or council" },
+  { key: "venue_planner", label: "Booked through a venue or planner" },
+] as const;
+export const isClientType = (v: unknown) => CLIENT_TYPES.some(t => t.key === v);
+export const clientTypeLabel = (k: string | null | undefined) => CLIENT_TYPES.find(t => t.key === k)?.label ?? null;
+
+// ── Sections (the event's left panel, mock-ups) ──────────────────────────────
+// `prod` is the Productions section an event section reuses (same tab, same API, same hidden-section key).
+export type EventSection = { key: string; label: string; prod?: string };
+export const EVENT_GROUPS: { label: string; sections: EventSection[] }[] = [
+  { label: "Plan", sections: [
+    { key: "overview", label: "Overview" }, { key: "checklist", label: "Checklist" }, { key: "dates", label: "Dates and sites" },
+    { key: "schedule", label: "Schedule", prod: "schedule" }, { key: "advancing", label: "Advancing", prod: "advancing" },
+    { key: "rider", label: "Rider", prod: "rider" }, { key: "onday", label: "Run sheets and on the day" },
+  ] },
+  { label: "People", sections: [
+    { key: "crew", label: "Crew", prod: "crew" }, { key: "contacts", label: "Contacts", prod: "contacts" },
+    { key: "accommodation", label: "Accommodation", prod: "accommodation" }, { key: "guests", label: "Guests" },
+  ] },
+  { label: "Money", sections: [
+    { key: "budget", label: "Budget", prod: "budget" }, { key: "funds", label: "Client funds" },
+    { key: "contract", label: "Contract and insurance" }, { key: "income", label: "Income" },
+  ] },
+  { label: "Logistics", sections: [{ key: "suppliers", label: "Suppliers and kit" }, { key: "haulage", label: "Haulage", prod: "haulage" }] },
+  { label: "Safety", sections: [{ key: "safety", label: "Safety and licensing", prod: "hs" }] },
+  { label: "Apps", sections: [{ key: "apps", label: "PSG apps" }] },
+  { label: "Records", sections: [
+    { key: "documents", label: "Documents", prod: "documents" }, { key: "links", label: "Links", prod: "links" },
+    { key: "wrap", label: "Wrap-up" }, { key: "clientview", label: "Client view" },
+  ] },
+];
+export const ALL_SECTIONS = EVENT_GROUPS.flatMap(g => g.sections);
+export const sectionByKey = (k: string) => ALL_SECTIONS.find(s => s.key === k);
+
+// Sections built so far: the rest stay out of the menu until their stage is done (stage 1.1, 19 Dec 2026)
+export const BUILT_SECTIONS = new Set(["overview", "schedule", "advancing", "rider", "crew", "contacts", "accommodation", "budget", "haulage", "documents", "links"]);
+
+// Sections that depend on the event type (mock-up 23). Every other section is on for every type.
+// Defaults per type; any event can switch a section on or off (EventRecord.sections).
+export const TYPE_SECTION_DEFAULTS: Record<string, Partial<Record<EventType, boolean>>> = {
+  guests: { outdoor: false, conference: true, awards: true, stand: false, private: true, charity: true, community: false },
+  funds: { outdoor: true, conference: true, awards: true, stand: false, private: false, charity: true, community: false },
+  income: { outdoor: true, conference: true, awards: false, stand: false, private: false, charity: true, community: true },
+  dates: { outdoor: true, conference: false, awards: false, stand: true, private: false, charity: false, community: false },
+};
+
+/** Is this section switched on for an event of this type, with its own changes? */
+export function sectionOn(key: string, type: string, overrides: Record<string, boolean> | null | undefined): boolean {
+  if (overrides && typeof overrides[key] === "boolean") return overrides[key];
+  const d = TYPE_SECTION_DEFAULTS[key];
+  if (!d) return true;
+  return d[type as EventType] ?? true;
+}
+
+// ── Roles and who sees what ──────────────────────────────────────────────────
+// Admin › Users gives each person with Events an events role. Admins count as directors; a PSG staff login
+// with the Finance tick counts as Finance (Toby, 19 Dec 2026). Freelancers are always crew.
+export const EVENTS_ROLES = [
+  { key: "lead", label: "Events lead" },
+  { key: "pm", label: "Production manager" },
+  { key: "finance", label: "Finance" },
+  { key: "director", label: "Director" },
+  { key: "crew", label: "Crew" },
+] as const;
+export type EventsRole = (typeof EVENTS_ROLES)[number]["key"];
+export const isEventsRole = (v: unknown): v is EventsRole => EVENTS_ROLES.some(r => r.key === v);
+export const eventsRoleLabel = (k: string | null | undefined) => EVENTS_ROLES.find(r => r.key === k)?.label ?? "";
+
+/** This login's events role, or null if Events isn't theirs. */
+export function eventsRoleOf(role: string | null | undefined, rawPerms: string | null | undefined): EventsRole | null {
+  if (role === "admin") return "director";
+  if (role !== "member" && role !== "freelancer") return null;
+  if (!rawPerms) return null; // nothing saved: the everyday sections, which never included Events
+  const p = parsePerms(rawPerms);
+  const stored = (p as { eventsRole?: unknown }).eventsRole;
+  if (role === "freelancer") return p.modules.includes("events") ? "crew" : null;
+  if (p.modules.includes("events")) return isEventsRole(stored) ? stored : "lead";
+  // The Finance tick counts as Finance for Events too (Toby, 19 Dec 2026)
+  if (p.modules.includes("finance")) return "finance";
+  return null;
+}
+export const canUseEvents = (role: string | null | undefined, rawPerms: string | null | undefined) => eventsRoleOf(role, rawPerms) !== null;
+/** Directors and Finance see every event; everyone else only the events whose team they're on. */
+export const seesAllEvents = (r: EventsRole | null) => r === "director" || r === "finance";
+
+// Who sees which sections inside an event (mock-up 23, "Who sees what"). Set up › Access will let these
+// change; until then these are the rules.
+const ALL_KEYS = ALL_SECTIONS.map(s => s.key);
+export const ROLE_SECTIONS: Record<EventsRole, string[]> = {
+  lead: ALL_KEYS,
+  director: ALL_KEYS,
+  // PMs see the budget, not client funds or the contract
+  pm: ALL_KEYS.filter(k => k !== "funds" && k !== "contract"),
+  // Finance: everything but the run sheets
+  finance: ALL_KEYS.filter(k => k !== "onday"),
+  // Crew: run sheets and site contacts, on the day
+  crew: ["onday"],
+};
+export const roleSees = (r: EventsRole | null, key: string) => !!r && ROLE_SECTIONS[r].includes(key);
+
+/** The sections this person sees on this event, in panel order: built, on for the type, allowed for the role. */
+export function visibleGroups(r: EventsRole | null, type: string, overrides: Record<string, boolean> | null | undefined) {
+  return EVENT_GROUPS
+    .map(g => ({ label: g.label, sections: g.sections.filter(s => BUILT_SECTIONS.has(s.key) && sectionOn(s.key, type, overrides) && roleSees(r, s.key)) }))
+    .filter(g => g.sections.length);
+}
+
+/** Productions section keys this role may not use on an event's production (enforced by lib/access). */
+export function hiddenProdSections(r: EventsRole | null): string[] {
+  return ALL_SECTIONS.filter(s => s.prod && !roleSees(r, s.key)).map(s => s.prod as string)
+    // Productions-only sections an event never shows: off for anyone reaching it as an event
+    .concat(r === "crew" ? ["callsheets", "tour", "reports", "closedown", "notes", "meetings", "tasks"] : []);
+}
+
+/** The request header the door (proxy) sets on an Events-only visit to a production API (lib/access). */
+export const EVENTS_DOOR = "x-hub-events-door";
+
+// ── Numbers ──────────────────────────────────────────────────────────────────
+/** EV-27-001: the year of the event's build (or now), then a running number for that year. */
+export function eventNumber(year: number, n: number) {
+  return `EV-${String(year % 100).padStart(2, "0")}-${String(n).padStart(3, "0")}`;
+}
+
+/** "build 7 Jun, live 11–13 Jun 2027, de-rig to 15 Jun" (mock-up header) */
+export function datesLine(build: string | Date | null | undefined, liveStart: string | Date | null | undefined, liveEnd: string | Date | null | undefined, derig: string | Date | null | undefined): string {
+  const d = (v: string | Date | null | undefined) => (v ? new Date(v) : null);
+  const b = d(build), ls = d(liveStart), le = d(liveEnd), dr = d(derig);
+  const dm = (x: Date) => x.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Europe/London" });
+  const parts: string[] = [];
+  if (b) parts.push(`build ${dm(b)}`);
+  if (ls) {
+    const yr = (le ?? ls).toLocaleDateString("en-GB", { year: "numeric", timeZone: "Europe/London" });
+    const sameMonth = le && le.getUTCMonth() === ls.getUTCMonth();
+    const live = !le || le.toDateString() === ls.toDateString() ? `${dm(ls)} ${yr}`
+      : sameMonth ? `${ls.toLocaleDateString("en-GB", { day: "numeric", timeZone: "Europe/London" })}–${dm(le)} ${yr}` : `${dm(ls)} – ${dm(le)} ${yr}`;
+    parts.push(`live ${live}`);
+  }
+  if (dr) parts.push(`de-rig to ${dm(dr)}`);
+  return parts.join(", ");
+}
+
+/** "11–13 Jun" on the list */
+export function shortDates(liveStart: string | Date | null | undefined, liveEnd: string | Date | null | undefined, build?: string | Date | null): string {
+  const s = liveStart ? new Date(liveStart) : build ? new Date(build) : null;
+  if (!s) return "Dates to set";
+  const e = liveEnd ? new Date(liveEnd) : null;
+  const dm = (x: Date) => x.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Europe/London" });
+  if (!e || e.toDateString() === s.toDateString()) return s.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/London" });
+  if (e.getUTCMonth() === s.getUTCMonth()) return `${s.toLocaleDateString("en-GB", { day: "numeric", timeZone: "Europe/London" })}–${dm(e)}`;
+  return `${dm(s)} – ${dm(e)}`;
+}

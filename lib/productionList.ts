@@ -22,7 +22,8 @@ export async function loadProductionsForViewer(opts: { archived?: boolean } = {}
   const userId = Number(user.id);
   const perms = parsePerms(user.permissions ?? null);
 
-  const where: Record<string, unknown> = { archived: !!opts.archived };
+  // Events (19 Dec 2026): an event's production shows here only once "Production managed by PSG" is ticked
+  const where: Record<string, unknown> = { archived: !!opts.archived, eventOnly: false };
   // Clients, freelancers and staff without all-productions access only see their own teams
   if (role !== "admin" && (role === "client" || role === "freelancer" || !perms.allProductions)) {
     where.team = { some: { userId } };

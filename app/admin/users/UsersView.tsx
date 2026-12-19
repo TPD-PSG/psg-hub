@@ -1,6 +1,7 @@
 "use client";
 
 import RoleTemplates from "./RoleTemplates"; // 14 Dec 2026
+import { EVENTS_ROLES } from "@/lib/eventsCore";
 import { useEffect, useState } from "react";
 import UserAvatar from "@/components/UserAvatar";
 import { confirmDialog, alertDialog } from "@/components/Dialogs";
@@ -32,6 +33,8 @@ const DEFAULT_HIDDEN_BY_ROLE: Record<string, string[]> = {
 const MODULES = [
   { key: "bd", label: "Business Dev" },
   { key: "productions", label: "Productions" },
+  // Events (19 Dec 2026): the events team's section, with an events role; without it Events isn't in their menu
+  { key: "events", label: "Events", note: "Events led by the events team. Pick their events role below. Anyone with Finance counts as Finance for Events." },
   { key: "crew", label: "Crew" }, // booking crew, the crew directory, rates and crew pay (replacing TeamTrack, 7 Dec 2026)
   { key: "venues", label: "Venues" },
   { key: "tasks", label: "Tasks" },
@@ -49,7 +52,7 @@ const MODULES = [
   { key: "apps", label: "Apps", note: "PSG's software: support, requests and billing across x-over, Stage Door, Stagecycle and Nightrun" },
 ];
 
-type Permissions = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean; financeViewOnly?: boolean; projections?: boolean; seeSalaries?: boolean; appsManage?: boolean; appsSupportSignIn?: boolean; storageDelete?: boolean; materials?: boolean };
+type Permissions = { modules: string[]; allProductions: boolean; hiddenSections?: string[]; entityIds?: number[]; spaceEntityIds?: number[]; editProductions?: boolean; financeViewOnly?: boolean; projections?: boolean; seeSalaries?: boolean; appsManage?: boolean; appsSupportSignIn?: boolean; storageDelete?: boolean; materials?: boolean; eventsRole?: string };
 export type User = {
   id: number; name: string; email: string; role: string; avatarUrl?: string | null;
   color?: string | null; permissions: string | null; createdAt: string; costDayRate?: number | null; homeEntityId?: number | null; clientId?: number | null;
@@ -589,6 +592,24 @@ export default function UsersView({ initial }: { initial: UsersInitial }) {
                                 </div>
                               </label>
                             </>
+                          )}
+                          {/* Events (19 Dec 2026): their events role decides which events and sections they see */}
+                          {m.key === "events" && perms.modules.includes("events") && (
+                            <label className="flex items-start gap-3 ml-7 mt-1.5">
+                              <div className="flex flex-col gap-1">
+                                <span className="text-sm">Events role</span>
+                                {form.role === "freelancer" ? (
+                                  <span className="text-xs" style={{ color: "var(--psg-muted)" }}>Crew: sees the run sheets and site contacts of the events they&apos;re on.</span>
+                                ) : (
+                                  <>
+                                    <select value={perms.eventsRole ?? "lead"} onChange={e => setPerms(p => ({ ...p, eventsRole: e.target.value }))} className="rounded px-2 py-1 text-sm" style={{ backgroundColor: "var(--psg-input-bg, #0b1240)", border: "1px solid var(--psg-card-border)", color: "inherit" }}>
+                                      {EVENTS_ROLES.map(r => <option key={r.key} value={r.key}>{r.label}</option>)}
+                                    </select>
+                                    <span className="text-xs" style={{ color: "var(--psg-muted)" }}>Directors and Finance see every event; everyone else sees the events whose team they&apos;re on.</span>
+                                  </>
+                                )}
+                              </div>
+                            </label>
                           )}
                           {/* Storage (15 Dec 2026): deleting items, otherwise admins only */}
                           {m.key === "storage" && perms.modules.includes("storage") && form.role === "member" && (

@@ -11,6 +11,7 @@ import type { SpaceTheme } from "@/lib/spaces";
 import { SpaceHomeBanners } from "@/components/SpaceLinks";
 import Link from "next/link";
 import { parsePerms, canAccess, canSeeApps } from "@/lib/permissions";
+import { canUseEvents } from "@/lib/eventsCore";
 import { fmtDay as fmtDate } from "@/lib/format";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -503,6 +504,8 @@ export default function DashboardView({ viewer, initial }: { viewer: Viewer; ini
             {(role === "admin" || role === "member") && (
               <CompactTile href="/jobs" icon="🧾" title="Jobs" sub="Days, costs and margin per job" />
             )}
+            {/* Events (19 Dec 2026): for people with Events (or Finance) in Admin › Users */}
+            {canUseEvents(role, viewer.permissions) && <CompactTile href="/events" icon="🎪" title="Events" sub="Festivals, conferences, awards, stands, private and charity" />}
             {/* Haulage across productions is staff-only, like its API */}
             {canAccess(perms, "productions", role) && (role === "admin" || role === "member") && (
               <CompactTile href="/haulage" icon="🚚" title="Haulage" sub="Movements across all productions" />

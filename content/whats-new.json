@@ -1,5 +1,14 @@
 [
  {
+  "key": "events-section-start",
+  "shippedAt": "2026-12-19T12:00:00Z",
+  "area": "productions",
+  "access": "module:events",
+  "link": "/events",
+  "title": "Events: a new section for the events team",
+  "summary": "Events is now in the main menu, just below Productions, for people with Events switched on in Admin › Users. All events lists every event by type with its dates, value and status, the year's confirmed events, revenue and pipeline, and a Coming up view month by month. New event sets one up with its type, client, site, and build, live and de-rig dates. Each event opens on its Overview and uses the same Schedule, Advancing, Rider, Crew, Contacts, Accommodation, Budget, Haulage, Documents and Links as a production. Who sees what follows each person's events role: directors and Finance see every event, everyone else the events whose team they're on."
+ },
+ {
   "key": "phone-app-assets",
   "shippedAt": "2026-12-19T09:50:00Z",
   "area": "hub",

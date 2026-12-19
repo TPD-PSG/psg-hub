@@ -1,6 +1,7 @@
 // Server side of the production page: loads the production (same access rules as the API)
 // and sends it with the page, so it appears straight away instead of after a "Loading…" flash.
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { prisma } from "@/lib/prisma";
 import { loadProductionForViewer } from "@/lib/productionData";
 import ProductionView from "./ProductionView";
 import type { Production } from "./shared";
@@ -10,6 +11,9 @@ import { myShowIds, noteViewed } from "@/lib/myShows";
 
 export default async function ProductionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  // Events (19 Dec 2026): an event's production lives in Events until "Production managed by PSG" is ticked
+  const ev = Number.isInteger(Number(id)) ? await prisma.production.findUnique({ where: { id: Number(id) }, select: { eventOnly: true, eventRecord: { select: { id: true } } } }) : null;
+  if (ev?.eventOnly && ev.eventRecord) redirect(`/events/${ev.eventRecord.id}`);
   const result = await loadProductionForViewer(id);
   if (result.status === 404 || result.status === 400) notFound();
   if (result.status !== 200) {

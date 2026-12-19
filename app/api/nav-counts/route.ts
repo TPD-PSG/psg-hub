@@ -16,7 +16,7 @@ export async function GET() {
   const id = Number(u.id), role = u.role ?? "member", perms = parsePerms(u.permissions ?? null);
   const can = (m: string) => canAccess(perms, m, role);
   const limit = role === "admin" ? null : await companyLimit(id);
-  const prodWhere: Record<string, unknown> = { archived: false, status: "in-production" };
+  const prodWhere: Record<string, unknown> = { archived: false, status: "in-production", eventOnly: false };
   if (role !== "admin" && (role === "client" || role === "freelancer" || !perms.allProductions)) prodWhere.team = { some: { userId: id } };
   if (limit) prodWhere.entityId = { in: limit };
   const [tasks, productions, deals, finance] = await Promise.all([

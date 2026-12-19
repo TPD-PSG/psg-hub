@@ -188,9 +188,9 @@ export async function addFromApp(brand: { id: number; name: string }, c: AppCont
   const had = await prisma.marketingContact.findUnique({ where: { email: c.email } });
   const plan = appContactPlan(c, had, erased, brand.id);
   const what = APP_SOURCES.find(s => s.key === c.source)?.label ?? c.source;
-  const note = `${brand.name}: ${what}`;
+  const note = `${brand.name}: ${what}${c.existing ? " (already using it before 19 Dec 2026, work address)" : ""}`;
   switch (plan.result) {
-    case "opted_out": case "unsubscribed": case "erased": case "already": return plan.result;
+    case "opted_out": case "unsubscribed": case "erased": case "already": case "personal": return plan.result;
     case "confirm": { const r = await signUp(c.email, c.name, brand); return r.ok ? (had?.confirmedAt && !had.unsubscribedAt ? "app_added" : "confirm_sent") : "invalid"; }
     case "create":
       await prisma.marketingContact.create({ data: { email: c.email, name: c.name, organisation: c.organisation, brandIds: JSON.stringify([brand.id]), consentSource: "app", consentNote: note, confirmedAt: new Date(), token: newToken() } });

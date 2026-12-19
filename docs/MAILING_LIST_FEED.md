@@ -28,6 +28,8 @@ Until both are set, the app can't send anyone, and its forms work as before.
 - `app`: the app key set on the brand (Marketing › Brands, budgets & approvers): `stage-door`, `stagecycle`, `x-over`, `stagestruck` (`night-run` is set on its brand, but Night Run is given no secret).
 - `source`: `demo`, `signup`, `trial` or `customer` join at once under the soft opt-in. `newsletter` gets a confirm email first (double opt-in).
 - `optOut: true` means they ticked "Don't send me PSG app news". The Hub saves nothing. The app may also leave them out.
+- `existing: true` (stage 5, Toby 19 Dec 2026): someone already in the app before its forms had the box (customers, trials, demo requests). They join only with a **work** address; an address at a free personal service (Gmail, Hotmail, BT…, list `PERSONAL_DOMAINS` in lib/marketingEmailCore.ts) gets the answer `personal` and nothing is saved. Personal addresses are never emailed to ask: the app asks them once in the app, next time they sign in.
+- `source: "asked"`: they said yes to that in-app question. They join at once, whatever their address.
 - Up to 200 contacts a call. One contact's fields can also go at the top level, without `contacts`.
 
 The answer gives each address a result: `added`, `app_added` (already on the list; this app ticked), `already`, `confirm_sent`, `opted_out`, `unsubscribed` or `erased` (never put back), or `invalid`. A wrong or missing secret gets 401.

@@ -1,5 +1,5 @@
 import { run } from "./lib.mjs";
-import { contactInput, canReceive, bodyHtml, newsletterEmail, reasonLine, cleanEmail, brandIdsOf, newsletterInput, consentLabel, chosenBrandIds, preferenceSections, preferencesPage, appContactInput, appContactPlan, appTokenEnv, ICO_NUMBER, PRIVACY_EMAIL } from "../lib/marketingEmailCore.ts";
+import { contactInput, canReceive, bodyHtml, newsletterEmail, reasonLine, cleanEmail, brandIdsOf, newsletterInput, consentLabel, chosenBrandIds, preferenceSections, preferencesPage, appContactInput, appContactPlan, appTokenEnv, isPersonalEmail, ICO_NUMBER, PRIVACY_EMAIL } from "../lib/marketingEmailCore.ts";
 
 // Marketing stage 3a (6 Dec 2026): newsletters and consent. Only example.test addresses; no email
 // leaves (Microsoft mail isn't set up where tests run, so the sign-up's confirm email fails quietly),
@@ -47,12 +47,15 @@ export default () => run("marketing-newsletter", async ({ db, users, login, anon
   ok("error" in appContactInput({ email: "nope", source: "demo" }) && "error" in appContactInput({ email: "a@example.test", source: "bought" }), "an app's contact needs a real address and a known source");
   const ac = appContactInput({ email: " A@Example.test ", source: "trial", name: " Sam ", optOut: "yes" });
   ok(ac.email === "a@example.test" && ac.name === "Sam" && ac.optOut === false && appContactInput({ email: "a@example.test", source: "demo", optOut: true }).optOut === true, "tidied, and only a real true means they said no");
-  const plan = (c, had, erased = false) => appContactPlan({ email: "a@example.test", name: null, organisation: null, source: "demo", optOut: false, ...c }, had, erased, 4).result;
+  const plan = (c, had, erased = false) => appContactPlan({ email: "a@example.test", name: null, organisation: null, source: "demo", optOut: false, existing: false, ...c }, had, erased, 4).result;
   const on = { unsubscribedAt: null, confirmedAt: new Date(), brandIds: "[4]" };
   ok(plan({ optOut: true }, null) === "opted_out", "someone who ticked \"Don't send me PSG app news\" isn't saved");
   ok(plan({}, null, true) === "erased" && plan({}, { ...on, unsubscribedAt: new Date() }) === "unsubscribed", "nobody erased or unsubscribed is put back");
   ok(plan({}, null) === "create" && plan({}, on) === "already" && plan({}, { ...on, brandIds: "[1]" }) === "add", "new people join with the app ticked; others get the app added");
   ok(plan({ source: "newsletter" }, null) === "confirm" && plan({ source: "newsletter" }, on) === "already", "a newsletter-only sign-up confirms by email first");
+  ok(isPersonalEmail("Sam@GMAIL.com") && isPersonalEmail("x@btinternet.com") && !isPersonalEmail("sam@leedsgrand.co.uk"), "free email services count as personal, company domains don't");
+  ok(plan({ existing: true, email: "sam@gmail.com" }, null) === "personal" && plan({ existing: true, email: "sam@venue.co.uk" }, null) === "create" && plan({ email: "sam@gmail.com" }, null) === "create", "people already in an app join only with a work address; personal ones are asked in the app; new sign-ups saw the box");
+  ok(appContactInput({ email: "a@example.test", source: "asked", existing: true }).existing === false && appContactInput({ email: "a@example.test", source: "customer", existing: true }).existing === true, "a yes given in the app is never treated as an existing contact");
   ok(canReceive({ consentSource: "app", confirmedAt: new Date(), unsubscribedAt: null, brandIds: "[4]" }, 4) && /use or asked about Stage Door/.test(reasonLine("app", "Stage Door")), "app contacts may be sent the app's news, and are told why");
   ok(/PSG news/.test(pg) && /Apps news/.test(pg) && /value="2" checked/.test(pg) && !/value="1" checked/.test(pg) && /Unsubscribe from everything/.test(pg) && !/<script/.test(pg) && pg.includes("tok&lt;"), "the page shows both sections with their ticks and an unsubscribe-all button, and no scripts");
 

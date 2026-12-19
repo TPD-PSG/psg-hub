@@ -158,13 +158,27 @@ export const APP_SOURCES = [
   { key: "trial", label: "trial" },
   { key: "customer", label: "customer" },
   { key: "newsletter", label: "newsletter sign-up" },
+  { key: "asked", label: "said yes in the app" },
 ] as const;
 export type AppSource = (typeof APP_SOURCES)[number]["key"];
 
 /** The Railway variable holding an app's secret for sending contacts in: "stage-door" → MAILING_LIST_TOKEN_STAGE_DOOR. */
 export const appTokenEnv = (appKey: string) => `MAILING_LIST_TOKEN_${appKey.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}`;
 
-export type AppContact = { email: string; name: string | null; organisation: string | null; source: AppSource; optOut: boolean };
+/** existing: someone already in the app before the box was on its forms (mailing list stage 5). They only join with a
+ *  work address; personal addresses are asked in the app instead, never by email (Toby, 19 Dec 2026). */
+export type AppContact = { email: string; name: string | null; organisation: string | null; source: AppSource; optOut: boolean; existing: boolean };
+
+/** Free personal email services. An address at one of these is a person, not a company, so the stricter UK rules for
+ *  marketing email apply. Apps keep a copy of this list (lib/mailing-list/rules.ts); the Hub's is the one that counts. */
+export const PERSONAL_DOMAINS = new Set([
+  "gmail.com", "googlemail.com", "hotmail.com", "hotmail.co.uk", "outlook.com", "outlook.co.uk", "live.com", "live.co.uk",
+  "msn.com", "yahoo.com", "yahoo.co.uk", "ymail.com", "rocketmail.com", "aol.com", "aol.co.uk", "icloud.com", "me.com",
+  "mac.com", "btinternet.com", "btopenworld.com", "sky.com", "talktalk.net", "virginmedia.com", "ntlworld.com",
+  "blueyonder.co.uk", "tiscali.co.uk", "plus.net", "protonmail.com", "proton.me", "pm.me", "gmx.com", "gmx.co.uk",
+  "mail.com", "zoho.com", "fastmail.com", "hey.com", "tutanota.com", "yandex.com",
+]);
+export const isPersonalEmail = (email: string) => PERSONAL_DOMAINS.has(email.toLowerCase().split("@").pop() ?? "");
 
 /** One contact from an app, checked. optOut = they ticked "Don't send me PSG app news": nothing is saved. */
 export function appContactInput(b: unknown): AppContact | { error: string } {
@@ -172,20 +186,21 @@ export function appContactInput(b: unknown): AppContact | { error: string } {
   const email = cleanEmail(o.email);
   if (!email) return { error: "bad email" };
   const source = APP_SOURCES.find(s => s.key === o.source)?.key;
-  if (!source) return { error: "source must be demo, signup, trial, customer or newsletter" };
+  if (!source) return { error: "source must be demo, signup, trial, customer, newsletter or asked" };
   const str = (v: unknown, n: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : null);
-  return { email, name: str(o.name, 120), organisation: str(o.organisation, 160), source, optOut: o.optOut === true };
+  return { email, name: str(o.name, 120), organisation: str(o.organisation, 160), source, optOut: o.optOut === true, existing: o.existing === true && source !== "asked" && source !== "newsletter" };
 }
 
-export type AppContactResult = "added" | "app_added" | "already" | "confirm_sent" | "opted_out" | "unsubscribed" | "erased" | "invalid";
+export type AppContactResult = "added" | "app_added" | "already" | "confirm_sent" | "opted_out" | "unsubscribed" | "erased" | "personal" | "invalid";
 
 /** What happens to a contact an app sends, given who's already on the list. Never puts back anyone who
  *  unsubscribed or was erased; a newsletter-only sign-up confirms by email first. */
 export function appContactPlan(c: AppContact, had: { unsubscribedAt: Date | string | null; confirmedAt: Date | string | null; brandIds: string } | null, erased: boolean, brandId: number):
-  { result: "opted_out" | "unsubscribed" | "erased" | "already" | "confirm" } | { result: "create" } | { result: "add"; confirmNow: boolean } {
+  { result: "opted_out" | "unsubscribed" | "erased" | "already" | "confirm" | "personal" } | { result: "create" } | { result: "add"; confirmNow: boolean } {
   if (c.optOut) return { result: "opted_out" };
   if (erased) return { result: "erased" };
   if (had?.unsubscribedAt) return { result: "unsubscribed" };
+  if (c.existing && isPersonalEmail(c.email)) return { result: "personal" }; // asked in the app instead, never by email
   if (c.source === "newsletter") return had?.confirmedAt && brandIdsOf(had.brandIds).includes(brandId) ? { result: "already" } : { result: "confirm" };
   if (!had) return { result: "create" };
   if (had.confirmedAt && brandIdsOf(had.brandIds).includes(brandId)) return { result: "already" };

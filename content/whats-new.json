@@ -189,7 +189,7 @@
   "area": "admin",
   "access": "admin",
   "title": "TV screens: spacing fixed on older TVs",
-  "summary": "On older TVs, like the London office screen, the logo no longer touches the page title and each show's colour bar no longer touches its name. Shows on Today & this week also have a little more room between their name, venue and performance times."
+  "summary": "On older TVs, like the London office screen, the logo no longer touches the page title and each show's colour bar no longer touches its name. The red dots on the Money page's Shows over budget list have their space too. Shows on Today & this week also have a little more room between their name, venue and performance times."
  },
  {
   "key": "tv-screens-performance-times",

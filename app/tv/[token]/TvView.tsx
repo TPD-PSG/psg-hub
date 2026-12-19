@@ -493,7 +493,7 @@ function Money({ data }: { data: ScreenFeed["data"]["money"] }) {
             <h2 style={{ fontSize: "3vh", fontWeight: 800, margin: "0 0 1.2vh" }}>Shows over budget</h2>
             <Capped items={data.overBudget} max={8} size="1.8vh" render={(n, i) => (
               <div key={i} data-g="row" style={{ fontSize: "2.4vh", padding: "0.6vh 0", display: "flex", alignItems: "center", gap: "0.8vw", ["--g" as string]: "0.8vw" }}>
-                <span style={{ width: "1.2vh", height: "1.2vh", borderRadius: 999, background: "#f87171", flexShrink: 0 }} />{n}
+                <span style={{ width: "1.2vh", height: "1.2vh", borderRadius: 999, background: "#f87171", flexShrink: 0 }} /><span>{n}</span>
               </div>
             )} />
           </section>

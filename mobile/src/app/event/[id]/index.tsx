@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { BackHeader, Body, Button, Card, Chip, Divider, Empty, H2, Label, SavedLine, T } from "@/components/ui";
 import { useSaved } from "@/lib/session";
 import { callNumber, day, todayIso } from "@/lib/crew";
-import { eventKey, nowAndNext, type EventView } from "@/lib/events";
+import { ISSUE_LABEL, eventKey, nowAndNext, type EventView } from "@/lib/events";
 import { theme } from "@/lib/theme";
 
 const nowHm = () => new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Europe/London" });
@@ -76,6 +76,25 @@ export default function EventRunSheet() {
             </Card>
           </>
         ) : <Card><Empty>No run sheet sent yet.</Empty></Card>}
+
+        <Button kind="danger" icon="alert-triangle" label="Report an issue" onPress={() => router.push({ pathname: "/event/[id]/issue", params: { id: String(x.id), name: x.name } })} />
+        {(x.myIssues?.length ?? 0) > 0 && (
+          <>
+            <Label>Issues you reported</Label>
+            <Card>
+              {x.myIssues!.slice(0, 8).map((i, n) => (
+                <View key={i.id} style={{ gap: 2 }}>
+                  {n > 0 && <Divider />}
+                  <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
+                    <T bold style={{ flex: 1 }}>{`${i.time} ${i.text}`}</T>
+                    <Chip tone={i.status === "done" ? "ok" : i.status === "action" ? "warn" : "danger"}>{ISSUE_LABEL[i.status]}</Chip>
+                  </View>
+                  {i.action ? <T small muted>{i.action}</T> : null}
+                </View>
+              ))}
+            </Card>
+          </>
+        )}
 
         {x.channels.length > 0 && (
           <>

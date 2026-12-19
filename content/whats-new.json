@@ -1,5 +1,14 @@
 [
   {
+    "key": "events-live-issues",
+    "shippedAt": "2026-12-19",
+    "area": "productions",
+    "access": "module:events",
+    "link": "/events",
+    "title": "Events: live issues on the day, reported from phones with photos",
+    "summary": "Crew on an event can tap Report an issue in the crew app or the PSG Hub app, say what and where, and add up to 4 photos. With no signal it waits on the phone and sends later, keeping the time they reported it. The events team are told, and it shows in Live issues under the day's run sheet: set it to Being dealt with and say what's being done (Stewards sent), then Done. The reporter sees the status on their phone. On the day the list checks for new reports every 30 seconds, and you can log issues from the Hub too."
+  },
+  {
     "key": "events-send-to-phones",
     "shippedAt": "2026-12-19",
     "area": "productions",

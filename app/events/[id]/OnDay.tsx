@@ -9,6 +9,7 @@ import { Modal } from "@/components/Modal";
 import { RUN_STATUS, cleanTime, dayLabel, starterRows, type Channel, type RunRow } from "@/lib/eventOnDayCore";
 import { inputStyle } from "../eventUi";
 import OnDayByType, { type ByType } from "./OnDayByType";
+import LiveIssues from "./LiveIssues";
 
 type Sheet = { id: number; day: string; status: string; notes: string | null; rows: RunRow[]; publishedAt: string | null; updatedAt: string; sentCount: number; changedSinceSent: boolean };
 type Contact = { id: number; section: string; name: string; company: string | null; role: string | null; phone: string | null; email: string | null };
@@ -138,6 +139,7 @@ export default function OnDayPanel({ eventId }: { eventId: number }) {
             </Panel>
           </>
         )}
+        {day && <LiveIssues key={day} eventId={eventId} day={day} canEdit={d.canEdit} />}
         {(d.canEdit || d.lineup.length > 0 || d.cues.length > 0 || d.artwork.length > 0) && <OnDayByType key={d.type.key} eventId={eventId} d={d} days={d.days} canEdit={d.canEdit} onSaved={j => { const nd = j as Data; setD(nd); const sh = nd.sheets.find(x => x.day === day); if (!dirty) { setRows(sh?.rows ?? []); setNotes(sh?.notes ?? ""); } }} />}
       </div>
 

@@ -1,7 +1,7 @@
 import { run } from "./lib.mjs";
 import { eventsRoleOf, visibleGroups, sectionOn, hiddenProdSections, eventNumber, datesLine, shortDates, eventDays, cleanTeamRoles, teamRowStatus, splitEventFee, weeklyFeePayments, checklistDue, checklistStatus, checklistOwner, cleanTemplateItems, roleSees, cleanRules, certSummary, bookingStatus, cleanPower, cleanPasses, passTotal, supplierSchedule, planHeadcount, empTemplate, cleanEmp, empLabel, cleanNumbers, licenceWhen, readLicence, cleanCancellation, cancellationRows, feeSummary, cleanInsurance, insuranceRows, isEventsEnquiry, cleanEnquiry, enquiryStatus, holdEnds } from "../lib/eventsCore.ts";
 import { BASE } from "./lib.mjs";
-import { cleanTime, cleanRows, cleanChannels, cleanSiteContacts, nowAndNext, typeParts, cleanLineup, cleanCues, cleanArtwork, actRows, typeChase } from "../lib/eventOnDayCore.ts";
+import { cleanTime, cleanRows, cleanChannels, cleanSiteContacts, nowAndNext, typeParts, cleanLineup, cleanCues, cleanArtwork, actRows, typeChase, cleanIssue, issueWhen, issueCounts } from "../lib/eventOnDayCore.ts";
 import { cleanSections, starterSections, sectionChip, proposalGaps, sectionHasContent, cleanBeat, trackingSummary, timeSpent, acceptPayments } from "../lib/eventProposalCore.ts";
 
 // Events (build plan, 18 Dec 2026). Stage 1.1: who gets Events and which events, New event, the list, an
@@ -95,6 +95,11 @@ export default () => run("events", async ({ db, users, login, check, results }) 
   ok(actRows(lu.lineup[0]).map(r => r.time + " " + r.what).join("|") === "13:15 Act 1 line check|13:30 Act 1 on stage (to 14:15)", "an act becomes its line check and slot on the run sheet");
   ok("error" in cleanCues([{ ref: "LX 1" }]) && cleanCues([{ ref: "LX 1", cue: "House to half", dept: "LX" }, { ref: "", cue: "", script: "" }, { script: "Welcome, everyone", dept: "Nope" }]).cues.map(c => c.dept).join() === "LX,Other", "cues need something to do or a script; they keep the running order");
   ok("error" in cleanArtwork([{ item: "Banner", due: "soon" }]) && cleanArtwork([{ item: "Back wall", status: "proof" }]).artwork[0].status === "proof" && typeChase([{ slides: "awaited" }, { slides: "checked" }], [{ status: "proof" }, { status: "approved" }]).slides === 1, "artwork sign-off, and what's left to chase");
+  // Stage 3.3: live issues
+  const nowD = new Date("2027-06-12T12:00:00Z");
+  ok("error" in cleanIssue({ text: "  " }) && cleanIssue({ text: "Bin full", place: "" }).place === null, "an issue needs saying what it is");
+  ok(issueWhen("2027-06-12T11:20:00Z", nowD).toISOString() === "2027-06-12T11:20:00.000Z" && issueWhen("2027-06-10T11:20:00Z", nowD) === nowD && issueWhen("2027-06-12T14:00:00Z", nowD) === nowD && issueWhen("soon", nowD) === nowD, "a report sent later keeps the time it was made (within a day, never ahead)");
+  ok(JSON.stringify(issueCounts([{ status: "open" }, { status: "action" }, { status: "done" }, { status: "open" }])) === '{"open":2,"action":1,"done":1}', "issue counts");
   ok("error" in cleanSections([{ kind: "nope" }]) && "error" in cleanSections("x") && cleanSections([{ kind: "prices", options: [{ name: "Good", price: "-5", items: ["a", ""] }] }]).sections[0].options[0].price === null && cleanSections([{ kind: "prices", options: [{ name: "Good", price: "-5", items: ["a", ""] }] }]).sections[0].options[0].items.length === 1, "sections are checked: real kinds only, no negative prices, empty lines dropped");
   ok(proposalGaps(st0).includes("Price every option") && proposalGaps(st0).includes("Write the concept") && proposalGaps(st0.map(x => ({ ...x, status: "done", body: x.kind === "concept" ? "A warm evening" : x.body, options: x.options.map(o => ({ ...o, price: 1000 })) }))).length === 0, "Before it goes lists what's missing, and nothing once it's ready");
   ok(bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 0 }).label === "To book" && bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 1 }).label === "Quote in" && bookingStatus({ status: "to_book", purchaseOrderId: 5, quotes: 2 }).label === "Booked" && bookingStatus({ status: "cancelled", purchaseOrderId: 5, quotes: 0 }).label === "Cancelled", "bookings read like the mock-up: to book, quote in, booked");
@@ -740,6 +745,37 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     ph = await (await f2(`/api/crew-app/events/${ev.id}`)).json();
     ok(ph.days[0].rows.some(x => x.what === "Trader restock window"), "sending again puts the change on phones");
     await check("freelancer", "an event they're not on isn't on their phone", f2("/api/crew-app/events/99999999"), 404);
+    // 3.3: live issues from the phone
+    const tinyPng = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+    const adminOnTeam = await db.productionTeam.findFirst({ where: { productionId: rec.productionId, userId: admin.id } });
+    if (!adminOnTeam) await db.productionTeam.create({ data: { productionId: rec.productionId, userId: admin.id } });
+    const issueSince = new Date();
+    await check("freelancer", "an issue needs saying what it is", f2(`/api/crew-app/events/${ev.id}`, { method: "POST", body: JSON.stringify({ do: "issue", text: "" }) }), 400);
+    await check("freelancer", "photos must be pictures", f2(`/api/crew-app/events/${ev.id}`, { method: "POST", body: JSON.stringify({ do: "issue", text: "x", photos: [{ name: "a.txt", dataUrl: "data:text/plain;base64,aGk=" }] }) }), 400);
+    r = await f2(`/api/crew-app/events/${ev.id}`, { method: "POST", body: JSON.stringify({ do: "issue", text: "Queue at main gate past barrier 3", place: "Main gate", photos: [{ name: "queue.png", dataUrl: tinyPng }] }) });
+    const rep1 = await r.json();
+    ok(r.status === 201 && /^\d{2}:\d{2}$/.test(rep1.time ?? ""), "crew report a live issue from their phone, with a photo");
+    ok((await db.notification.findMany({ where: { userId: admin.id, kind: "event_issue_reported", createdAt: { gte: issueSince } } })).length === 1 && (await db.notification.findMany({ where: { userId: freelancer.id, kind: "event_issue_reported", createdAt: { gte: issueSince } } })).length === 0, "the events team on the event are told (not the crew member who reported it)");
+    ph = await (await f2(`/api/crew-app/events/${ev.id}`)).json();
+    ok(ph.myIssues?.[0]?.text === "Queue at main gate past barrier 3" && ph.myIssues[0].status === "open", "their phone shows what they reported, and its status");
+    const iss = await db.eventIssue.findUnique({ where: { id: rep1.id }, include: { photos: true } });
+    let il = await (await a(`/api/event-records/${ev.id}/issues?day=${iss.day}`)).json();
+    const hubIssue = il.issues?.find(x => x.id === rep1.id);
+    ok(hubIssue?.fromPhone === true && hubIssue.photos.length === 1 && hubIssue.reportedByName && il.canEdit === true, "it's in the Hub's day log with its photo");
+    await check("admin", "its photo opens in the Hub", a(hubIssue.photos[0].url), 200);
+    il = await (await a(`/api/event-records/${ev.id}/issues/${rep1.id}`, { method: "PUT", body: JSON.stringify({ status: "action", action: "Stewards sent" }) })).json();
+    ok(il.issues.find(x => x.id === rep1.id)?.action === "Stewards sent", "the team say what's being done");
+    await check("admin", "a status must be one of the three", a(`/api/event-records/${ev.id}/issues/${rep1.id}`, { method: "PUT", body: JSON.stringify({ status: "nope" }) }), 400);
+    ph = await (await f2(`/api/crew-app/events/${ev.id}`)).json();
+    ok(ph.myIssues[0].status === "action" && ph.myIssues[0].action === "Stewards sent", "…and the reporter sees it on their phone");
+    il = await (await a(`/api/event-records/${ev.id}/issues`, { method: "POST", body: JSON.stringify({ text: "Bin full, food court" }) })).json();
+    ok(il.issues?.some(x => x.text === "Bin full, food court" && !x.fromPhone), "the team log an issue in the Hub");
+    await check("freelancer", "crew can read the day's issues in the Hub", f2(`/api/event-records/${ev.id}/issues`), 200);
+    await check("freelancer", "crew can't log one in the Hub", f2(`/api/event-records/${ev.id}/issues`, { method: "POST", body: JSON.stringify({ text: "x" }) }), 403);
+    await check("freelancer", "crew can't change one", f2(`/api/event-records/${ev.id}/issues/${rep1.id}`, { method: "PUT", body: JSON.stringify({ status: "done" }) }), 403);
+    await check("member", "Finance: not the issues", m4(`/api/event-records/${ev.id}/issues`), 403);
+    await check("admin", "an issue logged by mistake is removed", a(`/api/event-records/${ev.id}/issues/${rep1.id}`, { method: "DELETE" }), 200);
+    if (!adminOnTeam) await db.productionTeam.deleteMany({ where: { productionId: rec.productionId, userId: admin.id } });
     await db.crewPlanPick.update({ where: { id: phonePick.id }, data: { status: "released" } });
     await db.productionTeam.deleteMany({ where: { productionId: rec.productionId, userId: freelancer.id } });
     await check("freelancer", "let go and off the team: the event leaves their phone", f2(`/api/crew-app/events/${ev.id}`), 404);

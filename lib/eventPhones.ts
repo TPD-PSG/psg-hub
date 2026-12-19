@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { safeJson } from "@/lib/parse";
 import { notify } from "@/lib/clientPortal";
 import { myShifts } from "@/lib/crewApp";
+import { myIssues } from "@/lib/eventIssues";
 import { londonToday } from "@/lib/today";
 import { eventDays } from "@/lib/eventsCore";
 import { dayLabel, type Channel, type RunRow, type SiteContact } from "@/lib/eventOnDayCore";
@@ -87,6 +88,7 @@ export async function eventForPhone(crewId: number, userId: number, eventId: num
     channels: safeJson<Channel[]>(e.radioChannels ?? "[]", []),
     siteContacts: site.flatMap(sc => { const c = contacts.find(x => x.id === sc.contactId); return c ? [{ name: c.name, role: c.role, company: c.company, phone: c.phone, radio: sc.radio }] : []; }),
     shifts: mine.map(x => ({ id: x.id, role: x.role, days: x.days, cancelled: x.cancelled })),
+    myIssues: await myIssues(e.id, userId),
   };
 }
 

@@ -178,3 +178,26 @@ export function actRows(a: Act): RunRow[] {
 export function typeChase(lineup: Act[], artwork: Artwork[]) {
   return { slides: lineup.filter(a => a.slides === "awaited").length, artwork: artwork.filter(a => a.status === "awaited" || a.status === "proof").length };
 }
+
+// ---- Stage 3.3: live issues on the day (mock-up "Live issues": time, issue, status; "Reported from phones with photos")
+export const ISSUE_STATUS = { open: "Open", action: "Being dealt with", done: "Done" } as const;
+export type IssueStatus = keyof typeof ISSUE_STATUS;
+
+/** A new issue: what's wrong (needed), where; an error to show otherwise. */
+export function cleanIssue(raw: unknown): { error: string } | { text: string; place: string | null } {
+  const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const text = s(o.text, 1000);
+  if (!text) return { error: "Say what the issue is" };
+  return { text, place: s(o.place, 120) || null };
+}
+
+/** When a phone says it saw the issue: its own time if within the last day and not ahead of now, else now. */
+export function issueWhen(reportedAt: unknown, now = new Date()): Date {
+  const t = typeof reportedAt === "string" ? Date.parse(reportedAt) : NaN;
+  return Number.isFinite(t) && t <= now.getTime() + 60_000 && t >= now.getTime() - 864e5 ? new Date(Math.min(t, now.getTime())) : now;
+}
+
+/** Counts for the panel header: open, being dealt with. */
+export function issueCounts(list: { status: string }[]) {
+  return { open: list.filter(i => i.status === "open").length, action: list.filter(i => i.status === "action").length, done: list.filter(i => i.status === "done").length };
+}

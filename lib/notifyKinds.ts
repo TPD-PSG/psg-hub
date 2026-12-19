@@ -71,6 +71,7 @@ export const NOTIFY_KINDS = [
   { key: "marketing_awards", label: "An award entry's deadline is 14, 7 or 2 days away and it isn't entered yet (the brand's approvers and whoever added it)", area: "Business", audience: "staff", needs: { module: "marketing" } },
   { key: "marketing_switch", label: "Direct posting has had a clean month, so SocialPilot can be cancelled (admins)", area: "Business", audience: "staff", needs: { module: "marketing" } },
   { key: "venue_suggestion", label: "A venue change or new venue suggested from x-over, Night Run or Stagecycle, waiting on Venues › Suggestions (admins)", area: "Productions", audience: "staff", needs: { module: "venues" } },
+  { key: "marketing_apps_newsletter", label: "The monthly PSG Apps newsletter draft is ready to check and approve (app brands' approvers)", area: "Business", audience: "staff", needs: { module: "marketing" }, email: true, ownEmail: true },
   { key: "marketing_ads", label: "Google Ads are paused for a brand you approve (cap reached, or cost per click too high)", area: "Business", audience: "staff", needs: { module: "marketing" } },
   { key: "intercompany_comment", label: "A comment on an inter-company month you approve or invoice", area: "Business", audience: "staff" },
   { key: "invoice_due", label: "An invoice is due", area: "Business", audience: "staff", needs: { module: "finance" } },
@@ -113,6 +114,7 @@ export const NOTIFY_KINDS = [
   { key: "event_fee_to_invoice", label: "An events proposal is accepted: raise the first fee invoice (Finance)", area: "Events", audience: "staff", needs: { module: "events" }, email: true },
   // Events stage 3.2 (19 Dec 2026): to crew booked on an event
   { key: "event_run_sheet_sent", label: "An event's run sheet is sent to your phone", area: "Events", audience: "staff" },
+  { key: "event_issue_reported", label: "Crew report a live issue from their phone at an event you're on", area: "Events", audience: "staff", needs: { module: "events" } },
 ] as const satisfies readonly KindDef[];
 
 export type NotifyKind = (typeof NOTIFY_KINDS)[number]["key"];

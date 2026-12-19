@@ -11,7 +11,9 @@ export type EventView = {
   channels: { ch: number; label: string }[];
   siteContacts: { name: string; role: string | null; company: string | null; phone: string | null; radio: number | null }[];
   shifts: { id: number; role: string; days: string[]; cancelled: boolean }[];
+  myIssues?: { id: number; day: string; time: string; text: string; place: string | null; status: "open" | "action" | "done"; action: string | null }[];
 };
+export const ISSUE_LABEL = { open: "Open", action: "Being dealt with", done: "Done" } as const;
 export const eventKey = (id: string | number) => `crew-event-${id}`;
 
 /** Save each event on the phone as soon as the list arrives, so a run sheet opens with no signal even if it was never opened. */

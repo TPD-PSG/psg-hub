@@ -7,7 +7,7 @@
 import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { sendEmail } from "@/lib/mail";
-import { brandIdsOf, canReceive, chosenBrandIds, cleanEmail, confirmEmail, erasedMark, newsletterEmail, preferenceSections, reasonLine } from "@/lib/marketingEmailCore";
+import { appContactPlan, APP_SOURCES, type AppContact, type AppContactResult, brandIdsOf, canReceive, chosenBrandIds, cleanEmail, confirmEmail, erasedMark, newsletterEmail, preferenceSections, reasonLine } from "@/lib/marketingEmailCore";
 
 const origin = () => (process.env.NEXTAUTH_URL ?? "https://hub.production-solutions.group").replace(/\/$/, "");
 export const newToken = () => crypto.randomBytes(24).toString("base64url");
@@ -179,4 +179,35 @@ export async function savePreferences(token: string, sent: unknown[], off: boole
     ...(anyShown ? { unsubscribedAt: null } : { unsubscribedAt: c.unsubscribedAt ?? now }),
     ...(fresh ? { confirmedAt: now, consentAt: now, consentSource: "preferences", consentNote: "Chose on their email preferences page" } : {}),
   } });
+}
+
+// ── PSG mailing list stage 2 (19 Dec 2026): contacts sent in by the apps ─────────────────────────────
+/** One contact from an app onto the PSG list with that app ticked (the rules are appContactPlan's). */
+export async function addFromApp(brand: { id: number; name: string }, c: AppContact): Promise<AppContactResult> {
+  const erased = !!(await prisma.marketingContact.findUnique({ where: { email: erasedMark(fingerprint(c.email)) }, select: { id: true } }));
+  const had = await prisma.marketingContact.findUnique({ where: { email: c.email } });
+  const plan = appContactPlan(c, had, erased, brand.id);
+  const what = APP_SOURCES.find(s => s.key === c.source)?.label ?? c.source;
+  const note = `${brand.name}: ${what}`;
+  switch (plan.result) {
+    case "opted_out": case "unsubscribed": case "erased": case "already": return plan.result;
+    case "confirm": { const r = await signUp(c.email, c.name, brand); return r.ok ? (had?.confirmedAt && !had.unsubscribedAt ? "app_added" : "confirm_sent") : "invalid"; }
+    case "create":
+      await prisma.marketingContact.create({ data: { email: c.email, name: c.name, organisation: c.organisation, brandIds: JSON.stringify([brand.id]), consentSource: "app", consentNote: note, confirmedAt: new Date(), token: newToken() } });
+      return "added";
+    case "add":
+      await prisma.marketingContact.update({ where: { id: had!.id }, data: {
+        brandIds: addBrand(had!.brandIds, brand.id), name: had!.name ?? c.name, organisation: had!.organisation ?? c.organisation,
+        ...(plan.confirmNow ? { confirmedAt: new Date(), consentAt: new Date(), consentSource: "app", consentNote: note } : {}),
+      } });
+      return "app_added";
+  }
+}
+
+/** How many are on the list for an app brand, and how many joined it in the last 30 days (by consent date). */
+export async function appListCounts(brandId: number) {
+  const all = await prisma.marketingContact.findMany({ where: { unsubscribedAt: null, confirmedAt: { not: null } }, select: { consentSource: true, confirmedAt: true, unsubscribedAt: true, brandIds: true, consentAt: true } });
+  const on = all.filter(c => canReceive(c, brandId));
+  const since = Date.now() - 30 * 864e5;
+  return { onList: on.length, joined30: on.filter(c => c.consentAt.getTime() >= since).length };
 }

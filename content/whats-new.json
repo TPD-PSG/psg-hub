@@ -1,5 +1,14 @@
 [
  {
+  "key": "marketing-mailing-list-apps-feed",
+  "shippedAt": "2026-12-19T20:00:00Z",
+  "area": "business",
+  "access": "module:marketing",
+  "link": "/marketing?tab=email",
+  "title": "PSG apps can add people to the mailing list",
+  "summary": "PSG's apps can now send the Hub the people who book a demo, sign up, start a trial or pay, and they join the PSG mailing list with that app ticked under Apps news. Anyone who ticked \"Don't send me PSG app news\" is left out, and nobody who unsubscribed is ever put back. Each app's Numbers tab in Apps shows how many get its news."
+ },
+ {
   "key": "marketing-psg-mailing-list",
   "shippedAt": "2026-12-19T18:00:00Z",
   "area": "business",

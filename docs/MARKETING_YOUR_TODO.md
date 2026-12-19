@@ -43,6 +43,7 @@ Add each one as soon as you have it.
 |---|---|---|
 | `MARKETING_NEWSLETTER_FROM` | A real Microsoft 365 mailbox, e.g. `news@production-solutions.group`. Let the Hub's mail app send as it, the same way it sends as the Hub's usual sender. | Newsletters, review requests, press releases |
 | `MARKETING_APPS_NEWSLETTER_FROM` | `news@production-solutions.app`: make it a shared mailbox in Microsoft 365, let the Hub's mail app send as it, and check SPF, DKIM and DMARC for production-solutions.app. | App newsletters on the PSG mailing list |
+| `MAILING_LIST_TOKEN_STAGE_DOOR` (and `_STAGECYCLE`, `_NIGHT_RUN`, `_X_OVER`, `_STAGESTRUCK`) | One 64-character password per app from 1Password; the same value goes in that app as `PSG_HUB_MAILING_LIST_TOKEN`. See docs/MAILING_LIST_FEED.md. | That app sending people to the PSG mailing list |
 | `MARKETING_ENQUIRIES_MAILBOX` | e.g. `enquiries@production-solutions.group`. The Hub's Microsoft 365 access must cover it, as it does the invoice mailboxes. | Enquiry emails becoming leads |
 | `MARKETING_ENQUIRIES_BRAND` | Optional: the brand number those leads belong to | |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From the Google Cloud OAuth client | SEO, Google Ads, Business Profile |

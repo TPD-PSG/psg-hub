@@ -752,8 +752,12 @@ export async function numbersFor(app: DevAppView, opts: { live?: boolean } = {})
     }
   }
   const plannedThisMonth = weeksIn(thisMonth, blocks.filter(b => b.kind === "planned").map(b => b.weekStart)).length;
+  // PSG mailing list stage 2: the app's brand (linked on Rules and brand, else the one with its app key)
+  const own = await prisma.devApp.findUnique({ where: { id: app.id }, select: { brandId: true } });
+  const brand = await prisma.marketingBrand.findFirst({ where: { isApp: true, OR: [{ appKey: app.key }, ...(own?.brandId ? [{ id: own.brandId }] : [])] }, orderBy: { id: "asc" }, select: { id: true, name: true } });
+  const mailingList = brand ? { brand: brand.name, ...(await (await import("@/lib/marketingEmail")).appListCounts(brand.id)) } : null;
   return {
-    thisMonth,
+    thisMonth, mailingList,
     rows: rows.map(r => ({ month: r.month, signups: r.signups, activeUsers: r.activeUsers, paying: r.paying, cancellations: r.cancellations, revenue: r.revenue, note: r.note })),
     live,
     weeks: weeksSpent(blocks, mondayOf(today), monthsAround(thisMonth, 5, 2)),

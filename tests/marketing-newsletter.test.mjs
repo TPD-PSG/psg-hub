@@ -1,5 +1,5 @@
 import { run } from "./lib.mjs";
-import { contactInput, canReceive, bodyHtml, newsletterEmail, reasonLine, cleanEmail, brandIdsOf, newsletterInput, consentLabel, chosenBrandIds, preferenceSections, preferencesPage, ICO_NUMBER, PRIVACY_EMAIL } from "../lib/marketingEmailCore.ts";
+import { contactInput, canReceive, bodyHtml, newsletterEmail, reasonLine, cleanEmail, brandIdsOf, newsletterInput, consentLabel, chosenBrandIds, preferenceSections, preferencesPage, appContactInput, appContactPlan, appTokenEnv, ICO_NUMBER, PRIVACY_EMAIL } from "../lib/marketingEmailCore.ts";
 
 // Marketing stage 3a (6 Dec 2026): newsletters and consent. Only example.test addresses; no email
 // leaves (Microsoft mail isn't set up where tests run, so the sign-up's confirm email fails quietly),
@@ -42,6 +42,18 @@ export default () => run("marketing-newsletter", async ({ db, users, login, anon
   ok(secs.psg.map(b => b.id).join() === "1,3" && secs.apps.map(b => b.id).join() === "2", "brands split into PSG news and Apps");
   ok(chosenBrandIds(["2", "9", 3], [1, 2, 3], [1, 7]).join() === "2,3,7", "only ticks the page showed count; brands it didn't show stay as they were");
   const pg = preferencesPage({ email: "a@example.test", token: "tok<", ticked: [2], sections: secs, unsubscribed: false });
+  // Stage 2 (19 Dec 2026): contacts sent in by the apps
+  ok(appTokenEnv("stage-door") === "MAILING_LIST_TOKEN_STAGE_DOOR" && appTokenEnv("x-over") === "MAILING_LIST_TOKEN_X_OVER", "each app has its own secret's name");
+  ok("error" in appContactInput({ email: "nope", source: "demo" }) && "error" in appContactInput({ email: "a@example.test", source: "bought" }), "an app's contact needs a real address and a known source");
+  const ac = appContactInput({ email: " A@Example.test ", source: "trial", name: " Sam ", optOut: "yes" });
+  ok(ac.email === "a@example.test" && ac.name === "Sam" && ac.optOut === false && appContactInput({ email: "a@example.test", source: "demo", optOut: true }).optOut === true, "tidied, and only a real true means they said no");
+  const plan = (c, had, erased = false) => appContactPlan({ email: "a@example.test", name: null, organisation: null, source: "demo", optOut: false, ...c }, had, erased, 4).result;
+  const on = { unsubscribedAt: null, confirmedAt: new Date(), brandIds: "[4]" };
+  ok(plan({ optOut: true }, null) === "opted_out", "someone who ticked \"Don't send me PSG app news\" isn't saved");
+  ok(plan({}, null, true) === "erased" && plan({}, { ...on, unsubscribedAt: new Date() }) === "unsubscribed", "nobody erased or unsubscribed is put back");
+  ok(plan({}, null) === "create" && plan({}, on) === "already" && plan({}, { ...on, brandIds: "[1]" }) === "add", "new people join with the app ticked; others get the app added");
+  ok(plan({ source: "newsletter" }, null) === "confirm" && plan({ source: "newsletter" }, on) === "already", "a newsletter-only sign-up confirms by email first");
+  ok(canReceive({ consentSource: "app", confirmedAt: new Date(), unsubscribedAt: null, brandIds: "[4]" }, 4) && /use or asked about Stage Door/.test(reasonLine("app", "Stage Door")), "app contacts may be sent the app's news, and are told why");
   ok(/PSG news/.test(pg) && /Apps news/.test(pg) && /value="2" checked/.test(pg) && !/value="1" checked/.test(pg) && /Unsubscribe from everything/.test(pg) && !/<script/.test(pg) && pg.includes("tok&lt;"), "the page shows both sections with their ticks and an unsubscribe-all button, and no scripts");
 
   // ── Through the Hub ─────────────────────────────────────────────────────
@@ -139,10 +151,16 @@ export default () => run("marketing-newsletter", async ({ db, users, login, anon
     ok(!me.unsubscribedAt && canReceive(me, app.id) && me.consentSource === "preferences", "ticking again after unsubscribing is their own fresh agreement, and is recorded as such");
     r = await prefs(`t=${tok}`);
     ok((await db.marketingContact.findUnique({ where: { id: web.id } })).unsubscribedAt, "saving with nothing ticked unsubscribes them");
+    await prefs(`t=${tok}&b=${ours.id}`); // back on Ours for the newsletter checks below
     ok((await anon(`/api/marketing/newsletter/preferences?t=${encodeURIComponent(lou.token)}`)).status === 404 && (await prefs(`t=${encodeURIComponent(lou.token)}&b=${ours.id}`)).status === 404, "an erased person's link does nothing");
     ok((await anon("/api/marketing/newsletter/preferences?t=test")).status === 200 && (await anon("/api/marketing/newsletter/preferences?t=nonsense")).status === 404, "a test email's link changes nothing; a made-up one doesn't work");
     const ali = await db.marketingContact.findUnique({ where: { email: `added.${t}@example.test` } });
     ok(/choose which emails you get/.test(await (await anon(`/api/marketing/newsletter/unsubscribe?t=${encodeURIComponent(ali.token)}`)).text()), "the unsubscribe page offers the choices instead");
+
+    // The apps' contacts feed: only with the app's own secret (none is set where tests run)
+    const fromApp = (body, headers = {}) => anon("/api/marketing/newsletter/from-app", { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
+    ok((await fromApp({ app: "stage-door", email: `feed.${t}@example.test`, source: "demo" })).status === 401, "an app with no secret can't send contacts in");
+    ok((await fromApp({ app: "stage-door", email: `feed.${t}@example.test`, source: "demo" }, { authorization: "Bearer not-the-secret-not-the-secret-not-the-secret" })).status === 401 && !(await db.marketingContact.findUnique({ where: { email: `feed.${t}@example.test` } })), "nor with a wrong one, and nothing is saved");
 
     // An app brand is set on the brand form (admins)
     ok((await send(a, `/api/marketing/brands/${app.id}`, "PUT", { isApp: true, appKey: "Not A Key!" })).status === 400, "an app key must be lower-case letters, numbers and dashes");

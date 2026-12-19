@@ -11,6 +11,7 @@ export const CONSENT_SOURCES = [
   { key: "hub", label: "Added in the Hub with their agreement" },
   { key: "soft_opt_in", label: "Existing client (soft opt-in)" },
   { key: "preferences", label: "Chose on their email preferences page" },
+  { key: "app", label: "Used or asked about one of our apps (soft opt-in: could say no on the form)" },
 ] as const;
 export type ConsentSource = (typeof CONSENT_SOURCES)[number]["key"];
 export const consentLabel = (k: string) => CONSENT_SOURCES.find(c => c.key === k)?.label ?? k;
@@ -66,6 +67,7 @@ export function bodyHtml(text: string): string {
 export function reasonLine(source: string, brand: string): string {
   if (source === "soft_opt_in") return `You get this because you've worked with ${brand}.`;
   if (source === "website") return `You get this because you signed up on the ${brand} website.`;
+  if (source === "app") return `You get this because you use or asked about ${brand}.`;
   return `You get this because you asked to hear from ${brand}.`;
 }
 
@@ -144,4 +146,48 @@ ${section("Apps news", "New features and tips for PSG's apps. Tick only the apps
 <p style="margin-top:20px"><button>Save my choices</button></p></form>
 <form method="post" style="margin-top:12px"><input type="hidden" name="t" value="${esc(o.token)}"><input type="hidden" name="all" value="off"><button style="background:#fff;color:#1a1d21;border:1px solid #bbb">Unsubscribe from everything</button></form>
 <p style="color:#5f626a;font-size:13px;margin-top:20px">Changes work at once. Privacy questions: ${PRIVACY_EMAIL} · ICO registration ${ICO_NUMBER}</p>`);
+}
+
+// ── PSG mailing list stage 2 (19 Dec 2026): contacts sent in by the apps ─────────────────────────────
+// Each app sends the people who book a demo, sign up, start a trial or pay (soft opt-in: the form showed a
+// "Don't send me PSG app news" box), and newsletter-only sign-ups (double opt-in). Contract: docs/MAILING_LIST_FEED.md
+
+export const APP_SOURCES = [
+  { key: "demo", label: "demo request" },
+  { key: "signup", label: "sign-up" },
+  { key: "trial", label: "trial" },
+  { key: "customer", label: "customer" },
+  { key: "newsletter", label: "newsletter sign-up" },
+] as const;
+export type AppSource = (typeof APP_SOURCES)[number]["key"];
+
+/** The Railway variable holding an app's secret for sending contacts in: "stage-door" → MAILING_LIST_TOKEN_STAGE_DOOR. */
+export const appTokenEnv = (appKey: string) => `MAILING_LIST_TOKEN_${appKey.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}`;
+
+export type AppContact = { email: string; name: string | null; organisation: string | null; source: AppSource; optOut: boolean };
+
+/** One contact from an app, checked. optOut = they ticked "Don't send me PSG app news": nothing is saved. */
+export function appContactInput(b: unknown): AppContact | { error: string } {
+  const o = (b && typeof b === "object" ? b : {}) as Record<string, unknown>;
+  const email = cleanEmail(o.email);
+  if (!email) return { error: "bad email" };
+  const source = APP_SOURCES.find(s => s.key === o.source)?.key;
+  if (!source) return { error: "source must be demo, signup, trial, customer or newsletter" };
+  const str = (v: unknown, n: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : null);
+  return { email, name: str(o.name, 120), organisation: str(o.organisation, 160), source, optOut: o.optOut === true };
+}
+
+export type AppContactResult = "added" | "app_added" | "already" | "confirm_sent" | "opted_out" | "unsubscribed" | "erased" | "invalid";
+
+/** What happens to a contact an app sends, given who's already on the list. Never puts back anyone who
+ *  unsubscribed or was erased; a newsletter-only sign-up confirms by email first. */
+export function appContactPlan(c: AppContact, had: { unsubscribedAt: Date | string | null; confirmedAt: Date | string | null; brandIds: string } | null, erased: boolean, brandId: number):
+  { result: "opted_out" | "unsubscribed" | "erased" | "already" | "confirm" } | { result: "create" } | { result: "add"; confirmNow: boolean } {
+  if (c.optOut) return { result: "opted_out" };
+  if (erased) return { result: "erased" };
+  if (had?.unsubscribedAt) return { result: "unsubscribed" };
+  if (c.source === "newsletter") return had?.confirmedAt && brandIdsOf(had.brandIds).includes(brandId) ? { result: "already" } : { result: "confirm" };
+  if (!had) return { result: "create" };
+  if (had.confirmedAt && brandIdsOf(had.brandIds).includes(brandId)) return { result: "already" };
+  return { result: "add", confirmNow: !had.confirmedAt };
 }

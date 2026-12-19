@@ -791,7 +791,9 @@ export const CUSTOMER_WORDS: Record<string, { paying: string; trial: string; tot
   ticketnest: { paying: "Organisers approved", trial: "Waiting for checks", total: "Organiser accounts", newThisMonth: "New organisers this month" },
 };
 export const customerWords = (key: string) => CUSTOMER_WORDS[key] ?? { paying: "Paying", trial: "On trial", total: "Customers", newThisMonth: "New this month" };
-export type NumbersView = { thisMonth: string; rows: NumberRowView[]; live: LiveNumbers | null; weeks: WeeksView; recharge: RechargeView[] };
+export type NumbersView = { thisMonth: string; rows: NumberRowView[]; live: LiveNumbers | null; weeks: WeeksView; recharge: RechargeView[]; mailingList?: MailingListNumbers | null };
+/** PSG mailing list stage 2 (19 Dec 2026): people on the PSG list with this app ticked. */
+export type MailingListNumbers = { brand: string; onList: number; joined30: number };
 
 /** "2026-12" → "Dec 2026". */
 export const monthShort = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });

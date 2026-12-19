@@ -1,5 +1,14 @@
 [
  {
+  "key": "events-checklist",
+  "shippedAt": "2026-12-19T22:00:00Z",
+  "area": "productions",
+  "access": "module:events",
+  "link": "/events/setup",
+  "title": "Events: the countdown checklist and its templates",
+  "summary": "Each event now has a Checklist section: what needs doing, who it falls to, and when it's due, counted back from the build so the dates move with the event. Items show as done, late, due within the week or to do, and you tick them off as you go. A new event starts from the template for its type (an Outdoor and a Standard template are there to begin with), and copying an event brings its checklist across with nothing ticked. The events lead and directors change the templates in Events › Set up."
+ },
+ {
   "key": "events-from-quote-copy",
   "shippedAt": "2026-12-19T20:00:00Z",
   "area": "productions",

@@ -24,6 +24,7 @@ import DocumentsTab from "@/app/productions/[id]/tabs/Documents";
 import LinksTab from "@/app/productions/[id]/tabs/Links";
 import { EventFields, StatusChip, eventBody, useEventLists, type EventForm } from "../eventUi";
 import OverviewPanel from "./Overview";
+import ChecklistPanel from "./Checklist";
 import type { TeamRole } from "@/lib/eventsCore";
 
 export type EventData = {
@@ -94,6 +95,7 @@ function Inner({ initial, initialProd, groups, canEdit, canSwitchPm, canManageTe
       </header>
 
       {section === "overview" && <OverviewPanel event={event} canEdit={canEdit} canSwitchPm={canSwitchPm} onChange={e => { setEvent(e); void reload(); }} />}
+      {section === "checklist" && <ChecklistPanel eventId={event.id} canEdit={canEdit} teamRoles={event.teamRoles.map(t => t.role)} />}
       {section === "schedule" && <ScheduleTab {...tabProps} />}
       {section === "advancing" && <AdvancingTab {...tabProps} />}
       {section === "rider" && <RiderTab {...tabProps} />}

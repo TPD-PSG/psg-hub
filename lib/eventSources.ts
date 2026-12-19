@@ -57,7 +57,7 @@ export async function eventFromTender(v: EventViewer, tenderId: number, body: Re
   }, { tenderId });
 }
 
-/** Copy an event to new dates: its details, budget lines (no spend), contacts, site plans and team rows. */
+/** Copy an event to new dates: its details, budget lines (no spend), contacts, site plans, team rows and checklist (nothing ticked). */
 export async function copyEvent(v: EventViewer, fromId: number, body: Record<string, unknown>): Promise<Made> {
   const src = await prisma.eventRecord.findUnique({
     where: { id: fromId },
@@ -75,7 +75,7 @@ export async function copyEvent(v: EventViewer, fromId: number, body: Record<str
     site: p.venue, venueId: p.venueId, clientId: p.bdClientId, color: p.color,
     buildStart: body.buildStart, liveStart: body.liveStart, liveEnd: body.liveEnd, derigEnd: body.derigEnd,
     eventsLeadId: body.eventsLeadId ?? src.eventsLeadId,
-  });
+  }, { checklistFrom: src.id });
   if ("error" in made) return made;
   const ev = await prisma.eventRecord.findUnique({ where: { id: made.id }, select: { productionId: true } });
   if (!ev) return made;

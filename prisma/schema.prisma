@@ -10234,10 +10234,39 @@ model EventRecord {
   quoteId      Int?      @unique
   tenderId     Int?      @unique
   copiedFromId Int?
+  checklist    EventChecklistItem[] // the countdown checklist (stage 1.5)
   eventsLeadId Int? // a User; no relation, so the User model stays as it is
   createdById  Int?
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
   @@index([status])
+}
+
+// Events stage 1.5: countdown checklist templates (Events › Set up › Templates). An event starts from the
+// template for its type, or the one for any type.
+model EventChecklistTemplate {
+  id        Int      @id @default(autoincrement())
+  name      String
+  eventType String? // the type it's the default for; null: any type
+  items     String   @default("[]") // JSON [{ weeks, title, who }]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// One item on an event's countdown checklist. Its due date counts back from the build, so it follows the
+// dates when they move, unless someone sets its own date.
+model EventChecklistItem {
+  id            Int         @id @default(autoincrement())
+  eventRecordId Int
+  eventRecord   EventRecord @relation(fields: [eventRecordId], references: [id], onDelete: Cascade)
+  weeks         Int // weeks before the build (0: the build week)
+  title         String
+  who           String? // a role on the event ("Events lead", "PM", "Site manager") or a name
+  dueDate       DateTime? // its own date, when set; otherwise counted back from the build
+  doneAt        DateTime?
+  doneById      Int?
+  sortOrder     Int         @default(0)
+
+  @@index([eventRecordId])
 }

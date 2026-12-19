@@ -1,5 +1,5 @@
 import { run } from "./lib.mjs";
-import { eventsRoleOf, visibleGroups, sectionOn, hiddenProdSections, eventNumber, datesLine, shortDates, eventDays, cleanTeamRoles, teamRowStatus, splitEventFee, weeklyFeePayments } from "../lib/eventsCore.ts";
+import { eventsRoleOf, visibleGroups, sectionOn, hiddenProdSections, eventNumber, datesLine, shortDates, eventDays, cleanTeamRoles, teamRowStatus, splitEventFee, weeklyFeePayments, checklistDue, checklistStatus, checklistOwner, cleanTemplateItems } from "../lib/eventsCore.ts";
 
 // Events (build plan, 18 Dec 2026). Stage 1.1: who gets Events and which events, New event, the list, an
 // event's page and sections, its production kept out of Productions, and the events roles on the shared
@@ -39,6 +39,11 @@ export default () => run("events", async ({ db, users, login, check, results }) 
   ok(eventNumber(2027, 1) === "EV-27-001", "event numbers read EV-27-001");
   ok(datesLine("2027-06-07", "2027-06-11", "2027-06-13", "2027-06-15") === "build 7 Jun, live 11–13 Jun 2027, de-rig to 15 Jun", "the header's dates read like the mock-up");
   ok(shortDates("2027-06-11", "2027-06-13") === "11–13 Jun", "the list's dates read like the mock-up");
+  // Countdown checklist rules (stage 1.5)
+  ok(checklistDue("2027-06-07", 12, null)?.toISOString().startsWith("2027-03-15") && checklistDue("2027-06-07", 12, "2027-03-20")?.toISOString().startsWith("2027-03-20") && checklistDue(null, 4, null) === null, "a checklist date counts back from the build, unless it has its own date");
+  ok(checklistStatus("2027-03-15", null, "2027-03-18").label === "3 days late" && checklistStatus("2027-03-29", null, "2027-03-24").label === "Due in 5 days" && checklistStatus("2027-04-12", null, "2027-03-24").label === "To do" && checklistStatus("2027-03-15", "2027-03-10", "2027-03-18").label === "Done", "late, due in N days, to do and done read like the mock-up");
+  ok(checklistOwner("Events lead", "Sam", []) === "Sam" && checklistOwner("Site manager", "Sam", [{ role: "Site manager", name: "Alex" }]) === "Alex" && checklistOwner("PM", "Sam", [{ role: "PM" }]) === null, "an item's who fills in with the events lead or the person in that team role");
+  ok(cleanTemplateItems([{ weeks: 2, title: "B" }, { weeks: 8, title: "A", who: "PM" }, { weeks: 200, title: "too far" }, { weeks: 3, title: " " }]).map(i => i.title).join() === "A,B", "template items are tidied and sorted furthest out first");
 
   try {
     const m = await login(member.email), f = await login(freelancer.email), a = await login(admin.email);
@@ -155,6 +160,51 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     ok(bill2 && bill2.stages.filter(x => x.later).length === 4 && !bill2.stages[0].later && !bill2.stages[1].later, "Finance: only the weekly fee invoices due in the next two weeks are ready to make");
     await check("member", "a weekly fee with no weeks is refused", m2(`/api/event-records/${ev.id}/fee`, { method: "PUT", body: JSON.stringify({ feeType: "weekly", feeWeekly: 1000, feeEvery: 2 }) }), 400);
 
+    // ── Stage 1.5: the countdown checklist and its templates ──────────────────
+    let cl = await (await m2(`/api/event-records/${ev.id}/checklist`)).json();
+    const site = cl.items?.find(i => i.title === "Final site plan to client");
+    ok(cl.template === "Outdoor template" && cl.items?.length === 8 && site?.due?.startsWith("2027-03-15"), "a new outdoor event starts from the Outdoor template, dates counted back from the build");
+    const leadName = (await db.user.findUnique({ where: { id: member.id }, select: { name: true } })).name;
+    ok(cl.items?.find(i => i.title === "Site booked, licence applied")?.owner === leadName, "the events lead's items fall to the events lead");
+    r = await m2(`/api/event-records/${ev.id}/checklist/${site.id}`, { method: "PUT", body: JSON.stringify({ done: true }) });
+    cl = await r.json();
+    ok(r.status === 200 && cl.items.find(i => i.id === site.id)?.status.label === "Done", "tick an item off");
+    r = await m2(`/api/event-records/${ev.id}/checklist`, { method: "POST", body: JSON.stringify({ weeks: 3, title: "Test toilets ordered", who: "PM" }) });
+    cl = await r.json();
+    const added = cl.items?.find(i => i.title === "Test toilets ordered");
+    ok(r.status === 201 && added?.due?.startsWith("2027-05-17"), "add an item, 3 weeks out");
+    await check("member", "an item needs a title", m2(`/api/event-records/${ev.id}/checklist`, { method: "POST", body: JSON.stringify({ weeks: 3 }) }), 400);
+    r = await m2(`/api/event-records/${ev.id}/checklist/${added.id}`, { method: "PUT", body: JSON.stringify({ dueDate: "2027-05-20" }) });
+    ok((await r.json()).items.find(i => i.id === added.id)?.due?.startsWith("2027-05-20"), "an item can have its own date");
+    const std = await db.eventChecklistTemplate.findFirst({ where: { name: "Standard template" } });
+    r = await m2(`/api/event-records/${ev.id}/checklist`, { method: "POST", body: JSON.stringify({ templateId: std.id }) });
+    cl = await r.json();
+    ok(r.status === 201 && cl.items.filter(i => i.title === "All suppliers booked, POs raised").length === 1 && cl.items.length === 9 + 4, "adding a template adds only the items not already there");
+    // Templates (Set up)
+    const tl = await (await m2("/api/event-records/templates")).json();
+    ok(tl.canEdit === true && tl.templates.some(t => t.name === "Outdoor template" && t.items.length === 8), "Set up lists the templates; an events lead can change them");
+    r = await m2("/api/event-records/templates", { method: "POST", body: JSON.stringify({ name: "Test awards template", eventType: "awards", items: [{ weeks: 10, title: "Test trophies ordered", who: "Events lead" }, { weeks: 2, title: "Test seating plan out" }] }) });
+    const tt = await r.json();
+    ok(r.status === 201 && tt.items.length === 2, "make a template for awards dinners");
+    await check("member", "a template needs a real type", m2("/api/event-records/templates", { method: "POST", body: JSON.stringify({ name: "x", eventType: "boat" }) }), 400);
+    r = await m2("/api/event-records", { method: "POST", body: JSON.stringify({ name: "Test Awards Checklist", eventType: "awards", buildStart: "2027-09-01", liveStart: "2027-09-02" }) });
+    const aw = await r.json();
+    if (aw.id) made.push(aw.id);
+    cl = await (await m2(`/api/event-records/${aw.id}/checklist`)).json();
+    ok(cl.template === "Test awards template" && cl.items.length === 2, "a new awards dinner starts from the awards template");
+    r = await m2(`/api/event-records/${aw.id}/copy`, { method: "POST", body: JSON.stringify({ liveStart: "2028-09-02" }) });
+    const awc = await r.json();
+    if (awc.id) made.push(awc.id);
+    cl = await (await m2(`/api/event-records/${awc.id}/checklist`)).json();
+    ok(cl.items.length === 2 && cl.items.every(i => !i.doneAt), "a copied event brings the checklist across, nothing ticked");
+    r = await m2(`/api/event-records/templates/${tt.id}`, { method: "PUT", body: JSON.stringify({ name: "Test awards template", eventType: "awards", items: [{ weeks: 10, title: "Only this" }] }) });
+    ok(r.status === 200 && (await r.json()).items.length === 1, "change a template");
+    cl = await (await m2(`/api/event-records/${aw.id}/checklist`)).json();
+    ok(cl.items.length === 2, "…which leaves checklists already made as they are");
+    r = await m2(`/api/event-records/${ev.id}/checklist/${added.id}`, { method: "DELETE" });
+    ok(r.status === 200 && !(await r.json()).items.some(i => i.id === added.id), "remove an item");
+    await check("member", "remove a template", m2(`/api/event-records/templates/${tt.id}`, { method: "DELETE" }), 200);
+
     // ── Stage 1.4: from a won quote or tender, and Copy an event ───────────────
     const qClient = await db.client.findFirst({ select: { id: true } });
     const quote = await db.quote.create({ data: { number: `S-TEST-${Date.now()}`, title: "Test Awards Night quote", jobType: "events", status: "accepted", decidedAt: new Date(), clientId: qClient.id,
@@ -218,6 +268,9 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     const other = await db.production.findFirst({ where: { eventOnly: false, archived: false }, select: { id: true } });
     if (other) await check("member", "Finance-only (no Productions): not other productions", m4(`/api/productions/${other.id}/contacts`), 403);
     await check("member", "a browser can't send the Events mark itself", m4(`/api/productions/${rec.productionId}/contacts`, { headers: { "x-hub-events-door": "1" } }), 400);
+    await check("member", "Finance: sees the checklist", m4(`/api/event-records/${ev.id}/checklist`), 200);
+    await check("member", "Finance can't change the checklist", m4(`/api/event-records/${ev.id}/checklist`, { method: "POST", body: JSON.stringify({ weeks: 1, title: "x" }) }), 403);
+    await check("member", "Finance can't change templates", m4("/api/event-records/templates", { method: "POST", body: JSON.stringify({ name: "x" }) }), 403);
     await check("member", "Finance can't set up events", m4("/api/event-records", { method: "POST", body: JSON.stringify({ name: "x", eventType: "outdoor" }) }), 403);
 
     await setPerms(freelancer, { modules: ["events"], allProductions: false });
@@ -226,8 +279,10 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await db.productionTeam.create({ data: { productionId: rec.productionId, userId: freelancer.id } });
     await check("freelancer", "crew on the team: opens it", f2(`/api/event-records/${ev.id}`), 200);
     await check("freelancer", "crew: not the shared contacts sheet", f2(`/api/productions/${rec.productionId}/contacts`), 403);
+    await check("freelancer", "crew: not the checklist", f2(`/api/event-records/${ev.id}/checklist`), 403);
     await check("freelancer", "crew can't set up events", f2("/api/event-records", { method: "POST", body: JSON.stringify({ name: "x", eventType: "outdoor" }) }), 403);
   } finally {
+    await db.eventChecklistTemplate.deleteMany({ where: { name: { startsWith: "Test " } } }).catch(() => {});
     for (const id of made) {
       const e = await db.eventRecord.findUnique({ where: { id }, select: { productionId: true } });
       if (e) await db.companyInvoice.deleteMany({ where: { productionId: e.productionId } }).catch(() => {});

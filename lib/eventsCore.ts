@@ -82,7 +82,7 @@ export const ALL_SECTIONS = EVENT_GROUPS.flatMap(g => g.sections);
 export const sectionByKey = (k: string) => ALL_SECTIONS.find(s => s.key === k);
 
 // Sections built so far: the rest stay out of the menu until their stage is done (stage 1.1, 19 Dec 2026)
-export const BUILT_SECTIONS = new Set(["overview", "schedule", "advancing", "rider", "crew", "contacts", "accommodation", "budget", "haulage", "documents", "links"]);
+export const BUILT_SECTIONS = new Set(["overview", "checklist", "schedule", "advancing", "rider", "crew", "contacts", "accommodation", "budget", "haulage", "documents", "links"]);
 
 // Sections that depend on the event type (mock-up 23). Every other section is on for every type.
 // Defaults per type; any event can switch a section on or off (EventRecord.sections).
@@ -163,6 +163,52 @@ export function hiddenProdSections(r: EventsRole | null): string[] {
 
 /** The request header the door (proxy) sets on an Events-only visit to a production API (lib/access). */
 export const EVENTS_DOOR = "x-hub-events-door";
+
+// ── Countdown checklist (stage 1.5, mock-up "Checklist") ──────────────────────
+export type ChecklistTemplateItem = { weeks: number; title: string; who: string | null };
+
+/** A template's items, tidied: whole weeks 0–104, a title, sorted furthest out first. */
+export function cleanTemplateItems(raw: unknown): ChecklistTemplateItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map(r => (r && typeof r === "object" ? (r as Record<string, unknown>) : {}))
+    .map(r => ({ weeks: Math.round(Number(r.weeks)), title: typeof r.title === "string" ? r.title.trim().slice(0, 200) : "", who: typeof r.who === "string" && r.who.trim() ? r.who.trim().slice(0, 80) : null }))
+    .filter(r => r.title && Number.isFinite(r.weeks) && r.weeks >= 0 && r.weeks <= 104)
+    .slice(0, 100)
+    .sort((a, b) => b.weeks - a.weeks);
+}
+
+const DAY = 86400e3;
+const dayOf = (d: Date | string) => { const x = new Date(d); return Date.UTC(x.getUTCFullYear(), x.getUTCMonth(), x.getUTCDate()); };
+
+/** When an item is due: its own date if set, otherwise N weeks before the build. */
+export function checklistDue(build: Date | string | null | undefined, weeks: number, own?: Date | string | null): Date | null {
+  if (own) return new Date(dayOf(own));
+  if (!build) return null;
+  return new Date(dayOf(build) - weeks * 7 * DAY);
+}
+
+/** "26 weeks", "1 week", "Build week". */
+export const checklistWhen = (weeks: number) => (weeks <= 0 ? "Build week" : weeks === 1 ? "1 week" : `${weeks} weeks`);
+
+/** Done, N days late, due in N days (within a week), or to do. */
+export function checklistStatus(due: Date | string | null, doneAt: Date | string | null, today: Date | string): { label: string; tone: "good" | "bad" | "warn" | null } {
+  if (doneAt) return { label: "Done", tone: "good" };
+  if (!due) return { label: "To do", tone: null };
+  const days = Math.round((dayOf(due) - dayOf(today)) / DAY);
+  if (days < 0) return { label: `${-days} day${days === -1 ? "" : "s"} late`, tone: "bad" };
+  if (days === 0) return { label: "Due today", tone: "warn" };
+  if (days <= 7) return { label: `Due in ${days} day${days === 1 ? "" : "s"}`, tone: "warn" };
+  return { label: "To do", tone: null };
+}
+
+/** Who an item's "who" points at on this event: the events lead, or the person booked in that team role. */
+export function checklistOwner(who: string | null, lead: string | null, team: { role: string; name?: string | null }[]): string | null {
+  if (!who) return null;
+  if (/^events lead$/i.test(who)) return lead;
+  const row = team.find(t => t.role.toLowerCase() === who.toLowerCase() && t.name);
+  return row?.name ?? null;
+}
 
 // ── Numbers ──────────────────────────────────────────────────────────────────
 /** EV-27-001: the year of the event's build (or now), then a running number for that year. */

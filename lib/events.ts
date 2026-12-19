@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { companyLimit } from "@/lib/companyScope";
 import { eventsRoleOf, seesAllEvents, eventNumber, isEventType, isEventStatus, isClientType, type EventsRole, DEFAULT_TEAM_ROLES, cleanTeamRoles, type TeamRole } from "@/lib/eventsCore";
 import { safeJson } from "@/lib/parse";
+import { startChecklist } from "@/lib/eventChecklist";
 
 export type EventViewer = { userId: number; role: string; permissions: string | null; eventsRole: EventsRole };
 
@@ -158,7 +159,8 @@ export async function readEventForm(body: Record<string, unknown>, partial: bool
 /** Make an event: its production row (kept out of Productions), then the event on it, with the maker and the
  *  events lead on its team. */
 /** extra: where it came from (stage 1.4), set by lib/eventSources only. */
-export async function createEvent(v: EventViewer, body: Record<string, unknown>, extra: { quoteId?: number; tenderId?: number } = {}) {
+export async function createEvent(v: EventViewer, body: Record<string, unknown>, extra: { quoteId?: number; tenderId?: number; checklistFrom?: number } = {}) {
+  const { checklistFrom, ...from } = extra;
   const f = await readEventForm(body, false);
   if ("error" in f) return f;
   const psg = await prisma.entity.findFirst({ where: { archived: false, OR: [{ name: "Production Solutions Group" }, { shortName: "PSG" }] }, select: { id: true } });
@@ -170,9 +172,11 @@ export async function createEvent(v: EventViewer, body: Record<string, unknown>,
       ...(f.prod as { name: string }),
       type: "Event", status: "planning", internalStatus: "pencil", entityId: psg?.id ?? null, eventOnly: true,
       team: { create: team.map(userId => ({ userId })) },
-      eventRecord: { create: { ...(f.ev as { eventType: string }), ...extra, number, eventsLeadId: (f.ev.eventsLeadId as number | null) ?? (v.eventsRole === "lead" ? v.userId : null), createdById: v.userId } },
+      eventRecord: { create: { ...(f.ev as { eventType: string }), ...from, number, eventsLeadId: (f.ev.eventsLeadId as number | null) ?? (v.eventsRole === "lead" ? v.userId : null), createdById: v.userId } },
     },
     select: { eventRecord: { select: { id: true, number: true } } },
   });
+  // The countdown checklist (stage 1.5): the type's template, or the event it copies
+  await startChecklist(created.eventRecord!.id, String(f.ev.eventType), checklistFrom);
   return { id: created.eventRecord!.id, number: created.eventRecord!.number };
 }

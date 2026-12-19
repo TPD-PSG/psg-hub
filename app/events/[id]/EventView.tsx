@@ -27,6 +27,7 @@ import OverviewPanel from "./Overview";
 import ChecklistPanel from "./Checklist";
 import SuppliersPanel from "./Suppliers";
 import SafetyPanel from "./Safety";
+import ContractPanel from "./Contract";
 import type { TeamRole } from "@/lib/eventsCore";
 
 export type EventData = {
@@ -100,6 +101,7 @@ function Inner({ initial, initialProd, groups, canEdit, canSwitchPm, canManageTe
       {section === "checklist" && <ChecklistPanel eventId={event.id} canEdit={canEdit} teamRoles={event.teamRoles.map(t => t.role)} />}
       {section === "suppliers" && <SuppliersPanel eventId={event.id} />}
       {section === "safety" && <SafetyPanel eventId={event.id} tabProps={tabProps} canEditHs={canEdit && (userRole === "admin" || userRole === "member")} />}
+      {section === "contract" && <ContractPanel eventId={event.id} />}
       {section === "schedule" && <ScheduleTab {...tabProps} />}
       {section === "advancing" && <AdvancingTab {...tabProps} />}
       {section === "rider" && <RiderTab {...tabProps} />}

@@ -10253,6 +10253,8 @@ model EventRecord {
   safetyNumbers String? // JSON { capacity, medical, security, stewards, notes }: numbers per day (stage 2.3)
   licences     EventLicence[] // licences and dates (stage 2.3)
   signoffSends String? // JSON [{ at, to, by, pages }]: the sign-off pack sent to the SAG or venue (stage 2.4)
+  insurance    String? // JSON { cancellation: { insurer, amount, status, policy }, client: { status, insurer, expires } } (stage 2.5)
+  contracts    EventContract[] // the contract and its variations, signed online (stage 2.5)
   eventsLeadId Int? // a User; no relation, so the User model stays as it is
   createdById  Int?
   createdAt    DateTime   @default(now())
@@ -10316,6 +10318,50 @@ model EventBookingQuote {
   createdAt    DateTime     @default(now())
 
   @@index([bookingId])
+}
+
+// Events stage 2.5 (19 Dec 2026, mock-up "Contract and insurance"): the PSG Event T&Cs, one row per published version.
+// No row: the Hub's starter wording (lib/eventTermsText.ts), to be checked in Events › Set up before anyone signs.
+// cancellation: JSON [{ fromWeeks, pct }]: what the client pays if they cancel that many weeks or more before the build.
+model EventTerms {
+  id            Int      @id @default(autoincrement())
+  version       Int      @unique
+  body          String
+  cancellation  String
+  publishedAt   DateTime @default(now())
+  publishedById Int?
+  publishedName String?
+}
+
+// An event's contract (kind contract) or a variation to it (kind variation, number 1, 2…), signed online by the
+// client through its link (/event-contract/<code>), like the CDM letters. body is the whole document as sent.
+model EventContract {
+  id              Int         @id @default(autoincrement())
+  eventRecordId   Int
+  eventRecord     EventRecord @relation(fields: [eventRecordId], references: [id], onDelete: Cascade)
+  kind            String      @default("contract") // contract | variation
+  number          Int         @default(0)
+  title           String
+  body            String
+  amount          Float? // a variation's change to the fee (+ or -)
+  termsVersion    Int? // 0 = the starter wording
+  status          String      @default("draft") // draft | sent | signed | cancelled
+  code            String?     @unique // the signing link's key; cleared when taken back to edit
+  sentAt          DateTime?
+  sentTo          String?
+  sentById        Int?
+  emailed         Boolean     @default(false)
+  partyName       String? // the client, as on the contract
+  partySignedName String?
+  partyPosition   String?
+  partySignature  String? // data:image/png
+  partySignedAt   DateTime?
+  partySignedIp   String?
+  createdById     Int?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([eventRecordId])
 }
 
 // Events stage 2.3 (19 Dec 2026, mock-up "Safety and licensing"): a licence, application or date the event needs:

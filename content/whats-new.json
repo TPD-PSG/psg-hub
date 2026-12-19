@@ -1,4 +1,13 @@
 [
+  {
+    "key": "events-contract-insurance",
+    "shippedAt": "2026-12-19",
+    "area": "productions",
+    "access": "module:events",
+    "link": "/events",
+    "title": "Events: contract and insurance",
+    "summary": "Each event now has a Contract and insurance page. Make the contract from the PSG Event T&Cs and send the client a link to sign it online, on a phone or computer. Once it's signed, changes go out as numbered variations to sign. The page also shows PSG's public liability, event cancellation cover, the client's own cover and supplier certificates, and the cancellation charges. Directors keep the T&Cs, the cancellation charges and PSG's cover in Events › Set up › T&Cs and insurance. The T&Cs start as a draft wording to check before the first contract goes out."
+  },
  {
   "key": "marketing-mailing-list-apps-feed",
   "shippedAt": "2026-12-19T20:00:00Z",

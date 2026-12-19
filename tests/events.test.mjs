@@ -1,5 +1,6 @@
 import { run } from "./lib.mjs";
-import { eventsRoleOf, visibleGroups, sectionOn, hiddenProdSections, eventNumber, datesLine, shortDates, eventDays, cleanTeamRoles, teamRowStatus, splitEventFee, weeklyFeePayments, checklistDue, checklistStatus, checklistOwner, cleanTemplateItems, roleSees, cleanRules, certSummary, bookingStatus, cleanPower, cleanPasses, passTotal, supplierSchedule, planHeadcount, empTemplate, cleanEmp, empLabel, cleanNumbers, licenceWhen, readLicence } from "../lib/eventsCore.ts";
+import { eventsRoleOf, visibleGroups, sectionOn, hiddenProdSections, eventNumber, datesLine, shortDates, eventDays, cleanTeamRoles, teamRowStatus, splitEventFee, weeklyFeePayments, checklistDue, checklistStatus, checklistOwner, cleanTemplateItems, roleSees, cleanRules, certSummary, bookingStatus, cleanPower, cleanPasses, passTotal, supplierSchedule, planHeadcount, empTemplate, cleanEmp, empLabel, cleanNumbers, licenceWhen, readLicence, cleanCancellation, cancellationRows, feeSummary, cleanInsurance, insuranceRows } from "../lib/eventsCore.ts";
+import { BASE } from "./lib.mjs";
 
 // Events (build plan, 18 Dec 2026). Stage 1.1: who gets Events and which events, New event, the list, an
 // event's page and sections, its production kept out of Productions, and the events roles on the shared
@@ -47,6 +48,13 @@ export default () => run("events", async ({ db, users, login, check, results }) 
   ok(JSON.stringify(cr) === JSON.stringify({ typeSections: { guests: { outdoor: true } }, roleSections: { crew: ["onday"] } }), "Set up only keeps real sections, types and roles (and never limits directors or the Overview)");
   // Supplier rules (stage 2.1)
   ok(certSummary([{ kind: "Electrical certificate", receivedAt: null, expiresAt: null }], { expiresAt: "2027-12-01" }, "2027-03-01").label === "Electrical certificate missing" && certSummary([], { expiresAt: "2027-04-20" }, "2027-03-01").label === "PLI expires Apr" && certSummary([{ kind: "Wind rating", receivedAt: "2027-01-01", expiresAt: "2026-12-01" }], null, "2027-03-01").label === "Wind rating expired" && certSummary([{ kind: "SIA licences", receivedAt: "2027-01-01", expiresAt: null }], { expiresAt: "2028-01-01" }, "2027-03-01").label === "All in date", "certificates read like the directory: missing, expired, expiring, all in date");
+  // Stage 2.5: cancellation charges, the fee line, insurance
+  ok(JSON.stringify(cancellationRows([{ fromWeeks: 4, pct: 50 }, { fromWeeks: 12, pct: 25 }, { fromWeeks: 0, pct: 100 }])) === JSON.stringify([{ when: "More than 12 weeks before", pays: "25% of fee" }, { when: "4–12 weeks before", pays: "50% of fee" }, { when: "Less than 4 weeks before", pays: "100% of fee" }]), "cancellation terms read like the mock-up, furthest out first");
+  ok("error" in cleanCancellation([{ fromWeeks: 8, pct: 50 }]) && "error" in cleanCancellation([{ fromWeeks: 0, pct: 120 }]) && "error" in cleanCancellation([{ fromWeeks: 0, pct: 10 }, { fromWeeks: 0, pct: 20 }]) && "bands" in cleanCancellation([{ fromWeeks: 0, pct: 100 }]), "cancellation charges need a 0-week charge, 0–100%, and no repeats");
+  ok(feeSummary({ feeType: "set", fee: 24000, feeWeekly: null, feeEvery: null, feeInAdvance: true, payments: 4 }) === "Set fee £24,000 · 4 payments" && feeSummary({ feeType: "weekly", fee: null, feeWeekly: 1500, feeEvery: 2, feeInAdvance: false, payments: 0 }) === "Weekly fee £1,500, invoiced every 2 weeks for weeks worked", "the contract's fee line");
+  const insR = insuranceRows({ insurer: "Test Insurer", cover: "£10m", expires: "2027-06-30" }, cleanInsurance({ cancellation: { status: "quote", insurer: "Test Cover", amount: 50000 } }), { total: 5, ok: 4 }, "2027-03-01");
+  ok(insR.map(r => r.status).join("|") === "In date|Quote in|Missing|1 missing" && insR[0].detail.includes("to 30 Jun 2027"), "the insurance table reads like the mock-up");
+  ok(insuranceRows(null, cleanInsurance({}), { total: 0, ok: 0 }, "2027-03-01")[0].tone === "bad" && insuranceRows({ insurer: "", cover: "£5m", expires: "2027-01-01" }, cleanInsurance({}), { total: 0, ok: 0 }, "2027-03-01")[0].status === "Expired", "PSG's cover shows when it isn't set or has run out");
   ok(bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 0 }).label === "To book" && bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 1 }).label === "Quote in" && bookingStatus({ status: "to_book", purchaseOrderId: 5, quotes: 2 }).label === "Booked" && bookingStatus({ status: "cancelled", purchaseOrderId: 5, quotes: 0 }).label === "Cancelled", "bookings read like the mock-up: to book, quote in, booked");
   // Power plan, passes and supplier schedule rules (stage 2.2)
   ok(cleanPower({ generators: " 2 x 100 kVA ", fuel: 5, extra: "x" }).generators === "2 x 100 kVA" && cleanPower({ fuel: 5 }).fuel === "" && !("extra" in cleanPower({ extra: 1 })), "the power plan keeps its own text fields only");
@@ -70,7 +78,8 @@ export default () => run("events", async ({ db, users, login, check, results }) 
   ok(checklistOwner("Events lead", "Sam", []) === "Sam" && checklistOwner("Site manager", "Sam", [{ role: "Site manager", name: "Alex" }]) === "Alex" && checklistOwner("PM", "Sam", [{ role: "PM" }]) === null, "an item's who fills in with the events lead or the person in that team role");
   ok(cleanTemplateItems([{ weeks: 2, title: "B" }, { weeks: 8, title: "A", who: "PM" }, { weeks: 200, title: "too far" }, { weeks: 3, title: " " }]).map(i => i.title).join() === "A,B", "template items are tidied and sorted furthest out first");
 
-  const savedSettings = await db.setting.findMany({ where: { key: { in: ["events.rules", "events.targets"] } } });
+  const savedSettings = await db.setting.findMany({ where: { key: { in: ["events.rules", "events.targets", "events.psgInsurance"] } } });
+  const termsBefore = (await db.eventTerms.aggregate({ _max: { version: true } }))._max.version ?? 0;
   try {
     const m = await login(member.email), f = await login(freelancer.email), a = await login(admin.email);
 
@@ -364,7 +373,58 @@ export default () => run("events", async ({ db, users, login, check, results }) 
       ok(saf.pack?.countersigned === true && saf.emp.find(p => p.key === "ras")?.show.label !== undefined, "Safety and licensing sees the H&S pack");
     }
 
-    // ── Stage 1.4: from a won quote or tender, and Copy an event ───────────────
+    // ── Stage 2.5: contract and insurance ─────────────────────────────────────
+    ok((await (await m2(`/api/event-records/${ev.id}/summary`)).json()).groups?.some(g => g.sections.some(x => x.key === "contract")), "Contract and insurance is in the event's menu");
+    let ct = await (await m2(`/api/event-records/${ev.id}/contracts`)).json();
+    ok(ct.canEdit === true && ct.contract === null && ct.cancellation.length >= 2 && ct.insuranceRows.length === 4, "an events lead sees no contract yet, the cancellation terms and the insurance table");
+    await check("member", "an events lead can't change the T&Cs", m2("/api/event-records/terms", { method: "PUT", body: JSON.stringify({ body: "x".repeat(300), cancellation: [{ fromWeeks: 0, pct: 100 }] }) }), 403);
+    await check("admin", "a director publishes the T&Cs", a("/api/event-records/terms", { method: "PUT", body: JSON.stringify({ body: "Test terms. " + "Clause words. ".repeat(30) + "\n8.3 Weather is insured.", cancellation: [{ fromWeeks: 10, pct: 30 }, { fromWeeks: 0, pct: 100 }] }) }), 200);
+    await check("admin", "the T&Cs need a 0-week charge", a("/api/event-records/terms", { method: "PUT", body: JSON.stringify({ body: "x".repeat(300), cancellation: [{ fromWeeks: 3, pct: 100 }] }) }), 400);
+    await check("admin", "a director sets PSG's cover", a("/api/event-records/terms", { method: "PUT", body: JSON.stringify({ psgCover: { insurer: "Test Insurer", cover: "£10m", expires: "2099-01-01" } }) }), 200);
+    r = await m2(`/api/event-records/${ev.id}/contracts`, { method: "POST", body: JSON.stringify({ kind: "contract" }) });
+    ct = await r.json();
+    const ctRow = ct.contracts?.find(c => c.kind === "contract");
+    ok(r.status === 201 && ctRow?.status === "draft" && ctRow.body.includes("Test terms.") && ctRow.body.includes("More than 10 weeks before: 30% of fee") && ct.insuranceRows[0].status === "In date", "the contract is made from the latest T&Cs, with the cancellation schedule, and PSG's cover shows");
+    await check("member", "only one contract per event", m2(`/api/event-records/${ev.id}/contracts`, { method: "POST", body: JSON.stringify({ kind: "contract" }) }), 409);
+    await check("member", "no variation before it's signed", m2(`/api/event-records/${ev.id}/contracts`, { method: "POST", body: JSON.stringify({ kind: "variation", description: "x" }) }), 409);
+    await check("member", "the lead checks the wording", m2(`/api/event-records/${ev.id}/contracts/${ctRow.id}`, { method: "PUT", body: JSON.stringify({ body: ctRow.body + "\nAgreed extra: test." }) }), 200);
+    await check("member", "sending needs the client's email", m2(`/api/event-records/${ev.id}/contracts/${ctRow.id}`, { method: "PUT", body: JSON.stringify({ action: "send", to: "nope" }) }), 400);
+    r = await m2(`/api/event-records/${ev.id}/contracts/${ctRow.id}`, { method: "PUT", body: JSON.stringify({ action: "send", to: "client@example.test", email: false }) });
+    ct = await r.json();
+    const link = ct.contracts?.find(c => c.id === ctRow.id)?.link;
+    ok(r.status === 200 && /^\/event-contract\/[A-Za-z0-9_-]{20,}$/.test(link ?? ""), "sending without email makes a signing link to copy");
+    await check("member", "a sent contract's wording can't change", m2(`/api/event-records/${ev.id}/contracts/${ctRow.id}`, { method: "PUT", body: JSON.stringify({ body: "x".repeat(40) }) }), 409);
+    const code = (link ?? "/event-contract/x").split("/").pop();
+    r = await fetch(`${BASE}/api/event-contract/${code}`);
+    const pub = await r.json();
+    ok(r.status === 200 && pub.status === "sent" && pub.body.includes("Agreed extra: test.") && !("partySignedIp" in pub), "the client opens the signing link without logging in");
+    ok((await fetch(`${BASE}/event-contract/${code}`, { redirect: "manual" })).status === 200, "the signing page opens without logging in");
+    ok((await fetch(`${BASE}/api/event-contract/${"z".repeat(30)}`)).status === 404, "a made-up link doesn't open anything");
+    const sigPng = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+    ok((await fetch(`${BASE}/api/event-contract/${code}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agree: false, name: "Test Client", signature: sigPng }) })).status === 400, "signing needs the tick");
+    ok((await fetch(`${BASE}/api/event-contract/${code}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agree: true, name: "Test Client" }) })).status === 400, "signing needs a signature");
+    r = await fetch(`${BASE}/api/event-contract/${code}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agree: true, name: "Test Client", position: "Director", signature: sigPng }) });
+    ok(r.status === 200 && (await r.json()).status === "signed", "the client signs online");
+    ok((await fetch(`${BASE}/api/event-contract/${code}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agree: true, name: "Test Client", signature: sigPng }) })).status === 409, "it can't be signed twice");
+    ct = await (await m2(`/api/event-records/${ev.id}/contracts`)).json();
+    ok(ct.contract?.status === "signed" && ct.contract.signedBy === "Test Client" && /^\d{1,2} \w{3} \d{4}$/.test(ct.contract.signedOn ?? ""), "the event shows Signed with the date and who signed");
+    ok(ct.cancellation[0]?.when === "More than 10 weeks before", "the cancellation terms come from the signed contract's T&Cs");
+    await check("member", "a signed contract never changes", m2(`/api/event-records/${ev.id}/contracts/${ctRow.id}`, { method: "PUT", body: JSON.stringify({ action: "withdraw" }) }), 409);
+    await check("member", "a signed contract can't be removed", m2(`/api/event-records/${ev.id}/contracts/${ctRow.id}`, { method: "DELETE" }), 409);
+    await check("member", "a variation says what changes", m2(`/api/event-records/${ev.id}/contracts`, { method: "POST", body: JSON.stringify({ kind: "variation", description: " " }) }), 400);
+    r = await m2(`/api/event-records/${ev.id}/contracts`, { method: "POST", body: JSON.stringify({ kind: "variation", description: "Add a second stage.", amount: 1500 }) });
+    ct = await r.json();
+    const vr = ct.contracts?.find(c => c.kind === "variation");
+    ok(r.status === 201 && vr?.title === "Variation 1" && vr.body.includes("plus £1,500") && vr.body.includes("Add a second stage."), "after signing, changes go out as a numbered variation with its fee change");
+    await check("member", "a draft variation can be removed", m2(`/api/event-records/${ev.id}/contracts/${vr.id}`, { method: "DELETE" }), 200);
+    r = await m2(`/api/event-records/${ev.id}/insurance`, { method: "PUT", body: JSON.stringify({ cancellation: { status: "bound", insurer: "Test Cover", amount: 50000 }, client: { status: "received", insurer: "Client Co", expires: "2099-01-01" } }) });
+    ct = await r.json();
+    ok(r.status === 200 && ct.insuranceRows[1].status === "In place" && ct.insuranceRows[2].status === "Received", "the lead records event cancellation cover and the client's certificate");
+    const leadId = (await db.eventRecord.findUnique({ where: { id: ev.id }, select: { eventsLeadId: true } }))?.eventsLeadId;
+    if (leadId) ok((await db.notification.count({ where: { userId: leadId, title: { contains: "Event management contract signed" } } })) >= 1, "signing tells the events lead");
+    await db.notification.deleteMany({ where: { title: { contains: "Event management contract signed" } } }).catch(() => {});
+
+
     const qClient = await db.client.findFirst({ select: { id: true } });
     const quote = await db.quote.create({ data: { number: `S-TEST-${Date.now()}`, title: "Test Awards Night quote", jobType: "events", status: "accepted", decidedAt: new Date(), clientId: qClient.id,
       lines: { create: [{ section: "Staging", description: "Stage", quantity: 1, unitCost: 4000, unitPrice: 6000 }, { section: "Staging", description: "Lights", quantity: 2, unitCost: 500, unitPrice: 900 }, { section: "Crew", description: "Crew days", quantity: 10, unitCost: 200, unitPrice: 300 }, { section: "Extras", description: "Left out", quantity: 1, unitCost: 999, unitPrice: 999, leaveOut: true }] } } });
@@ -438,6 +498,10 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await check("member", "Finance: sees safety and licensing", m4(`/api/event-records/${ev.id}/safety`), 200);
     await check("member", "Finance: can look at the sign-off pack", m4(`/api/event-records/${ev.id}/signoff`), 200);
     await check("member", "Finance can't send it", m4(`/api/event-records/${ev.id}/signoff/send`, { method: "POST", body: "{}" }), 403);
+    await check("member", "Finance: sees the contract and insurance", m4(`/api/event-records/${ev.id}/contracts`), 200);
+    await check("member", "Finance can't make a variation", m4(`/api/event-records/${ev.id}/contracts`, { method: "POST", body: JSON.stringify({ kind: "variation", description: "x" }) }), 403);
+    await check("member", "Finance can't change the insurance", m4(`/api/event-records/${ev.id}/insurance`, { method: "PUT", body: "{}" }), 403);
+    await check("member", "Finance: reads the T&Cs", m4("/api/event-records/terms"), 200);
     await check("member", "Finance can't add licences", m4(`/api/event-records/${ev.id}/safety/licences`, { method: "POST", body: JSON.stringify({ what: "x" }) }), 403);
     await check("member", "Finance can't change the power plan", m4(`/api/event-records/${ev.id}/kit`, { method: "PUT", body: JSON.stringify({ power: {} }) }), 403);
     await check("member", "Finance can't change templates", m4("/api/event-records/templates", { method: "POST", body: JSON.stringify({ name: "x" }) }), 403);
@@ -460,10 +524,13 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await check("freelancer", "crew: not kit and crew", f2(`/api/event-records/${ev.id}/kit`), 403);
     await check("freelancer", "crew: not safety and licensing", f2(`/api/event-records/${ev.id}/safety`), 403);
     await check("freelancer", "crew: not the sign-off pack", f2(`/api/event-records/${ev.id}/signoff`), 403);
+    await check("freelancer", "crew: not the contract", f2(`/api/event-records/${ev.id}/contracts`), 403);
+    await check("freelancer", "crew: not the T&Cs", f2("/api/event-records/terms"), 403);
     await check("freelancer", "crew: not the checklist", f2(`/api/event-records/${ev.id}/checklist`), 403);
     await check("freelancer", "crew can't set up events", f2("/api/event-records", { method: "POST", body: JSON.stringify({ name: "x", eventType: "outdoor" }) }), 403);
   } finally {
-    await db.setting.deleteMany({ where: { key: { in: ["events.rules", "events.targets"] } } }).catch(() => {});
+    await db.setting.deleteMany({ where: { key: { in: ["events.rules", "events.targets", "events.psgInsurance"] } } }).catch(() => {});
+    await db.eventTerms.deleteMany({ where: { version: { gt: termsBefore } } }).catch(() => {});
     for (const st of savedSettings) await db.setting.create({ data: { key: st.key, value: st.value } }).catch(() => {});
     await db.eventChecklistTemplate.deleteMany({ where: { name: { startsWith: "Test " } } }).catch(() => {});
     for (const sid of madeSuppliers) await db.supplier.delete({ where: { id: sid } }).catch(() => {});

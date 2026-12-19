@@ -82,7 +82,7 @@ export const ALL_SECTIONS = EVENT_GROUPS.flatMap(g => g.sections);
 export const sectionByKey = (k: string) => ALL_SECTIONS.find(s => s.key === k);
 
 // Sections built so far: the rest stay out of the menu until their stage is done (stage 1.1, 19 Dec 2026)
-export const BUILT_SECTIONS = new Set(["overview", "checklist", "suppliers", "safety", "schedule", "advancing", "rider", "crew", "contacts", "accommodation", "budget", "haulage", "documents", "links"]);
+export const BUILT_SECTIONS = new Set(["overview", "checklist", "suppliers", "safety", "contract", "schedule", "advancing", "rider", "crew", "contacts", "accommodation", "budget", "haulage", "documents", "links"]);
 
 // Sections that depend on the event type (mock-up 23). Every other section is on for every type.
 // Defaults per type; any event can switch a section on or off (EventRecord.sections).
@@ -540,4 +540,107 @@ export function readLicence(b: Record<string, unknown>, creating: boolean): { er
   if (b.reference !== undefined) out.reference = txt(b.reference, 120) || null;
   if (b.notes !== undefined) out.notes = txt(b.notes, 1000) || null;
   return out;
+}
+
+// ── Stage 2.5 (19 Dec 2026, mock-up "Contract and insurance") ──
+export type CancelBand = { fromWeeks: number; pct: number };
+/** Cancellation charges: up to 8 bands, whole weeks 0–104 and 0–100 % of the fee, furthest out first; one band must start at 0 weeks. */
+export function cleanCancellation(raw: unknown): { error: string } | { bands: CancelBand[] } {
+  if (!Array.isArray(raw) || !raw.length) return { error: "Give at least one cancellation charge" };
+  const bands: CancelBand[] = [];
+  for (const x of raw.slice(0, 8)) {
+    const o = x && typeof x === "object" ? (x as Record<string, unknown>) : {};
+    const w = Math.round(Number(o.fromWeeks)), p = Math.round(Number(o.pct));
+    if (!Number.isFinite(w) || w < 0 || w > 104 || !Number.isFinite(p) || p < 0 || p > 100) return { error: "Weeks are 0–104 and charges 0–100%" };
+    if (bands.some(b => b.fromWeeks === w)) return { error: "Each charge needs its own number of weeks" };
+    bands.push({ fromWeeks: w, pct: p });
+  }
+  bands.sort((a, b) => b.fromWeeks - a.fromWeeks);
+  if (bands[bands.length - 1].fromWeeks !== 0) return { error: "Add a charge for less than the shortest notice (0 weeks)" };
+  return { bands };
+}
+/** The cancellation table: "More than 12 weeks before" 25%, "4–12 weeks before" 50%, "Less than 4 weeks before" 100%. */
+export function cancellationRows(bands: CancelBand[]): { when: string; pays: string }[] {
+  const b = [...bands].sort((x, y) => y.fromWeeks - x.fromWeeks);
+  return b.map((band, i) => {
+    const wk = (n: number) => `${n} week${n === 1 ? "" : "s"}`;
+    const when = b.length === 1 ? "Any time" : i === 0 ? `More than ${wk(band.fromWeeks)} before` : band.fromWeeks === 0 ? `Less than ${wk(b[i - 1].fromWeeks)} before` : `${band.fromWeeks}–${wk(b[i - 1].fromWeeks)} before`;
+    return { when, pays: `${band.pct}% of fee` };
+  });
+}
+
+export const CONTRACT_STATUS = { draft: { label: "Draft", tone: null }, sent: { label: "Sent to sign", tone: "warn" }, signed: { label: "Signed", tone: "good" }, cancelled: { label: "Withdrawn", tone: null } } as const;
+
+const gbp = (n: number) => `£${n.toLocaleString("en-GB", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+/** How the fee reads on the contract: "Set fee £24,000 · 4 payments" or "Weekly fee £1,500, invoiced every 2 weeks in advance". */
+export function feeSummary(f: { feeType: string | null; fee: number | null; feeWeekly: number | null; feeEvery: number | null; feeInAdvance: boolean; payments: number }): string {
+  if (f.feeType === "weekly" && f.feeWeekly) return `Weekly fee ${gbp(f.feeWeekly)}, invoiced every ${f.feeEvery && f.feeEvery > 1 ? `${f.feeEvery} weeks` : "week"} ${f.feeInAdvance ? "in advance" : "for weeks worked"}`;
+  if (f.fee) return `Set fee ${gbp(f.fee)}${f.payments ? ` · ${f.payments} payment${f.payments === 1 ? "" : "s"}` : ""}`;
+  return "To be agreed";
+}
+
+/** The contract as the client reads and signs it: the particulars, then the T&Cs with the cancellation schedule. */
+export function contractBody(p: { event: string; type: string; client: string; contact: string | null; place: string | null; dates: string; fee: string; terms: string; termsVersion: number; bands: CancelBand[] }): string {
+  const sched = cancellationRows(p.bands).map(r => `  ${r.when}: ${r.pays}`).join("\n");
+  return [
+    `Event management contract`,
+    ``,
+    `Between Production Solutions Group ("PSG") and ${p.client}${p.contact && p.contact !== p.client ? ` (contact: ${p.contact})` : ""} ("you").`,
+    ``,
+    `The event: ${p.event} (${p.type})`,
+    `Where: ${p.place || "To be confirmed"}`,
+    `When: ${p.dates}`,
+    `Our fee: ${p.fee}`,
+    `Client funds: the event budget is paid to PSG and held as your agent, to pay suppliers at cost. It is not PSG income and is kept apart from the fee.`,
+    ``,
+    `PSG Event Terms and Conditions${p.termsVersion ? ` (version ${p.termsVersion})` : " (starter wording)"}`,
+    ``,
+    p.terms.replace(/8\.3 /, `Cancellation schedule (share of our fee):\n${sched}\n8.3 `),
+  ].join("\n");
+}
+/** A variation: what changes, and its effect on the fee. */
+export function variationBody(p: { event: string; client: string; number: number; description: string; amount: number | null; contractSigned: string | null }): string {
+  return [
+    `Variation ${p.number} to the event management contract`,
+    ``,
+    `Event: ${p.event}. Between Production Solutions Group ("PSG") and ${p.client}.`,
+    p.contractSigned ? `This changes the contract signed on ${p.contractSigned}. Everything else in the contract stays the same.` : `Everything else in the contract stays the same.`,
+    ``,
+    `What changes:`,
+    p.description,
+    ``,
+    `Effect on our fee: ${p.amount == null || p.amount === 0 ? "none" : `${p.amount > 0 ? "plus" : "minus"} ${gbp(Math.abs(p.amount))} (before VAT)`}`,
+  ].join("\n");
+}
+
+export const INSURANCE_STATUS = { none: "Not arranged", quote: "Quote in", bound: "In place", not_needed: "Not needed" } as const;
+export const CLIENT_COVER_STATUS = { needed: "Certificate needed", received: "Received", not_needed: "Not needed" } as const;
+export type EventInsurance = {
+  cancellation: { status: keyof typeof INSURANCE_STATUS; insurer: string; amount: number | null; policy: string };
+  client: { status: keyof typeof CLIENT_COVER_STATUS; insurer: string; expires: string | null };
+};
+export function cleanInsurance(raw: unknown): EventInsurance {
+  const b = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const c = b.cancellation && typeof b.cancellation === "object" ? (b.cancellation as Record<string, unknown>) : {};
+  const k = b.client && typeof b.client === "object" ? (b.client as Record<string, unknown>) : {};
+  const amt = c.amount === "" || c.amount == null ? null : Number(c.amount);
+  const exp = typeof k.expires === "string" && /^\d{4}-\d{2}-\d{2}$/.test(k.expires) ? k.expires : null;
+  return {
+    cancellation: { status: typeof c.status === "string" && c.status in INSURANCE_STATUS ? (c.status as EventInsurance["cancellation"]["status"]) : "none", insurer: txt(c.insurer, 120), amount: amt != null && Number.isFinite(amt) && amt >= 0 ? amt : null, policy: txt(c.policy, 120) },
+    client: { status: typeof k.status === "string" && k.status in CLIENT_COVER_STATUS ? (k.status as EventInsurance["client"]["status"]) : "needed", insurer: txt(k.insurer, 120), expires: exp },
+  };
+}
+export type PsgCover = { insurer: string; cover: string; expires: string | null };
+/** The insurance table: PSG's public liability, event cancellation, the client's cover, supplier certificates. */
+export function insuranceRows(psg: PsgCover | null, ins: EventInsurance, certs: { total: number; ok: number }, today: string): { cover: string; detail: string; status: string; tone: "good" | "warn" | "bad" | null }[] {
+  const dm = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const pl = !psg?.cover && !psg?.expires ? { detail: "Add PSG's cover in Events › Set up", status: "Not set", tone: "bad" as const }
+    : { detail: [psg.insurer, psg.cover, psg.expires ? `to ${dm(psg.expires)}` : null].filter(Boolean).join(" · "), status: !psg.expires ? "No expiry date" : psg.expires < today ? "Expired" : "In date", tone: !psg.expires ? ("warn" as const) : psg.expires < today ? ("bad" as const) : ("good" as const) };
+  const c = ins.cancellation, k = ins.client;
+  return [
+    { cover: "PSG public liability", ...pl },
+    { cover: "Event cancellation", detail: [c.insurer, c.amount != null ? gbp(c.amount) : null, c.policy].filter(Boolean).join(" · ") || "Recommended for weather and other cancellation", status: INSURANCE_STATUS[c.status], tone: c.status === "bound" ? "good" : c.status === "quote" ? "warn" : c.status === "not_needed" ? null : "bad" },
+    { cover: "Client's own cover", detail: [k.insurer, k.expires ? `to ${dm(k.expires)}` : null].filter(Boolean).join(" · ") || "Certificate needed", status: k.status === "received" && k.expires && k.expires < today ? "Expired" : k.status === "needed" ? "Missing" : CLIENT_COVER_STATUS[k.status], tone: k.status === "received" ? (k.expires && k.expires < today ? "bad" : "good") : k.status === "needed" ? "bad" : null },
+    { cover: "Supplier certificates", detail: certs.total ? `${certs.ok} of ${certs.total} in date` : "No suppliers booked yet", status: certs.total === 0 ? "–" : certs.ok === certs.total ? "All in" : `${certs.total - certs.ok} missing`, tone: certs.total === 0 ? null : certs.ok === certs.total ? "good" : "bad" },
+  ];
 }

@@ -1,7 +1,8 @@
 "use client";
 
 // Events › Set up (stages 1.5a–b, mock-up "Types, access and alerts"): checklist templates; sections per event
-// type (defaults; any event can switch one on or off); who sees what in an event; the yearly revenue target.
+// type (defaults; any event can switch one on or off); who sees what in an event; the yearly revenue target;
+// the PSG Event T&Cs and PSG's cover (stage 2.5).
 // Changing a template doesn't change checklists already on events.
 import { useState } from "react";
 import Link from "next/link";
@@ -10,6 +11,7 @@ import { Button, Chip, Panel, Segmented } from "@/components/nl";
 import { Modal } from "@/components/Modal";
 import { BUILT_SECTIONS, EVENT_GROUPS, EVENT_TYPES, EVENTS_ROLES, checklistWhen, type ChecklistTemplateItem } from "@/lib/eventsCore";
 import { inputStyle } from "../eventUi";
+import Terms from "./Terms";
 
 type Template = { id: number; name: string; eventType: string | null; items: ChecklistTemplateItem[]; updatedAt: string };
 export type Templates = { templates: Template[]; canEdit: boolean };
@@ -17,12 +19,12 @@ export type Settings = {
   typeSections: Record<string, Record<string, boolean>>; roleSections: Record<string, string[]>; targets: Record<string, number>;
   canEditTypes: boolean; canEditAccess: boolean;
 };
-type Tab = "templates" | "types" | "access" | "target";
+type Tab = "templates" | "types" | "access" | "target" | "terms";
 
 const typeLabel = (k: string | null) => (k ? EVENT_TYPES.find(t => t.key === k)?.label ?? k : "Any type");
 
 export default function SetupView({ templates: initial, settings: initialSettings, tab: firstTab }: { templates: Templates; settings: Settings; tab?: string }) {
-  const [tab, setTab] = useState<Tab>((["templates", "types", "access", "target"] as const).find(t => t === firstTab) ?? "templates");
+  const [tab, setTab] = useState<Tab>((["templates", "types", "access", "target", "terms"] as const).find(t => t === firstTab) ?? "templates");
   const [settings, setSettings] = useState(initialSettings);
   const [list, setList] = useState(initial.templates);
   const [editing, setEditing] = useState<Template | "new" | null>(null);
@@ -34,10 +36,11 @@ export default function SetupView({ templates: initial, settings: initialSetting
         <h1 className="m-0" style={{ fontSize: 28, fontWeight: 800 }}>Events set up</h1>
         <p className="m-0 text-sm" style={{ color: "var(--nl-text-muted)" }}>Set up once; every event follows it.</p>
       </div>
-      <Segmented label="Set up" value={tab} onChange={setTab} options={[{ value: "templates", label: "Checklist templates" }, { value: "types", label: "Event types and sections" }, { value: "access", label: "Who sees what" }, { value: "target", label: "Target" }]} />
+      <Segmented label="Set up" value={tab} onChange={setTab} options={[{ value: "templates", label: "Checklist templates" }, { value: "types", label: "Event types and sections" }, { value: "access", label: "Who sees what" }, { value: "target", label: "Target" }, { value: "terms", label: "T&Cs and insurance" }]} />
       {tab === "types" && <TypeSections settings={settings} onSaved={setSettings} />}
       {tab === "access" && <Access settings={settings} onSaved={setSettings} />}
       {tab === "target" && <Target settings={settings} onSaved={setSettings} />}
+      {tab === "terms" && <Terms />}
       {tab === "templates" && <Panel title="Checklist templates">
         <div className="flex flex-wrap items-center gap-2 mb-3">
           <p className="m-0 text-sm" style={{ color: "var(--nl-text-muted)" }}>A new event starts its countdown checklist from the template for its type, or the one for any type. Copying an event brings its own checklist instead.</p>

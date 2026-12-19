@@ -1,5 +1,5 @@
 import { run } from "./lib.mjs";
-import { contactInput, canReceive, bodyHtml, newsletterEmail, reasonLine, cleanEmail, brandIdsOf, newsletterInput, consentLabel, ICO_NUMBER, PRIVACY_EMAIL } from "../lib/marketingEmailCore.ts";
+import { contactInput, canReceive, bodyHtml, newsletterEmail, reasonLine, cleanEmail, brandIdsOf, newsletterInput, consentLabel, chosenBrandIds, preferenceSections, preferencesPage, ICO_NUMBER, PRIVACY_EMAIL } from "../lib/marketingEmailCore.ts";
 
 // Marketing stage 3a (6 Dec 2026): newsletters and consent. Only example.test addresses; no email
 // leaves (Microsoft mail isn't set up where tests run, so the sign-up's confirm email fails quietly),
@@ -33,6 +33,16 @@ export default () => run("marketing-newsletter", async ({ db, users, login, anon
   ok(/worked with Ours/.test(reasonLine("soft_opt_in", "Ours")) && /signed up/.test(reasonLine("website", "Ours")), "and says why they get it");
   ok("error" in newsletterInput({ subject: "", body: "x".repeat(30) }) && "error" in newsletterInput({ subject: "Hi", body: "short" }) && newsletterInput({ subject: " Hi  there ", body: "x".repeat(30) }).subject === "Hi there", "a newsletter needs a subject and some text");
   ok(/soft opt-in/.test(consentLabel("soft_opt_in")), "consent sources have plain names");
+
+  // PSG mailing list stage 1 (19 Dec 2026): one list, PSG news and Apps sections, people choose
+  const withPrefs = newsletterEmail({ brand: "Ours", color: null, subject: "Hi", body: "Text here", unsubscribeUrl: "https://hub.example.test/u?t=abc", preferencesUrl: "https://hub.example.test/p?t=abc", reason: "Why" });
+  ok(withPrefs.includes("https://hub.example.test/p?t=abc") && /Choose which emails you get/.test(withPrefs) && withPrefs.includes("https://hub.example.test/u?t=abc"), "emails link to the choices page as well as unsubscribe");
+  ok(canReceive({ consentSource: "preferences", confirmedAt: new Date(), unsubscribedAt: null, brandIds: "[4]" }, 4), "choosing on the preferences page counts as agreeing");
+  const secs = preferenceSections([{ id: 1, name: "PSG", isApp: false }, { id: 2, name: "Stage Door", isApp: true }, { id: 3, name: "TWS", isApp: false }]);
+  ok(secs.psg.map(b => b.id).join() === "1,3" && secs.apps.map(b => b.id).join() === "2", "brands split into PSG news and Apps");
+  ok(chosenBrandIds(["2", "9", 3], [1, 2, 3], [1, 7]).join() === "2,3,7", "only ticks the page showed count; brands it didn't show stay as they were");
+  const pg = preferencesPage({ email: "a@example.test", token: "tok<", ticked: [2], sections: secs, unsubscribed: false });
+  ok(/PSG news/.test(pg) && /Apps news/.test(pg) && /value="2" checked/.test(pg) && !/value="1" checked/.test(pg) && /Unsubscribe from everything/.test(pg) && !/<script/.test(pg) && pg.includes("tok&lt;"), "the page shows both sections with their ticks and an unsubscribe-all button, and no scripts");
 
   // ── Through the Hub ─────────────────────────────────────────────────────
   const ours = await db.marketingBrand.create({ data: { name: `${tag} Ours`, color: "#123456", approvers: { create: { userId: admin.id } } } });
@@ -106,6 +116,39 @@ export default () => run("marketing-newsletter", async ({ db, users, login, anon
     const confirmed = await db.marketingContact.findUnique({ where: { id: web.id } });
     ok(r.status === 200 && confirmed.confirmedAt && canReceive(confirmed, ours.id), "the confirm link puts them on the list");
     ok((await anon("/api/marketing/newsletter/confirm?t=nonsense")).status === 404, "a made-up link does nothing");
+
+    // The preferences page (mailing list stage 1): an app brand in the Apps section
+    const app = await db.marketingBrand.create({ data: { name: `${tag} App`, isApp: true } });
+    const prefs = body => anon("/api/marketing/newsletter/preferences", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body });
+    const tok = encodeURIComponent(web.token);
+    r = await anon(`/api/marketing/newsletter/preferences?t=${tok}`);
+    let page = await r.text();
+    ok(r.status === 200 && new RegExp(`value="${ours.id}" checked`).test(page) && page.includes(`value="${app.id}"`) && !new RegExp(`value="${app.id}" checked`).test(page) && /Apps news/.test(page), "opening the choices link shows their ticks, with the app under Apps");
+    ok(!(await db.marketingContact.findUnique({ where: { id: web.id } })).prefsAt, "and changes nothing");
+    r = await prefs(`t=${tok}&b=${ours.id}&b=${app.id}`);
+    let me = await db.marketingContact.findUnique({ where: { id: web.id } });
+    ok(r.status === 200 && /Saved/.test(await r.text()) && canReceive(me, ours.id) && canReceive(me, app.id) && me.prefsAt && me.consentSource === "website", "ticking an app adds it, without signing in, and keeps how they first agreed");
+    r = await prefs(`t=${tok}&b=${app.id}`);
+    me = await db.marketingContact.findUnique({ where: { id: web.id } });
+    ok(!canReceive(me, ours.id) && canReceive(me, app.id), "unticking takes them off that brand only");
+    r = await prefs(`t=${tok}&all=off`);
+    me = await db.marketingContact.findUnique({ where: { id: web.id } });
+    ok(r.status === 200 && me.unsubscribedAt && !canReceive(me, app.id), "Unsubscribe from everything works at once");
+    r = await prefs(`t=${tok}&b=${app.id}`);
+    me = await db.marketingContact.findUnique({ where: { id: web.id } });
+    ok(!me.unsubscribedAt && canReceive(me, app.id) && me.consentSource === "preferences", "ticking again after unsubscribing is their own fresh agreement, and is recorded as such");
+    r = await prefs(`t=${tok}`);
+    ok((await db.marketingContact.findUnique({ where: { id: web.id } })).unsubscribedAt, "saving with nothing ticked unsubscribes them");
+    ok((await anon(`/api/marketing/newsletter/preferences?t=${encodeURIComponent(lou.token)}`)).status === 404 && (await prefs(`t=${encodeURIComponent(lou.token)}&b=${ours.id}`)).status === 404, "an erased person's link does nothing");
+    ok((await anon("/api/marketing/newsletter/preferences?t=test")).status === 200 && (await anon("/api/marketing/newsletter/preferences?t=nonsense")).status === 404, "a test email's link changes nothing; a made-up one doesn't work");
+    const ali = await db.marketingContact.findUnique({ where: { email: `added.${t}@example.test` } });
+    ok(/choose which emails you get/.test(await (await anon(`/api/marketing/newsletter/unsubscribe?t=${encodeURIComponent(ali.token)}`)).text()), "the unsubscribe page offers the choices instead");
+
+    // An app brand is set on the brand form (admins)
+    ok((await send(a, `/api/marketing/brands/${app.id}`, "PUT", { isApp: true, appKey: "Not A Key!" })).status === 400, "an app key must be lower-case letters, numbers and dashes");
+    r = await send(a, `/api/marketing/brands/${app.id}`, "PUT", { isApp: true, appKey: `${t}-app` });
+    ok(r.status === 200 && (await db.marketingBrand.findUnique({ where: { id: app.id } })).appKey === `${t}-app`, "a good one is saved");
+    ok((await send(a, `/api/marketing/brands/${ours.id}`, "PUT", { appKey: `${t}-app` })).status === 400, "and no two brands share one");
 
     // Newsletters
     ok((await send(a, "/api/marketing/newsletters", "POST", { brandId: ours.id, subject: "", body: "x".repeat(40) })).status === 400, "a newsletter needs a subject");

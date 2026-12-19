@@ -7,10 +7,15 @@ Stage 3a (6 Dec 2026). Newsletters are written on **Marketing › Email, Google 
 | Variable | What |
 |---|---|
 | `MARKETING_NEWSLETTER_FROM` | The address newsletters come from, e.g. `news@production-solutions.group`. It must be a real Microsoft 365 mailbox (a shared mailbox is fine). The Hub's mail app must be allowed to send as it, in the same way as the Hub's usual sender. If this isn't set, newsletters come from the Hub's usual address. |
+| `MARKETING_APPS_NEWSLETTER_FROM` | PSG mailing list (19 Dec 2026): the address app brands' newsletters come from, `news@production-solutions.app`. A shared mailbox the Hub's mail app may send as, like the one above. If it isn't set, app newsletters use `MARKETING_NEWSLETTER_FROM`. |
 
 Nothing else is needed: the Hub's Microsoft mail (`AZURE_*`) is already set up on the live server. To stop all sending, set `MARKETING_POSTING` to `off`. This also stops social posting and ads.
 
 Large lists: Microsoft 365 allows about 10,000 recipients a day per mailbox. At 30 every 5 minutes the Hub sends at most about 8,600 a day, so it stays under that. If the lists grow past a few thousand, move to a newsletter service. Only the `deliver` function in `lib/marketingEmail.ts` needs to change.
+
+### The PSG mailing list (19 Dec 2026)
+
+There is one PSG list. Its **PSG news** section holds the brands that aren't apps (PSG, TWS, Rentals & Crew). Its **Apps news** section holds the app brands, ticked as apps on Brands, budgets & approvers: Stage Door, Stagecycle, Night Run, x-over and Stagestruck. Every newsletter's footer links to **Choose which emails you get** (`/api/marketing/newsletter/preferences`). There people tick the sections and apps they want, or unsubscribe from everything, without signing in. Ticking something after unsubscribing counts as fresh agreement and is recorded as "Chose on their email preferences page". Plan: https://claude.ai/artifact/DoLS7A2nhpKC24YrJRbHRf
 
 ## 2. Who can be on a list
 

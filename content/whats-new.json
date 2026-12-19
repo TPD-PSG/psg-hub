@@ -1,5 +1,14 @@
 [
  {
+  "key": "marketing-psg-mailing-list",
+  "shippedAt": "2026-12-19T18:00:00Z",
+  "area": "business",
+  "access": "module:marketing",
+  "link": "/marketing?tab=email",
+  "title": "Marketing: one PSG mailing list with an Apps section",
+  "summary": "Newsletters now share one PSG list with two sections: PSG news, and Apps news with a tick for each app (Stage Door, Stagecycle, Night Run, x-over and Stagestruck are now brands marked as apps). Every newsletter links to a page where people choose which news they get, or unsubscribe from everything, without signing in. Tick a brand as an app on Brands, budgets & approvers."
+ },
+ {
   "key": "events-signoff-pack",
   "shippedAt": "2026-12-20T02:30:00Z",
   "area": "productions",

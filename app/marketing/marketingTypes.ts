@@ -47,6 +47,8 @@ export type Brand = {
   voice: string | null;
   guidance: string | null;
   entityId: number | null;
+  isApp?: boolean; // PSG mailing list: shows in the Apps section
+  appKey?: string | null;
   entity: { id: number; name: string } | null;
   accountsFromId?: number | null;
   accountsFrom?: { id: number; name: string } | null;

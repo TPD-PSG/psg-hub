@@ -2,7 +2,7 @@
 import { prisma } from "@/lib/prisma";
 import { CHANNELS } from "@/lib/marketingCore";
 
-type Fields = { name?: string; color?: string | null; voice?: string | null; guidance?: string | null; entityId?: number | null; active?: boolean; accountsFromId?: number | null };
+type Fields = { name?: string; color?: string | null; voice?: string | null; guidance?: string | null; entityId?: number | null; active?: boolean; accountsFromId?: number | null; isApp?: boolean; appKey?: string | null };
 type Out = { fields: Fields; channels: string[]; approverIds: number[]; hasChannels: boolean; hasApprovers: boolean };
 
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) || null : null);
@@ -22,6 +22,15 @@ export async function brandData(body: Record<string, unknown>, creating: boolean
   if ("voice" in body) fields.voice = text(body.voice, 2000);
   if ("guidance" in body) fields.guidance = text(body.guidance, 4000);
   if ("active" in body) fields.active = body.active !== false;
+  // PSG mailing list (19 Dec 2026): an app brand shows in the list's Apps section; its app key is how
+  // the app names itself when it sends contacts in
+  if ("isApp" in body) fields.isApp = body.isApp === true;
+  if ("appKey" in body) {
+    const k = text(body.appKey, 40)?.toLowerCase() ?? null;
+    if (k && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(k)) return { error: "The app key is lower-case letters, numbers and dashes, e.g. stage-door" };
+    if (k && (await prisma.marketingBrand.findFirst({ where: { appKey: k, ...(selfId ? { id: { not: selfId } } : {}) }, select: { id: true } }))) return { error: "Another brand already has that app key" };
+    fields.appKey = k;
+  }
   if ("entityId" in body) {
     const id = body.entityId == null || body.entityId === "" ? null : Number(body.entityId);
     if (id !== null && !(await prisma.entity.findUnique({ where: { id }, select: { id: true } }))) return { error: "That company isn't in the Hub" };

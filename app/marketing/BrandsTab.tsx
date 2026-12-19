@@ -9,8 +9,8 @@ import { fmtMoney } from "@/lib/format";
 import { CHANNELS } from "@/lib/marketingCore";
 import { card, inp, inpStyle, muted, type Brand, type Settings } from "./marketingTypes";
 
-type Form = { id?: number; name: string; color: string; voice: string; guidance: string; entityId: string; accountsFromId: string; channels: string[]; approverIds: number[]; active: boolean };
-const blank: Form = { name: "", color: "#93c5fd", voice: "", guidance: "", entityId: "", accountsFromId: "", channels: [], approverIds: [], active: true };
+type Form = { id?: number; name: string; color: string; voice: string; guidance: string; entityId: string; accountsFromId: string; channels: string[]; approverIds: number[]; active: boolean; isApp: boolean; appKey: string };
+const blank: Form = { name: "", color: "#93c5fd", voice: "", guidance: "", entityId: "", accountsFromId: "", channels: [], approverIds: [], active: true, isApp: false, appKey: "" };
 const monthKey = (offset: number) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 const monthName = (k: string) => new Date(`${k}-01T12:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 
@@ -98,9 +98,10 @@ export default function BrandsTab({ admin }: { admin: boolean }) {
               <div>
                 <h3 className="text-lg font-bold text-white">{b.name}</h3>
                 {!b.active && <span className="text-xs" style={muted}>Switched off</span>}
+                {b.isApp && <span className="text-xs mr-2" style={muted}>App · Apps section of the PSG list</span>}
                 {b.entity && <div className="text-xs" style={muted}>{b.entity.name}</div>}
               </div>
-              {admin && <button onClick={() => setForm({ id: b.id, name: b.name, color: b.color ?? "#93c5fd", voice: b.voice ?? "", guidance: b.guidance ?? "", entityId: b.entityId ? String(b.entityId) : "", accountsFromId: b.accountsFromId ? String(b.accountsFromId) : "", channels: b.channels.map(c => c.platform), approverIds: b.approvers.map(a => a.id), active: b.active })} className="text-xs text-blue-400 hover:text-blue-300">Edit</button>}
+              {admin && <button onClick={() => setForm({ id: b.id, name: b.name, color: b.color ?? "#93c5fd", voice: b.voice ?? "", guidance: b.guidance ?? "", entityId: b.entityId ? String(b.entityId) : "", accountsFromId: b.accountsFromId ? String(b.accountsFromId) : "", channels: b.channels.map(c => c.platform), approverIds: b.approvers.map(a => a.id), active: b.active, isApp: !!b.isApp, appKey: b.appKey ?? "" })} className="text-xs text-blue-400 hover:text-blue-300">Edit</button>}
             </div>
             <div><div className="text-xs" style={muted}>Voice</div><div className="text-white">{b.voice || <span style={muted}>Not written yet</span>}</div></div>
             <div>
@@ -182,6 +183,12 @@ export default function BrandsTab({ admin }: { admin: boolean }) {
                 <option value="">Its own accounts</option>
                 {brands.filter(x => x.id !== form.id && !x.accountsFromId).map(x => <option key={x.id} value={x.id}>{x.name}&apos;s accounts</option>)}
               </select></label>
+            <label className="flex items-center gap-2 text-sm text-white">
+              <input type="checkbox" className="w-4 h-4" checked={form.isApp} onChange={e => setForm({ ...form, isApp: e.target.checked })} />
+              One of PSG&apos;s apps: shows in the Apps section of the PSG mailing list
+            </label>
+            {form.isApp && <label className="block"><span className="block text-xs mb-1" style={muted}>App key — how the app names itself when it sends new contacts in</span>
+              <input className={inp} style={inpStyle} value={form.appKey} onChange={e => setForm({ ...form, appKey: e.target.value })} placeholder="e.g. stage-door" /></label>}
             <fieldset>
               <legend className="text-xs mb-2" style={muted}>Channels</legend>
               <div className="grid grid-cols-2 gap-1.5">

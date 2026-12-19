@@ -10,6 +10,7 @@ export const CONSENT_SOURCES = [
   { key: "website", label: "Website sign-up (confirmed by email)" },
   { key: "hub", label: "Added in the Hub with their agreement" },
   { key: "soft_opt_in", label: "Existing client (soft opt-in)" },
+  { key: "preferences", label: "Chose on their email preferences page" },
 ] as const;
 export type ConsentSource = (typeof CONSENT_SOURCES)[number]["key"];
 export const consentLabel = (k: string) => CONSENT_SOURCES.find(c => c.key === k)?.label ?? k;
@@ -69,7 +70,7 @@ export function reasonLine(source: string, brand: string): string {
 }
 
 /** The whole email: the brand's strip, the body, and the footer with the unsubscribe link. */
-export function newsletterEmail(o: { brand: string; color: string | null; subject: string; body: string; unsubscribeUrl: string; reason: string }): string {
+export function newsletterEmail(o: { brand: string; color: string | null; subject: string; body: string; unsubscribeUrl: string; reason: string; preferencesUrl?: string }): string {
   const strip = /^#[0-9a-f]{6}$/i.test(o.color ?? "") ? o.color : "#13203a";
   return `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1a1d21;max-width:620px">
 <div style="background:${strip};color:#fff;padding:14px 18px;font-weight:bold;font-size:16px">${esc(o.brand)}</div>
@@ -78,7 +79,7 @@ export function newsletterEmail(o: { brand: string; color: string | null; subjec
 ${bodyHtml(o.body)}
 </div>
 <div style="padding:14px 18px;border-top:1px solid #ddd;color:#5f626a;font-size:12px;line-height:1.5">
-${esc(o.reason)} <a href="${esc(o.unsubscribeUrl)}" style="color:#5f626a">Unsubscribe</a> and you won't get any more.<br>
+${esc(o.reason)} ${o.preferencesUrl ? `<a href="${esc(o.preferencesUrl)}" style="color:#5f626a">Choose which emails you get</a>, or <a href="${esc(o.unsubscribeUrl)}" style="color:#5f626a">unsubscribe</a> from everything.` : `<a href="${esc(o.unsubscribeUrl)}" style="color:#5f626a">Unsubscribe</a> and you won't get any more.`}<br>
 Production Solutions Group · privacy questions: ${PRIVACY_EMAIL} · ICO registration ${ICO_NUMBER}
 </div></div>`;
 }
@@ -109,4 +110,38 @@ export function newsletterInput(b: Record<string, unknown>): { subject: string; 
   if (!subject) return { error: "Give it a subject line" };
   if (body.length < 20) return { error: "Write the newsletter first" };
   return { subject, body };
+}
+
+// ── PSG mailing list stage 1 (19 Dec 2026): one PSG list, two sections ─────────────────────────────
+// PSG news = the brands that aren't apps (PSG, TWS, Rentals & Crew…); Apps = the app brands, each
+// with its own tick. A contact's brandIds are their ticks, so a newsletter still goes to one brand's
+// ticked people. People choose for themselves on a preferences page reached from every email.
+
+type PrefBrand = { id: number; name: string; isApp: boolean };
+
+/** The two sections of the preferences page, in the order given (active brands only, by the caller). */
+export function preferenceSections<B extends PrefBrand>(brands: B[]): { psg: B[]; apps: B[] } {
+  return { psg: brands.filter(b => !b.isApp), apps: brands.filter(b => b.isApp) };
+}
+
+/** The ticks sent from the preferences page, kept to the brands it showed. Brands the page didn't show
+ *  (switched-off ones) stay as they were. */
+export function chosenBrandIds(sent: unknown[], shown: number[], had: number[]): number[] {
+  const picked = new Set(sent.map(Number).filter(n => shown.includes(n)));
+  return [...new Set([...had.filter(id => !shown.includes(id)), ...picked])].sort((a, b) => a - b);
+}
+
+/** The preferences page itself: plain HTML, no scripts. Ticks grouped under PSG news and Apps news,
+ *  a Save button, and a separate Unsubscribe from everything button. */
+export function preferencesPage(o: { email: string; token: string; ticked: number[]; sections: { psg: PrefBrand[]; apps: PrefBrand[] }; unsubscribed: boolean; saved?: boolean }): string {
+  const box = (b: PrefBrand) => `<label style="display:block;margin:6px 0"><input type="checkbox" name="b" value="${b.id}"${o.ticked.includes(b.id) && !o.unsubscribed ? " checked" : ""}> ${esc(b.name)}</label>`;
+  const section = (title: string, hint: string, list: PrefBrand[]) => list.length ? `<h2 style="font-size:16px;margin:20px 0 4px">${esc(title)}</h2><p style="margin:0 0 6px;color:#5f626a;font-size:13px">${esc(hint)}</p>${list.map(box).join("")}` : "";
+  const note = o.saved ? `<p style="background:#ecfdf5;border:1px solid #a7f3d0;padding:10px">Saved.${o.unsubscribed ? " You won't get any of our marketing emails." : ""}</p>` : o.unsubscribed ? `<p style="background:#fef3c7;border:1px solid #fde68a;padding:10px">You're unsubscribed from everything. Tick what you'd like and save to hear from us again.</p>` : "";
+  return plainPage("Your email choices", `${note}<p>For ${esc(o.email)}. Tick the news you'd like from Production Solutions Group.</p>
+<form method="post"><input type="hidden" name="t" value="${esc(o.token)}">
+${section("PSG news", "Our production, workshop, rentals and crew news.", o.sections.psg)}
+${section("Apps news", "New features and tips for PSG's apps. Tick only the apps you use.", o.sections.apps)}
+<p style="margin-top:20px"><button>Save my choices</button></p></form>
+<form method="post" style="margin-top:12px"><input type="hidden" name="t" value="${esc(o.token)}"><input type="hidden" name="all" value="off"><button style="background:#fff;color:#1a1d21;border:1px solid #bbb">Unsubscribe from everything</button></form>
+<p style="color:#5f626a;font-size:13px;margin-top:20px">Changes work at once. Privacy questions: ${PRIVACY_EMAIL} · ICO registration ${ICO_NUMBER}</p>`);
 }

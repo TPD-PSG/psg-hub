@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   const c = await prisma.marketingContact.findUnique({ where: { token: t }, select: { email: true, unsubscribedAt: true } });
   if (!c) return page("That link doesn't work", `<p>It may be copied wrongly. To stop our emails, write to ${PRIVACY_EMAIL}.</p>`, 404);
   if (c.unsubscribedAt) return page("You're unsubscribed", "<p>You won't get any more of our emails.</p>");
-  return page("Stop our emails?", `<p>${esc(c.email)} won't get any more marketing emails from Production Solutions Group or its brands.</p><form method="post"><input type="hidden" name="t" value="${esc(t)}"><button>Unsubscribe</button></form>`);
+  return page("Stop our emails?", `<p>${esc(c.email)} won't get any more marketing emails from Production Solutions Group or its brands.</p><form method="post"><input type="hidden" name="t" value="${esc(t)}"><button>Unsubscribe</button></form><p style="font-size:14px">Or <a href="/api/marketing/newsletter/preferences?t=${encodeURIComponent(t)}">choose which emails you get</a> instead.</p>`);
 }
 
 export async function POST(req: NextRequest) {

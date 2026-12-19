@@ -2664,6 +2664,10 @@ model MarketingBrand {
   entity         Entity?                  @relation(fields: [entityId], references: [id], onDelete: SetNull)
   active         Boolean                  @default(true)
   sortOrder      Int                      @default(0)
+  // PSG mailing list stage 1 (19 Dec 2026): app brands make up the list's Apps section (the rest are
+  // PSG news); appKey is the name an app uses when it sends contacts in (e.g. "stage-door")
+  isApp          Boolean                  @default(false)
+  appKey         String?                  @unique
   createdAt      DateTime                 @default(now())
   updatedAt      DateTime                 @updatedAt
   channels       MarketingChannel[]
@@ -6533,11 +6537,12 @@ model MarketingContact {
   name            String?
   organisation    String?
   brandIds        String                    @default("[]") // whose newsletters they get
-  consentSource   String // website | hub | soft_opt_in
+  consentSource   String // website | hub | soft_opt_in | preferences
   consentNote     String?
   consentAt       DateTime                  @default(now())
   confirmedAt     DateTime?
   unsubscribedAt  DateTime?
+  prefsAt         DateTime? // last saved their own choices on the preferences page (mailing list stage 1)
   token           String                    @unique // for their confirm and unsubscribe links
   clientContactId Int?
   addedById       Int?

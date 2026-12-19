@@ -6,14 +6,14 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Copy, Plus, Trophy } from "lucide-react";
-import { Button, EmptyState, StatTile } from "@/components/nl";
+import { Button, Chip, EmptyState, StatTile } from "@/components/nl";
 import { Modal } from "@/components/Modal";
 import { TYPE_GROUPS, typeGroup, typeShort, shortDates } from "@/lib/eventsCore";
 import { BLANK_EVENT, EventFields, StatusChip, eventBody, money, inputStyle, useEventLists, type EventForm } from "./eventUi";
 
 export type ListEvent = {
   id: number; number: string | null; name: string; color: string | null; eventType: string; status: string; place: string | null; bookedVia: string | null;
-  client: string | null; build: string | null; liveStart: string | null; liveEnd: string | null; derig: string | null; value: number | null; pmManaged: boolean;
+  client: string | null; build: string | null; liveStart: string | null; liveEnd: string | null; derig: string | null; value: number | null; pmManaged: boolean; feeDue?: { stage: string; amount: number; text: string } | null;
 };
 export type ListData = {
   year: number; events: ListEvent[];
@@ -101,7 +101,7 @@ export default function EventsView({ initial, canCreate }: { initial: ListData; 
                   <td className="px-4 py-3" style={{ color: "var(--nl-text-muted)" }}>{typeShort(e.eventType)}{e.place ? ` · ${e.place}` : ""}{e.bookedVia ? `, via ${e.bookedVia}` : ""}</td>
                   <td className="px-4 py-3">{shortDates(e.liveStart, e.liveEnd, e.build)}</td>
                   <td className="px-4 py-3">{money(e.value)}</td>
-                  <td className="px-4 py-3"><StatusChip status={e.status} /></td>
+                  <td className="px-4 py-3"><div className="flex flex-wrap items-center gap-1"><StatusChip status={e.status} />{e.feeDue && <span title={e.feeDue.text}><Chip tone={e.feeDue.stage === "soon" ? "warn" : "bad"}>Fee due</Chip></span>}</div></td>
                 </tr>
               ))}
             </tbody>

@@ -6,6 +6,7 @@ import { readSite, siteCheck, crewLabel, sitesLine, siteDays } from "../lib/even
 import { readInfo, patchPart, publicView, cardRows } from "../lib/eventPublicCore.ts";
 import { readCall, readPayment, needsClient, fundTotals, canPay, fundStatement, payLabel, reconciliation, statementCsv } from "../lib/eventFundsCore.ts";
 import { readItem, itemShow, readDecision, readDates, keyDates, clientFund, readAccess } from "../lib/eventClientCore.ts";
+import { stagePaid, dueByBuild, feeWarning } from "../lib/eventFeeWarnCore.ts";
 import { cleanTime, cleanRows, cleanChannels, cleanSiteContacts, nowAndNext, typeParts, cleanLineup, cleanCues, cleanArtwork, actRows, typeChase, cleanIssue, issueWhen, issueCounts, breakDue, hoursCheck, workedMinutes, weekOf, hm } from "../lib/eventOnDayCore.ts";
 import { cleanSections, starterSections, sectionChip, proposalGaps, sectionHasContent, cleanBeat, trackingSummary, timeSpent, acceptPayments } from "../lib/eventProposalCore.ts";
 
@@ -160,6 +161,12 @@ export default () => run("events", async ({ db, users, login, check, results }) 
   const kd = keyDates({ build: "2027-06-07T12:00:00Z", liveStart: "2027-06-11T12:00:00Z", derig: null }, [{ label: "Final site plan", date: "2027-03-01", time: null }, { label: "Gates open", date: "2027-06-11", time: "11:00" }], [{ what: "SAG meeting 1", dateKind: "on", date: "2027-02-09T12:00:00Z" }, { what: "Premises licence", dateKind: "by", date: "2027-01-01" }]);
   ok(kd.map(k => k.label).join("|") === "SAG meeting 1|Final site plan|Build starts|Gates open|Event opens" && kd[0].when === "Tue 9 Feb" && kd[3].when === "Fri 11 Jun, 11:00", "key dates: SAG meetings, the team's own and the build and opening, by date, like the mock-up");
   ok(JSON.stringify(clientFund({ received: 10, paidOut: 4, held: 6 })) === '{"paidIn":10,"spent":4,"balance":6}' && "error" in readAccess({ name: "x", email: "nope" }) && readAccess({ name: "Pat", email: " Pat@Venue.Test ", kind: "venue_planner" }).email === "pat@venue.test", "the client's fund in their words; people let in by email are checked");
+  // Stage 4.3: fee still due at the build
+  const fws = [{ amount: 1000, dueDate: "2027-05-01", paidAt: "2027-04-30" }, { amount: 2000, dueDate: "2027-06-01", paidAt: null, invoice: { status: "sent", paidAt: null } }, { amount: 500, dueDate: null, paidAt: null }, { amount: 800, dueDate: "2027-06-20", paidAt: null }, { amount: 300, dueDate: "2027-05-10", paidAt: null, invoice: { status: "paid" } }, { amount: 50, dueDate: "2027-05-10", paidAt: null, invoice: { status: "paid", voidedAt: "2027-05-11" } }];
+  ok(stagePaid(fws[0]) && !stagePaid(fws[1]) && stagePaid(fws[4]) && !stagePaid(fws[5]) && dueByBuild(fws, "2027-06-07").map(x => x.amount).join(",") === "2000,500,50", "paid by hand or on a paid invoice counts; a voided invoice doesn't; due after the build isn't counted");
+  const fwE = { status: "confirmed", build: "2027-06-07T12:00:00Z", end: "2027-06-15T12:00:00Z" };
+  ok(feeWarning(fwE, fws, "2027-05-20") === null && feeWarning(fwE, fws, "2027-05-25").stage === "soon" && feeWarning(fwE, fws, "2027-05-25").send === null && feeWarning(fwE, fws, "2027-05-31").send === "week" && feeWarning(fwE, fws, "2027-06-07").send === "build" && feeWarning(fwE, fws, "2027-06-16") === null, "shown from two weeks before the build until it's over; sent a week before and on the build day");
+  ok(feeWarning(fwE, fws, "2027-06-01").amount === 2550 && feeWarning(fwE, fws, "2027-06-01").text === "£2,550.00 of the event management fee is still to be paid before the build on Mon 7 Jun" && feeWarning({ ...fwE, status: "cancelled" }, fws, "2027-06-01") === null && feeWarning(fwE, [fws[0]], "2027-06-01") === null, "the warning says how much and when; none for cancelled or fully paid events");
   ok("error" in cleanSections([{ kind: "nope" }]) && "error" in cleanSections("x") && cleanSections([{ kind: "prices", options: [{ name: "Good", price: "-5", items: ["a", ""] }] }]).sections[0].options[0].price === null && cleanSections([{ kind: "prices", options: [{ name: "Good", price: "-5", items: ["a", ""] }] }]).sections[0].options[0].items.length === 1, "sections are checked: real kinds only, no negative prices, empty lines dropped");
   ok(proposalGaps(st0).includes("Price every option") && proposalGaps(st0).includes("Write the concept") && proposalGaps(st0.map(x => ({ ...x, status: "done", body: x.kind === "concept" ? "A warm evening" : x.body, options: x.options.map(o => ({ ...o, price: 1000 })) }))).length === 0, "Before it goes lists what's missing, and nothing once it's ready");
   ok(bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 0 }).label === "To book" && bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 1 }).label === "Quote in" && bookingStatus({ status: "to_book", purchaseOrderId: 5, quotes: 2 }).label === "Booked" && bookingStatus({ status: "cancelled", purchaseOrderId: 5, quotes: 0 }).label === "Cancelled", "bookings read like the mock-up: to book, quote in, booked");
@@ -1020,6 +1027,24 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await db.production.update({ where: { id: rec.productionId }, data: { bdClientId: cvOldBd } });
     await db.user.update({ where: { id: cvU.id }, data: { clientId: cvOld.clientId } });
     await db.client.delete({ where: { id: cvCo.id } });
+    // 4.3: fee still due at the build (the event moved to build in 3 days for this check)
+    const fwOld = await db.production.findUnique({ where: { id: rec.productionId }, select: { startDate: true, endDate: true } });
+    const fwD = n => new Date(Date.now() + n * 864e5);
+    await db.production.update({ where: { id: rec.productionId }, data: { startDate: fwD(3), endDate: fwD(9) } });
+    const fwS = await db.feeStage.create({ data: { productionId: rec.productionId, kind: "event", label: "Test fee before build", amount: 999, dueDate: fwD(1) } });
+    let fw = await (await a(`/api/event-records/${ev.id}/fee`)).json();
+    ok(fw.warning?.stage === "week" && fw.warning.amount >= 999 && fw.warning.text.includes("still to be paid before the build"), "the Fee box warns a fee payment is still due before the build");
+    const fwL = await (await a(`/api/event-records`)).json();
+    const fwRow = (fwL.events ?? []).find(x => x.id === ev.id);
+    ok(fwRow?.feeDue?.stage === "week", "the events list flags it");
+    const fwC = await (await f2(`/api/event-records`)).json();
+    ok((fwC.events ?? []).every(x => !x.feeDue), "crew don't see fee warnings");
+    const fwBefore = fw.warning.amount;
+    await db.feeStage.update({ where: { id: fwS.id }, data: { paidAt: new Date() } });
+    fw = await (await a(`/api/event-records/${ev.id}/fee`)).json();
+    ok(fwBefore === 999 ? fw.warning === null : fw.warning?.amount === fwBefore - 999, "paid, it comes off the warning");
+    await db.feeStage.delete({ where: { id: fwS.id } });
+    await db.production.update({ where: { id: rec.productionId }, data: fwOld });
     ph = await (await f2(`/api/crew-app/events/${ev.id}`)).json();
     ok(ph.myIssues[0].status === "action" && ph.myIssues[0].action === "Stewards sent", "…and the reporter sees it on their phone");
     il = await (await a(`/api/event-records/${ev.id}/issues`, { method: "POST", body: JSON.stringify({ text: "Bin full, food court" }) })).json();

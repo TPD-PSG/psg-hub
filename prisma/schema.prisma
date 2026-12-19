@@ -10303,6 +10303,7 @@ model EventRecord {
   clientAccess  EventClientAccess[]
   clientItems   EventClientItem[]
   clientMsgs    EventClientMessage[]
+  feeWarnings   EventFeeWarning[] // stage 4.3
   radioChannels String?
   siteContacts  String?
   // Stage 3.1b, by event type: line-up (artists, speakers, presenters), cue sheet with script, stand artwork
@@ -10574,6 +10575,19 @@ model EventClientMessage {
   createdAt     DateTime    @default(now())
 
   @@index([eventRecordId])
+}
+
+// Events stage 4.3 (19 Dec 2026): a warning to the events lead and Finance when an event management fee payment is
+// still unpaid at the build (Toby: a warning only, never a block). Sent once a week before the build, once on the day.
+model EventFeeWarning {
+  id            Int         @id @default(autoincrement())
+  eventRecordId Int
+  eventRecord   EventRecord @relation(fields: [eventRecordId], references: [id], onDelete: Cascade)
+  kind          String // week | build
+  amount        Float
+  sentAt        DateTime    @default(now())
+
+  @@unique([eventRecordId, kind])
 }
 
 model EventRunSheet {

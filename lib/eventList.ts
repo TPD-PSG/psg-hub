@@ -3,12 +3,15 @@ import { prisma } from "@/lib/prisma";
 import { eventWhere, type EventViewer } from "@/lib/events";
 import { WON_STATUSES } from "@/lib/eventsCore";
 import { eventsTargets } from "@/lib/eventSettings";
+import { feeWarning } from "@/lib/eventFeeWarnCore";
+import { londonToday } from "@/lib/today";
 
 export async function loadEventList(v: EventViewer, year: number) {
   const rows = await prisma.eventRecord.findMany({
     where: { ...(await eventWhere(v)), production: { ...((await eventWhere(v)).production ?? {}), archived: false } },
-    include: { production: { select: { id: true, name: true, color: true, venue: true, startDate: true, endDate: true, venueRef: { select: { name: true, city: true } }, bdClient: { select: { name: true } } } } },
+    include: { production: { select: { id: true, name: true, color: true, venue: true, startDate: true, endDate: true, venueRef: { select: { name: true, city: true } }, bdClient: { select: { name: true } }, feeStages: { where: { kind: "event" }, select: { amount: true, dueDate: true, paidAt: true, invoice: { select: { status: true, voidedAt: true, paidAt: true } } } } } } },
   });
+  const today = londonToday();
   const when = (e: (typeof rows)[number]) => e.liveStart ?? e.production.startDate ?? null;
   const events = rows
     .map(e => ({
@@ -17,6 +20,8 @@ export async function loadEventList(v: EventViewer, year: number) {
       bookedVia: e.bookedVia, client: e.production.bdClient?.name ?? null,
       build: e.production.startDate, liveStart: e.liveStart, liveEnd: e.liveEnd, derig: e.production.endDate,
       value: e.value, pmManaged: e.pmManaged, productionId: e.productionId,
+      // Stage 4.3: event management fee still due at the build (not for crew)
+      feeDue: v.eventsRole === "crew" ? null : (w => (w ? { stage: w.stage, amount: w.amount, text: w.text } : null))(feeWarning({ status: e.status, build: e.production.startDate, end: e.production.endDate ?? e.liveEnd }, e.production.feeStages, today)),
     }))
     // Soonest first; events with no dates yet at the end
     .sort((a, b) => (when(rows.find(r => r.id === a.id)!)?.getTime() ?? Infinity) - (when(rows.find(r => r.id === b.id)!)?.getTime() ?? Infinity));

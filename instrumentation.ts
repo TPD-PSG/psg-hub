@@ -68,6 +68,10 @@ export async function register() {
     .catch(e => console.error("[event weather]", e instanceof Error ? e.message : e));
   setTimeout(eventWeather, 175e3);
   setInterval(eventWeather, 3 * 3600e3);
+  // Events 4.3: event management fees still unpaid a week before the build, and at it (once each)
+  const eventFees = () => import("./lib/eventFeeWarn").then(m => m.runEventFeeWarnings()).catch(e => console.error("[event fee warnings]", e));
+  setTimeout(eventFees, 185e3);
+  setInterval(eventFees, 6 * 3600e3);
   // Apps development stage 4 (15 Dec 2026): once an hour, post Hub notices whose start date has come to Teams (once each)
   const hubNotices = () => import("./lib/devApps").then(m => m.postDueNotices())
     .then(n => { if (n) console.log(`[hub notices] posted ${n} to Teams`); })

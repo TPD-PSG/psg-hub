@@ -10,6 +10,7 @@ import { parseStages } from "@/lib/feeStages";
 import { weeklyFeePayments, FEE_TYPES } from "@/lib/eventsCore";
 import { toDate } from "@/lib/parse";
 import { parsePerms } from "@/lib/permissions";
+import { eventFeeWarning } from "@/lib/eventFeeWarn";
 
 const live = (i: { status: string; voidedAt: Date | null } | null) => !!i && i.status !== "void" && !i.voidedAt;
 const INV = { select: { id: true, number: true, status: true, voidedAt: true, sentAt: true, paidAt: true } } as const;
@@ -42,7 +43,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   if ("error" in got) return got.error;
   if (got.v.eventsRole === "crew") return NextResponse.json({ error: "The fee isn't open to crew" }, { status: 403 });
   const r = got.v.eventsRole;
-  return NextResponse.json(await read(got.event.id, r === "lead" || r === "director" || (r === "finance" && !parsePerms(got.v.permissions).financeViewOnly)));
+  return NextResponse.json({ ...(await read(got.event.id, r === "lead" || r === "director" || (r === "finance" && !parsePerms(got.v.permissions).financeViewOnly))), warning: await eventFeeWarning(got.event.id) });
 }
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -116,5 +117,5 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       else await tx.feeStage.create({ data: { ...row, productionId: pid, kind: "event" } });
     }
   });
-  return NextResponse.json(await read(e.id, true));
+  return NextResponse.json({ ...(await read(e.id, true)), warning: await eventFeeWarning(e.id) });
 }

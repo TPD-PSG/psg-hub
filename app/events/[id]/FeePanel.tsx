@@ -15,6 +15,7 @@ type Fee = {
   feeType: FeeType | null; fee: number | null; feeWeekly: number | null; feeEvery: number | null; feeInAdvance: boolean; feeFrom: string | null; feeTo: string | null;
   canEdit: boolean; buildStart: string | null; derigEnd: string | null; stages: Payment[];
   pm: { fee: number | null; paid: number; toInvoice: number; payments: number } | null;
+  warning?: { stage: "soon" | "week" | "build"; amount: number; text: string } | null; // stage 4.3
 };
 
 const day = (v: string | null | undefined) => (v ? v.slice(0, 10) : "");
@@ -46,6 +47,7 @@ export default function FeePanel({ eventId }: { eventId: number }) {
     <>
       <Panel title="Fee invoices">
         <p className="text-sm m-0 mb-2 font-semibold">{head}</p>
+        {fee.warning && <p role="status" className="text-sm m-0 mb-2 p-2" style={{ border: `1px solid var(--nl-${fee.warning.stage === "soon" ? "warn" : "bad"})`, color: `var(--nl-${fee.warning.stage === "soon" ? "warn" : "bad"})` }}>{`${fee.warning.text}.`}<span className="block text-xs mt-1" style={{ color: "var(--nl-text-muted)" }}>A warning only. The events lead and Finance are told a week before the build and on the day.</span></p>}
         {n > 0 ? (
           <table className="w-full text-sm" style={{ borderCollapse: "collapse" }}>
             <thead><tr className="nl-caps text-left"><th className="py-1 font-normal">Payment</th><th className="py-1 font-normal">Due</th><th className="py-1 font-normal">Status</th></tr></thead>

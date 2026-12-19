@@ -1,5 +1,14 @@
 [
   {
+    "key": "events-fee-due-at-build",
+    "shippedAt": "2026-12-19",
+    "area": "productions",
+    "access": "module:events",
+    "link": "/events",
+    "title": "Events: fee still due at the build",
+    "summary": "If an event management fee payment due by the build is still unpaid, the event's Fee invoices box shows how much is outstanding from two weeks before the build until the event ends, and the events list shows a Fee due flag. The events lead and Finance are told once a week before the build and again on the build day. It's a warning only: nothing is blocked."
+  },
+  {
     "key": "events-client-view",
     "shippedAt": "2026-12-19",
     "area": "productions",

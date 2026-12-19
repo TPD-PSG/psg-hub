@@ -1,5 +1,14 @@
 [
   {
+    "key": "events-public-info",
+    "shippedAt": "2026-12-19",
+    "area": "productions",
+    "access": "module:events",
+    "link": "/events",
+    "title": "Events: a public info page for each event",
+    "summary": "Run sheets and on the day now has Public info: opening times, the site map (from the event's documents), getting there and parking, and FAQs and accessibility, each saved as a draft until you publish it. Switch the page on to get a link for the client's website and socials, and post last-minute updates (weather, lost property, car parks) that show at the top straight away. Only published parts show, and switching the page off takes it down. It stands in until Fieldguide is live."
+  },
+  {
     "key": "events-dates-sites",
     "shippedAt": "2026-12-19",
     "area": "productions",

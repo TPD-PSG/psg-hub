@@ -3,6 +3,7 @@ import { eventsRoleOf, visibleGroups, sectionOn, hiddenProdSections, eventNumber
 import { BASE } from "./lib.mjs";
 import { readDaily, forecastLabel, windCheck, weatherRows, isStale, readSaved } from "../lib/eventWeatherCore.ts";
 import { readSite, siteCheck, crewLabel, sitesLine, siteDays } from "../lib/eventSitesCore.ts";
+import { readInfo, patchPart, publicView, cardRows } from "../lib/eventPublicCore.ts";
 import { cleanTime, cleanRows, cleanChannels, cleanSiteContacts, nowAndNext, typeParts, cleanLineup, cleanCues, cleanArtwork, actRows, typeChase, cleanIssue, issueWhen, issueCounts, breakDue, hoursCheck, workedMinutes, weekOf, hm } from "../lib/eventOnDayCore.ts";
 import { cleanSections, starterSections, sectionChip, proposalGaps, sectionHasContent, cleanBeat, trackingSummary, timeSpent, acceptPayments } from "../lib/eventProposalCore.ts";
 
@@ -128,6 +129,14 @@ export default () => run("events", async ({ db, users, login, check, results }) 
   ok(crewLabel(12, null) === "12" && crewLabel(10, 12) === "10 of 12", "crew booked, against crew needed");
   ok(sitesLine([{ day: "2027-07-03", status: "confirmed" }, { day: "2027-07-24", status: "pencilled" }, { day: "2027-08-01", status: "cancelled" }]) === "2 dates · Jul 2027" && sitesLine([{ day: "2027-06-30", status: "confirmed" }, { day: "2027-07-03", status: "confirmed" }]) === "2 dates · Jun–Jul 2027" && sitesLine([]) === null, "the dates line reads like the mock-up's 4 dates · Jul 2027");
   ok(JSON.stringify(siteDays([{ day: "2027-07-10", site: "B", status: "confirmed" }, { day: "2027-07-03", site: "A", status: "pencilled" }, { day: "2027-07-17", site: "C", status: "cancelled" }])) === '[{"day":"2027-07-03","phase":"A"},{"day":"2027-07-10","phase":"B"}]', "a roadshow's run sheet days are its dates, named by site");
+  // Stage 3.7: public info
+  const pi0 = readInfo(null);
+  ok(pi0.live === false && pi0.opening.status === "draft" && pi0.updates.length === 0 && readInfo({ faqs: { items: [{ q: "Q", a: "" }, { q: "Dogs?", a: "Guide dogs only" }] } }).faqs.items.length === 1, "public info starts off and in draft; half-written questions drop");
+  ok("error" in patchPart(pi0, { part: "opening", status: "published" }, []) && "error" in patchPart(pi0, { part: "map", docId: 5 }, [1]) && "error" in patchPart(pi0, { part: "nope" }, []), "nothing is published empty, and the site map must be one of the event's documents");
+  const pi1 = patchPart(patchPart(pi0, { part: "opening", text: "Fri–Sun, 11:00–22:00", status: "published" }, []).info, { part: "travel", text: "Park and ride from the station" }, []).info;
+  const pv = publicView({ ...pi1, updates: [{ id: "a", at: "2027-06-11T09:00:00Z", text: "old" }, { id: "b", at: "2027-06-12T09:00:00Z", text: "new" }] });
+  ok(pv.opening === "Fri–Sun, 11:00–22:00" && pv.travel === null && pv.updates[0].text === "new", "the public see published parts only, newest update first");
+  ok(cardRows(pi1, null).map(r => `${r.title}: ${r.detail} (${r.status})`).join("|") === "Opening times: Fri–Sun, 11:00–22:00 (Published)|Site map: Not picked (Draft)|Getting there and parking: Park and ride from the station (Draft)|FAQs and accessibility: 0 questions (Draft)", "the card reads like the mock-up");
   ok("error" in cleanSections([{ kind: "nope" }]) && "error" in cleanSections("x") && cleanSections([{ kind: "prices", options: [{ name: "Good", price: "-5", items: ["a", ""] }] }]).sections[0].options[0].price === null && cleanSections([{ kind: "prices", options: [{ name: "Good", price: "-5", items: ["a", ""] }] }]).sections[0].options[0].items.length === 1, "sections are checked: real kinds only, no negative prices, empty lines dropped");
   ok(proposalGaps(st0).includes("Price every option") && proposalGaps(st0).includes("Write the concept") && proposalGaps(st0.map(x => ({ ...x, status: "done", body: x.kind === "concept" ? "A warm evening" : x.body, options: x.options.map(o => ({ ...o, price: 1000 })) }))).length === 0, "Before it goes lists what's missing, and nothing once it's ready");
   ok(bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 0 }).label === "To book" && bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 1 }).label === "Quote in" && bookingStatus({ status: "to_book", purchaseOrderId: 5, quotes: 2 }).label === "Booked" && bookingStatus({ status: "cancelled", purchaseOrderId: 5, quotes: 0 }).label === "Cancelled", "bookings read like the mock-up: to book, quote in, booked");
@@ -442,6 +451,33 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     for (const x of sts.sites) await check("member", "a date is taken off", m2(`/api/event-records/${ev.id}/sites/${x.id}`, { method: "DELETE" }), 200);
     ok((await db.eventLicence.findFirst({ where: { what: "Test site TEN" } }))?.siteId === null, "its licences stay on Safety and licensing, unmarked");
     await db.eventLicence.deleteMany({ where: { eventRecordId: ev.id, what: "Test site TEN" } });
+    // 3.7: public info
+    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+    const mapDoc = await db.productionDocument.create({ data: { productionId: rec.productionId, name: "Test site map v3.png", mime: "image/png", data: png, folder: "Site plans" } });
+    let pinfo = await (await m2(`/api/event-records/${ev.id}/public`)).json();
+    ok(pinfo.canEdit && pinfo.info.live === false && pinfo.code === null && pinfo.docs.some(x => x.id === mapDoc.id), "public info: off at first; the event's images and PDFs can be the site map");
+    await check("member", "nothing published empty", m2(`/api/event-records/${ev.id}/public`, { method: "PUT", body: JSON.stringify({ part: "travel", status: "published" }) }), 400);
+    await m2(`/api/event-records/${ev.id}/public`, { method: "PUT", body: JSON.stringify({ part: "opening", text: "Fri–Sun, 11:00–22:00", status: "published" }) });
+    await m2(`/api/event-records/${ev.id}/public`, { method: "PUT", body: JSON.stringify({ part: "map", docId: mapDoc.id, status: "published" }) });
+    await m2(`/api/event-records/${ev.id}/public`, { method: "PUT", body: JSON.stringify({ part: "travel", text: "Secret draft parking note", status: "draft" }) });
+    pinfo = await (await m2(`/api/event-records/${ev.id}/public`, { method: "PUT", body: JSON.stringify({ live: true }) })).json();
+    ok(pinfo.info.live && pinfo.code?.length >= 12 && pinfo.link === `/event-info/${pinfo.code}` && pinfo.rows[1].detail === "Test site map v3.png", "switching the pubPage on makes its link");
+    pinfo = await (await m2(`/api/event-records/${ev.id}/public`, { method: "POST", body: JSON.stringify({ text: "Test: car park B is full" }) })).json();
+    ok(pinfo.info.updates[0]?.text === "Test: car park B is full", "a last-minute update is posted");
+    let pubPage = await fetch(`${BASE}/event-info/${pinfo.code}`, { redirect: "manual" });
+    let pubHtml = await pubPage.text();
+    ok(pubPage.status === 200 && pubHtml.includes("Fri–Sun, 11:00–22:00") && pubHtml.includes("Test: car park B is full") && !pubHtml.includes("Secret draft parking note") && pubHtml.includes(`/api/event-info/${pinfo.code}/map`), "the public pubPage shows without a login: published parts and updates, never drafts");
+    const mapRes = await fetch(`${BASE}/api/event-info/${pinfo.code}/map`);
+    ok(mapRes.status === 200 && mapRes.headers.get("content-type")?.startsWith("image/png"), "the published site map is served on the public pubPage");
+    await check("member", "an update is taken off", m2(`/api/event-records/${ev.id}/public?update=${pinfo.info.updates[0].id}`, { method: "DELETE" }), 200);
+    const oldCode = pinfo.code;
+    pinfo = await (await m2(`/api/event-records/${ev.id}/public`, { method: "PUT", body: JSON.stringify({ newLink: true }) })).json();
+    ok(pinfo.code !== oldCode && (await fetch(`${BASE}/event-info/${oldCode}`, { redirect: "manual" })).status === 404, "a new link stops the old one working");
+    await m2(`/api/event-records/${ev.id}/public`, { method: "PUT", body: JSON.stringify({ live: false }) });
+    ok((await fetch(`${BASE}/event-info/${pinfo.code}`, { redirect: "manual" })).status === 404 && (await fetch(`${BASE}/api/event-info/${pinfo.code}/map`)).status === 404, "switched off, the pubPage and its map are gone");
+    ok((await fetch(`${BASE}/event-info/not-a-real-code-at-all`, { redirect: "manual" })).status === 404, "a made-up link finds nothing");
+    await db.eventRecord.update({ where: { id: ev.id }, data: { publicInfo: null, publicCode: null } });
+    await db.productionDocument.delete({ where: { id: mapDoc.id } });
     r = await m2(`/api/event-records/${ev.id}/safety`, { method: "PUT", body: JSON.stringify({ emp: saf.emp.map(p => (p.key === "fire" ? { ...p, status: "draft" } : p)).concat([{ title: "Test drone plan", status: "to_write" }]), numbers: { capacity: 5000, medical: 6, security: 24, stewards: 40 } }) });
     saf = await r.json();
     ok(r.status === 200 && saf.emp.find(p => p.key === "fire")?.status === "draft" && saf.emp.some(p => p.title === "Test drone plan") && saf.numbers.security === 24 && saf.emp.find(p => p.key === "numbers")?.show.label === "Numbers set", "save the EMP's parts and the numbers");
@@ -846,6 +882,7 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await check("freelancer", "crew: not everyone's hours", f2(`/api/event-records/${ev.id}/hours`), 403);
     await check("freelancer", "crew: not the weather panel", f2(`/api/event-records/${ev.id}/weather`), 403);
     await check("freelancer", "crew: not the dates list", f2(`/api/event-records/${ev.id}/sites`), 403);
+    await check("freelancer", "crew: can't change the public page", f2(`/api/event-records/${ev.id}/public`, { method: "PUT", body: JSON.stringify({ live: true }) }), 403);
     await check("admin", "an issue logged by mistake is removed", a(`/api/event-records/${ev.id}/issues/${rep1.id}`, { method: "DELETE" }), 200);
     if (!adminOnTeam) await db.productionTeam.deleteMany({ where: { productionId: rec.productionId, userId: admin.id } });
     await db.crewPlanPick.update({ where: { id: phonePick.id }, data: { status: "released" } });

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireEvent } from "@/lib/events";
 import { readLicence } from "@/lib/eventsCore";
 import { canEditSafety, safetyJson } from "@/lib/eventSafety";
+import { siteOnEvent } from "@/lib/eventSites";
 
 async function load(id: string, lid: string) {
   const got = await requireEvent(id);
@@ -18,9 +19,12 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id, lid } = await params;
   const got = await load(id, lid);
   if ("error" in got) return got.error;
-  const f = readLicence(((await req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>, false);
+  const body = ((await req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
+  const f = readLicence(body, false);
   if ("error" in f) return NextResponse.json({ error: f.error }, { status: 400 });
-  await prisma.eventLicence.update({ where: { id: got.lic.id }, data: f });
+  const siteId = body.siteId === undefined ? undefined : await siteOnEvent(body.siteId, got.event.id);
+  if (siteId === false) return NextResponse.json({ error: "That date isn't on this event" }, { status: 400 });
+  await prisma.eventLicence.update({ where: { id: got.lic.id }, data: { ...f, ...(siteId !== undefined ? { siteId } : {}) } });
   return NextResponse.json({ ...(await safetyJson(got.event.id, got.event.productionId)), canEdit: true });
 }
 

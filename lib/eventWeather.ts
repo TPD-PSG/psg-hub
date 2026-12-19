@@ -8,7 +8,7 @@ import { notify } from "@/lib/clientPortal";
 import { londonToday } from "@/lib/today";
 import { outsideLookups, whereAre } from "@/lib/geo";
 import { cleanPostcode } from "@/lib/geoCore";
-import { eventDays } from "@/lib/eventsCore";
+import { eventDayList } from "@/lib/eventSites";
 import { isStale, readDaily, readSaved, weatherRows, type Saved } from "@/lib/eventWeatherCore";
 
 const URL_DAILY = "https://data.hub.api.metoffice.gov.uk/sitespecific/v0/point/daily";
@@ -64,8 +64,7 @@ async function refresh(e: Ev, force = false): Promise<Saved | null> {
   }
 }
 
-function shape(e: Ev, saved: Saved | null, place: Awaited<ReturnType<typeof placeOf>>, wind: Awaited<ReturnType<typeof lowestWind>>) {
-  const days = eventDays(e.production.startDate, e.liveStart, e.liveEnd, e.production.endDate);
+function shape(e: Ev, days: { day: string; phase: string }[], saved: Saved | null, place: Awaited<ReturnType<typeof placeOf>>, wind: Awaited<ReturnType<typeof lowestWind>>) {
   const rows = weatherRows(saved?.days ?? [], days, wind?.mph ?? null);
   const first = days[0]?.day ?? null;
   const lastForecast = saved?.days.length ? saved.days[saved.days.length - 1].date : null;
@@ -84,7 +83,7 @@ export async function weatherJson(eventId: number, opts: { refresh?: boolean; fo
   const e = await loadEvent(eventId);
   if (!e) return null;
   const saved = opts.refresh ? await refresh(e, opts.force) : readSaved(e.weather);
-  return shape(e, saved, await placeOf(e), await lowestWind(eventId));
+  return shape(e, await eventDayList(e), saved, await placeOf(e), await lowestWind(eventId));
 }
 
 /** Every 3 hours: events with a day in the next week; refresh, then tell the events team of days over the limit (once each). */
@@ -100,7 +99,7 @@ export async function runWeatherCheck() {
     const saved = await refresh(e);
     if (!saved) continue;
     const wind = await lowestWind(e.id);
-    const over = shape(e, saved, null, wind).rows.filter(r => r.check.tone === "bad" && r.day >= today && !saved.alerted.includes(r.day));
+    const over = shape(e, await eventDayList(e), saved, null, wind).rows.filter(r => r.check.tone === "bad" && r.day >= today && !saved.alerted.includes(r.day));
     if (!over.length) continue;
     const team = [...new Set([...(e.eventsLeadId ? [e.eventsLeadId] : []), ...e.production.team.filter(t => !["crew", "freelancer", "client", "designer"].includes(t.user.role)).map(t => t.userId)])];
     const days = over.map(r => `${new Date(`${r.day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })} gusts ${r.gusts}`).join(", ");

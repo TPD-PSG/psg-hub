@@ -30,6 +30,12 @@ export default function EventsView({ initial, canCreate }: { initial: ListData; 
   const [fromWon, setFromWon] = useState(false);
   const [won, setWon] = useState<WonPick | null>(null);
   const [copying, setCopying] = useState(false);
+  const [copyFrom, setCopyFrom] = useState("");
+  // Stage 3.6: "Copy this event" on an event's Dates and sites opens the copy box with it picked
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("copy");
+    if (canCreate && id && /^\d+$/.test(id)) queueMicrotask(() => { setCopyFrom(id); setCopying(true); });
+  }, [canCreate]);
   const { year, events, figures, months } = initial;
   const shown = events.filter(e => filter === "all" || typeGroup(e.eventType) === filter);
 
@@ -122,7 +128,7 @@ export default function EventsView({ initial, canCreate }: { initial: ListData; 
       {adding && <NewEvent onClose={() => setAdding(false)} onMade={id => router.push(`/events/${id}`)} />}
       {fromWon && <PickWon onClose={() => setFromWon(false)} onPick={w => { setFromWon(false); setWon(w); }} />}
       {won && <NewEvent from={won} onClose={() => setWon(null)} onMade={id => router.push(`/events/${id}`)} />}
-      {copying && <CopyEvent year={year} onClose={() => setCopying(false)} onMade={id => router.push(`/events/${id}`)} />}
+      {copying && <CopyEvent year={year} start={copyFrom} onClose={() => setCopying(false)} onMade={id => router.push(`/events/${id}`)} />}
     </div>
   );
 }
@@ -174,9 +180,9 @@ function PickWon({ onClose, onPick }: { onClose: () => void; onPick: (w: WonPick
 }
 
 /** Events stage 1.4: Copy an event to new dates (mock-up). */
-function CopyEvent({ year, onClose, onMade }: { year: number; onClose: () => void; onMade: (id: number) => void }) {
+function CopyEvent({ year, start = "", onClose, onMade }: { year: number; start?: string; onClose: () => void; onMade: (id: number) => void }) {
   const [events, setEvents] = useState<ListEvent[] | null>(null);
-  const [from, setFrom] = useState("");
+  const [from, setFrom] = useState(start);
   const [f, setF] = useState({ name: "", buildStart: "", liveStart: "", liveEnd: "", derigEnd: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);

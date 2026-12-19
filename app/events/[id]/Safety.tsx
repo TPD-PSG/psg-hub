@@ -16,7 +16,7 @@ import SignoffPack from "./SignoffPack";
 
 type Tone = "good" | "warn" | "bad" | null;
 type Emp = { key: string; title: string; status: EmpStatus; note: string; show: { label: string; tone: Tone; auto: boolean } };
-type Licence = { id: number; what: string; dateKind: string; date: string | null; status: string; reference: string | null; notes: string | null; when: string; show: { label: string; tone: Tone } };
+type Licence = { id: number; what: string; dateKind: string; date: string | null; status: string; reference: string | null; notes: string | null; when: string; show: { label: string; tone: Tone }; site?: string | null };
 type Data = {
   emp: Emp[]; numbers: SafetyNumbers; licences: Licence[]; incidents: number; wind: { mph: number; supplier: string } | null;
   certificates: { supplierId: number; supplier: string; kinds: string[]; status: { label: string; tone: Tone } }[];
@@ -78,7 +78,7 @@ export default function SafetyPanel({ eventId, tabProps, canEditHs }: { eventId:
             <thead><tr className="nl-caps text-left">{["What", "Date", "Status"].map(h => <th key={h} className="py-1 pr-2 font-normal">{h}</th>)}</tr></thead>
             <tbody>{d.licences.map(l => (
               <tr key={l.id} style={line}>
-                <td className="py-2 pr-2">{d.canEdit ? <button type="button" className="nl-focus text-left" style={{ background: "none", border: 0, padding: 0, color: "var(--nl-text)", cursor: "pointer", fontWeight: 600 }} onClick={() => setModal(l.id)}>{l.what}</button> : l.what}{l.reference && <div className="text-xs" style={muted}>{l.reference}</div>}</td>
+                <td className="py-2 pr-2">{d.canEdit ? <button type="button" className="nl-focus text-left" style={{ background: "none", border: 0, padding: 0, color: "var(--nl-text)", cursor: "pointer", fontWeight: 600 }} onClick={() => setModal(l.id)}>{l.what}</button> : l.what}{(l.site || l.reference) && <div className="text-xs" style={muted}>{[l.site, l.reference].filter(Boolean).join(" · ")}</div>}</td>
                 <td className="py-2 pr-2 whitespace-nowrap">{l.when}</td>
                 <td className="py-2"><Chip tone={tone(l.show.tone)}>{l.show.label}</Chip></td>
               </tr>

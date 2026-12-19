@@ -10295,6 +10295,7 @@ model EventRecord {
   // Stage 3.1 (on the day): run sheets per day; radio channels [{ ch, label }]; site contacts [{ contactId, radio }]
   runSheets     EventRunSheet[]
   issues        EventIssue[]
+  sites         EventSite[] // stage 3.6: dates and sites for roadshows and series
   radioChannels String?
   siteContacts  String?
   // Stage 3.1b, by event type: line-up (artists, speakers, presenters), cue sheet with script, stand artwork
@@ -10425,6 +10426,24 @@ model EventHoursAlert {
   sentAt  DateTime @default(now())
 
   @@unique([clockId, kind])
+}
+
+// Events stage 3.6 (19 Dec 2026, mock-up "Dates and sites"): the dates and sites of a roadshow or series, like tour
+// stops on a production. Each date has its own licences (EventLicence.siteId), crew and run sheet (by its day).
+model EventSite {
+  id            Int         @id @default(autoincrement())
+  eventRecordId Int
+  eventRecord   EventRecord @relation(fields: [eventRecordId], references: [id], onDelete: Cascade)
+  day           String // YYYY-MM-DD
+  site          String
+  postcode      String?
+  status        String      @default("pencilled") // pencilled | confirmed | cancelled
+  crewNeeded    Int?
+  notes         String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([eventRecordId, day])
 }
 
 model EventRunSheet {
@@ -10608,6 +10627,7 @@ model EventLicence {
   dateKind      String      @default("by")
   date          DateTime?
   status        String      @default("to_apply") // to_apply | draft | applied | booked | granted | refused | done
+  siteId        Int? // stage 3.6: for one date and site of a roadshow (an EventSite; no relation)
   reference     String?
   notes         String?
   sortOrder     Int         @default(0)

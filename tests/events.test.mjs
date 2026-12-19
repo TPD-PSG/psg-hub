@@ -2,6 +2,7 @@ import { run } from "./lib.mjs";
 import { eventsRoleOf, visibleGroups, sectionOn, hiddenProdSections, eventNumber, datesLine, shortDates, eventDays, cleanTeamRoles, teamRowStatus, splitEventFee, weeklyFeePayments, checklistDue, checklistStatus, checklistOwner, cleanTemplateItems, roleSees, cleanRules, certSummary, bookingStatus, cleanPower, cleanPasses, passTotal, supplierSchedule, planHeadcount, empTemplate, cleanEmp, empLabel, cleanNumbers, licenceWhen, readLicence, cleanCancellation, cancellationRows, feeSummary, cleanInsurance, insuranceRows, isEventsEnquiry, cleanEnquiry, enquiryStatus, holdEnds } from "../lib/eventsCore.ts";
 import { BASE } from "./lib.mjs";
 import { readDaily, forecastLabel, windCheck, weatherRows, isStale, readSaved } from "../lib/eventWeatherCore.ts";
+import { readSite, siteCheck, crewLabel, sitesLine, siteDays } from "../lib/eventSitesCore.ts";
 import { cleanTime, cleanRows, cleanChannels, cleanSiteContacts, nowAndNext, typeParts, cleanLineup, cleanCues, cleanArtwork, actRows, typeChase, cleanIssue, issueWhen, issueCounts, breakDue, hoursCheck, workedMinutes, weekOf, hm } from "../lib/eventOnDayCore.ts";
 import { cleanSections, starterSections, sectionChip, proposalGaps, sectionHasContent, cleanBeat, trackingSummary, timeSpent, acceptPayments } from "../lib/eventProposalCore.ts";
 
@@ -121,6 +122,12 @@ export default () => run("events", async ({ db, users, login, check, results }) 
   const wrows = weatherRows(wx.days, [{ day: "2027-06-10", phase: "Build" }, { day: "2027-06-11", phase: "Live" }, { day: "2027-06-13", phase: "Live" }], 38);
   ok(wrows.length === 2 && wrows[0].gusts === "18 mph" && wrows[1].check.label === "Over limit", "only the event's days in the forecast show");
   ok(isStale(null) && isStale(new Date(Date.now() - 4 * 3600e3).toISOString()) && !isStale(new Date().toISOString()) && readSaved("nope") === null, "the saved forecast is refreshed after 3 hours");
+  // Stage 3.6: dates and sites
+  ok(JSON.stringify(readSite({ day: "2027-07-03", site: " Town A park ", postcode: "st1 1aa", crewNeeded: "12" }, true)) === '{"day":"2027-07-03","site":"Town A park","postcode":"ST1 1AA","crewNeeded":12}' && "error" in readSite({ site: "x" }, true) && "error" in readSite({ day: "2027-07-03", site: "" }, true) && "error" in readSite({ postcode: "nope" }, false) && "error" in readSite({ status: "maybe" }, false), "a date needs a day and a site; postcodes and crew numbers are checked");
+  ok(siteCheck("confirmed", []).label === "Confirmed" && siteCheck("confirmed", [{ status: "granted" }, { status: "applied" }]).label === "Licence due" && siteCheck("pencilled", [{ status: "refused" }]).tone === "bad" && siteCheck("cancelled", [{ status: "to_apply" }]).label === "Cancelled", "status like the mock-up: Confirmed, Licence due, Pencilled, Cancelled");
+  ok(crewLabel(12, null) === "12" && crewLabel(10, 12) === "10 of 12", "crew booked, against crew needed");
+  ok(sitesLine([{ day: "2027-07-03", status: "confirmed" }, { day: "2027-07-24", status: "pencilled" }, { day: "2027-08-01", status: "cancelled" }]) === "2 dates · Jul 2027" && sitesLine([{ day: "2027-06-30", status: "confirmed" }, { day: "2027-07-03", status: "confirmed" }]) === "2 dates · Jun–Jul 2027" && sitesLine([]) === null, "the dates line reads like the mock-up's 4 dates · Jul 2027");
+  ok(JSON.stringify(siteDays([{ day: "2027-07-10", site: "B", status: "confirmed" }, { day: "2027-07-03", site: "A", status: "pencilled" }, { day: "2027-07-17", site: "C", status: "cancelled" }])) === '[{"day":"2027-07-03","phase":"A"},{"day":"2027-07-10","phase":"B"}]', "a roadshow's run sheet days are its dates, named by site");
   ok("error" in cleanSections([{ kind: "nope" }]) && "error" in cleanSections("x") && cleanSections([{ kind: "prices", options: [{ name: "Good", price: "-5", items: ["a", ""] }] }]).sections[0].options[0].price === null && cleanSections([{ kind: "prices", options: [{ name: "Good", price: "-5", items: ["a", ""] }] }]).sections[0].options[0].items.length === 1, "sections are checked: real kinds only, no negative prices, empty lines dropped");
   ok(proposalGaps(st0).includes("Price every option") && proposalGaps(st0).includes("Write the concept") && proposalGaps(st0.map(x => ({ ...x, status: "done", body: x.kind === "concept" ? "A warm evening" : x.body, options: x.options.map(o => ({ ...o, price: 1000 })) }))).length === 0, "Before it goes lists what's missing, and nothing once it's ready");
   ok(bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 0 }).label === "To book" && bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 1 }).label === "Quote in" && bookingStatus({ status: "to_book", purchaseOrderId: 5, quotes: 2 }).label === "Booked" && bookingStatus({ status: "cancelled", purchaseOrderId: 5, quotes: 0 }).label === "Cancelled", "bookings read like the mock-up: to book, quote in, booked");
@@ -416,6 +423,25 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     ok(wj.weatherPostcode === "SW1A 1AA" && wj.rows.length === 3, "a site postcode is kept, tidied");
     await check("member", "refresh asks again (nothing sent from the dev server)", m2(`/api/event-records/${ev.id}/weather`, { method: "POST", body: "{}" }), 200);
     await db.eventRecord.update({ where: { id: ev.id }, data: { weather: null, weatherPostcode: null } });
+    // 3.6: dates and sites
+    let sts = await (await m2(`/api/event-records/${ev.id}/sites`, { method: "POST", body: JSON.stringify({ day: "2027-06-12", site: "Test Town A park", postcode: "st1 1aa", status: "confirmed", crewNeeded: 40 }) })).json();
+    const siteA = sts.sites?.[0];
+    ok(siteA?.site === "Test Town A park" && siteA.postcode === "ST1 1AA" && siteA.check.label === "Confirmed" && sts.line === "1 date · Jun 2027" && sts.canEdit === true, "a date and site is added");
+    sts = await (await m2(`/api/event-records/${ev.id}/sites`, { method: "POST", body: JSON.stringify({ day: "2027-07-03", site: "Test Town B showground" }) })).json();
+    ok(sts.sites.length === 2 && sts.sites[1].check.label === "Pencilled" && sts.line === "2 dates · Jun–Jul 2027", "dates sit in date order, pencilled by default");
+    await check("member", "a date needs a site", m2(`/api/event-records/${ev.id}/sites`, { method: "POST", body: JSON.stringify({ day: "2027-07-03" }) }), 400);
+    r = await m2(`/api/event-records/${ev.id}/safety/licences`, { method: "POST", body: JSON.stringify({ what: "Test site TEN", siteId: siteA.id, date: "2027-05-01" }) });
+    ok(r.status === 201 && (await r.json()).licences.some(l => l.what === "Test site TEN" && l.siteId === siteA.id && l.site?.startsWith("Test Town A park")), "a licence for one site shows its site on Safety and licensing");
+    await check("member", "a licence's site must be this event's", m2(`/api/event-records/${ev.id}/safety/licences`, { method: "POST", body: JSON.stringify({ what: "Bad", siteId: 99999999 }) }), 400);
+    sts = await (await m2(`/api/event-records/${ev.id}/sites`)).json();
+    ok(sts.sites[0].check.label === "Licence due" && sts.sites[0].licences.length === 1, "a site with a licence to come shows Licence due");
+    const sod = await (await m2(`/api/event-records/${ev.id}/onday`)).json();
+    ok(sod.days?.map(x => `${x.day} ${x.phase}`).join() === "2027-06-12 Test Town A park,2027-07-03 Test Town B showground", "a roadshow's run sheet days are its dates, named by site");
+    sts = await (await m2(`/api/event-records/${ev.id}/sites/${siteA.id}`, { method: "PUT", body: JSON.stringify({ status: "cancelled" }) })).json();
+    ok(sts.sites[0].check.label === "Cancelled" && sts.line === "1 date · Jul 2027", "a cancelled date drops out of the count");
+    for (const x of sts.sites) await check("member", "a date is taken off", m2(`/api/event-records/${ev.id}/sites/${x.id}`, { method: "DELETE" }), 200);
+    ok((await db.eventLicence.findFirst({ where: { what: "Test site TEN" } }))?.siteId === null, "its licences stay on Safety and licensing, unmarked");
+    await db.eventLicence.deleteMany({ where: { eventRecordId: ev.id, what: "Test site TEN" } });
     r = await m2(`/api/event-records/${ev.id}/safety`, { method: "PUT", body: JSON.stringify({ emp: saf.emp.map(p => (p.key === "fire" ? { ...p, status: "draft" } : p)).concat([{ title: "Test drone plan", status: "to_write" }]), numbers: { capacity: 5000, medical: 6, security: 24, stewards: 40 } }) });
     saf = await r.json();
     ok(r.status === 200 && saf.emp.find(p => p.key === "fire")?.status === "draft" && saf.emp.some(p => p.title === "Test drone plan") && saf.numbers.security === 24 && saf.emp.find(p => p.key === "numbers")?.show.label === "Numbers set", "save the EMP's parts and the numbers");
@@ -819,6 +845,7 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await check("member", "Finance: not crew hours", m4(`/api/event-records/${ev.id}/hours`), 403);
     await check("freelancer", "crew: not everyone's hours", f2(`/api/event-records/${ev.id}/hours`), 403);
     await check("freelancer", "crew: not the weather panel", f2(`/api/event-records/${ev.id}/weather`), 403);
+    await check("freelancer", "crew: not the dates list", f2(`/api/event-records/${ev.id}/sites`), 403);
     await check("admin", "an issue logged by mistake is removed", a(`/api/event-records/${ev.id}/issues/${rep1.id}`, { method: "DELETE" }), 200);
     if (!adminOnTeam) await db.productionTeam.deleteMany({ where: { productionId: rec.productionId, userId: admin.id } });
     await db.crewPlanPick.update({ where: { id: phonePick.id }, data: { status: "released" } });

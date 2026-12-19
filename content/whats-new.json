@@ -1,5 +1,14 @@
 [
   {
+    "key": "events-dates-sites",
+    "shippedAt": "2026-12-19",
+    "area": "productions",
+    "access": "module:events",
+    "link": "/events",
+    "title": "Events: dates and sites for roadshows and series",
+    "summary": "Roadshows and event series now have Dates and sites: each date with its site, the crew booked that day (against crew needed) and its status: Confirmed, Pencilled, Licence due or Cancelled. Add a licence for one site from the date, and it shows on Safety and licensing with the site's name. Run sheets, phones and the weather follow the dates, named by site. Copy this event takes you straight to copying it to new dates."
+  },
+  {
     "key": "marketing-reject-redraft",
     "shippedAt": "2026-12-19",
     "area": "business",

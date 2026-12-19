@@ -2,7 +2,8 @@
 // Edit: the events lead, PMs and directors. See: whoever has "Run sheets and on the day" (crew see Ready sheets).
 import { prisma } from "@/lib/prisma";
 import { safeJson } from "@/lib/parse";
-import { eventDays, type EventsRole } from "@/lib/eventsCore";
+import { type EventsRole } from "@/lib/eventsCore";
+import { eventDayList } from "@/lib/eventSites";
 import { eventPhoneCrew } from "@/lib/eventPhones";
 import { typeChase, typeParts, type Act, type Artwork, type Channel, type Cue, type RunRow, type SiteContact } from "@/lib/eventOnDayCore";
 
@@ -17,7 +18,8 @@ export async function onDayJson(eventId: number, role: EventsRole | null) {
   const crew = role === "crew";
   const contacts = await prisma.productionContact.findMany({ where: { productionId: e.productionId }, orderBy: [{ section: "asc" }, { sortOrder: "asc" }], select: { id: true, section: true, name: true, company: true, role: true, phone: true, email: true } });
   const site = safeJson<SiteContact[]>(e.siteContacts ?? "[]", []);
-  const days = eventDays(e.production.startDate, e.liveStart, e.liveEnd, e.production.endDate);
+  // Stage 3.6: a roadshow's days are its dates, named by site
+  const days = await eventDayList({ id: eventId, liveStart: e.liveStart, liveEnd: e.liveEnd, production: e.production });
   const sheets = e.runSheets.filter(r => !crew || r.status === "ready").map(r => ({ id: r.id, day: r.day, status: r.status, notes: r.notes, rows: safeJson<RunRow[]>(r.rows, []), publishedAt: r.publishedAt, updatedAt: r.updatedAt, sentCount: r.sentCount, changedSinceSent: !!r.publishedAt && (r.sentRows !== r.rows || (r.sentNotes ?? null) !== (r.notes ?? null)) }));
   // Days outside the event's dates that have a sheet still show (e.g. after the dates moved)
   for (const sh of sheets) if (!days.some(d => d.day === sh.day)) days.push({ day: sh.day, phase: "Event" });

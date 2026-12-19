@@ -20,6 +20,7 @@ export async function safetyJson(eventId: number, productionId: number) {
     }),
     prisma.incident.count({ where: { productionId } }),
   ]);
+  const siteNames = new Map((await prisma.eventSite.findMany({ where: { eventRecordId: eventId }, select: { id: true, day: true, site: true } })).map(s => [s.id, `${s.site}, ${new Date(`${s.day}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}`]));
   const today = londonToday();
   const suppliers = new Map<number, NonNullable<(typeof bookings)[number]["supplier"]>>();
   for (const b of bookings) if (b.supplier) suppliers.set(b.supplier.id, b.supplier);
@@ -37,7 +38,7 @@ export async function safetyJson(eventId: number, productionId: number) {
   return {
     emp, numbers, certificates, wind, incidents,
     pack: pack ? { id: pack.id, ras: pack._count.ras, methods: pack._count.methods, reviewed: !!pack.reviewedAt, countersigned: !!pack.counterAt } : null,
-    licences: licences.map(l => ({ id: l.id, what: l.what, dateKind: l.dateKind, date: l.date, status: l.status, reference: l.reference, notes: l.notes,
+    licences: licences.map(l => ({ id: l.id, what: l.what, dateKind: l.dateKind, date: l.date, status: l.status, reference: l.reference, notes: l.notes, siteId: l.siteId, site: l.siteId ? siteNames.get(l.siteId) ?? null : null,
       when: licenceWhen(l.dateKind, l.date), show: LICENCE_STATUS[l.status as LicenceStatus] ?? { label: l.status, tone: null } })),
   };
 }

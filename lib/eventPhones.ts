@@ -8,7 +8,7 @@ import { notify } from "@/lib/clientPortal";
 import { myShifts } from "@/lib/crewApp";
 import { myIssues } from "@/lib/eventIssues";
 import { londonToday } from "@/lib/today";
-import { eventDays } from "@/lib/eventsCore";
+import { eventDayList } from "@/lib/eventSites";
 import { dayLabel, type Channel, type RunRow, type SiteContact } from "@/lib/eventOnDayCore";
 
 const LIVE_PICK = { notIn: ["quote", "released", "declined"] };
@@ -76,7 +76,7 @@ export async function eventForPhone(crewId: number, userId: number, eventId: num
   });
   if (!e) return null;
   const p = e.production;
-  const phases = eventDays(p.startDate, e.liveStart, e.liveEnd, p.endDate);
+  const phases = await eventDayList({ id: e.id, liveStart: e.liveStart, liveEnd: e.liveEnd, production: p });
   const site = safeJson<SiteContact[]>(e.siteContacts ?? "[]", []);
   const contacts = site.length ? await prisma.productionContact.findMany({ where: { productionId: e.productionId, id: { in: site.map(s => s.contactId) } }, select: { id: true, name: true, role: true, company: true, phone: true } }) : [];
   const picks = await prisma.crewPlanPick.findMany({ where: { crewId, status: LIVE_PICK, plan: { productionId: e.productionId, isTemplate: false, status: { not: "cancelled" } } }, select: { id: true } });

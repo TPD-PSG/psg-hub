@@ -23,7 +23,9 @@ export default async () => {
   ok(stage("live") === "psg-hub,stage-door" && stage("building") === "nightrun,x-over" && stage("on_hold") === "show-ready", "Live, Building and On hold as agreed");
   ok(S.filter(a => a.stage === "planning").length === 9 && stage("ideas") === "", "the 9 designed apps start in Planning");
   ok(S.every(a => C.STAGE_KEYS.includes(a.stage) && C.GROUP_KEYS.includes(a.group)), "every stage and group is a real one");
-  ok(["ticketnest", "x-over", "stagecycle", "nightrun"].every(k => !by(k).iconUrl) && by("psg-hub").iconUrl === "/psg-logo.png" && S.filter(a => a.iconUrl?.startsWith("/app-icons/")).length === 12, "12 app icons; Ticketnest, x-over, Stagecycle and Nightrun show initials; PSG Hub the PSG logo");
+  ok(["ticketnest", "x-over", "stagecycle", "nightrun"].every(k => by(k).iconUrl === `/app-icons/${k}.png`) && by("psg-hub").iconUrl === "/psg-logo.png" && S.filter(a => a.iconUrl?.startsWith("/app-icons/")).length === 16, "16 app icons (Ticketnest, x-over, Stagecycle and Nightrun added 19 Dec); PSG Hub the PSG logo");
+  const fs = await import("node:fs");
+  ok(S.filter(a => a.iconUrl).every(a => fs.existsSync("public" + a.iconUrl)), "every app icon file is there");
   ok(C.initialsFor("Ticketnest", "TN") === "TN" && C.initialsFor("Friend of the House") === "FH" && C.initialsFor("Nightrun") === "NI" && C.initialsFor("x-over", "x") === "x", "initials");
   ok(by("ticketnest").company.startsWith("Ticketnest Ltd") && by("psg-hub").repo === "TPD-PSG/psg-hub", "company and repo come through");
 

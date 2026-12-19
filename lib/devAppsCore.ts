@@ -65,7 +65,7 @@ export type DevAppSeed = Omit<Partial<DevAppView>, "domains" | "initials" | "whi
 const PSG = "Production Solutions Group";
 export const DEV_APPS_SEED: DevAppSeed[] = [
   // Shows and audiences
-  { key: "ticketnest", name: "Ticketnest", group: "shows", stage: "launching", tagline: "Ticketing (was Doors)", target: "Jan 2027", initials: "TN", colour: "#E8A33D",
+  { key: "ticketnest", name: "Ticketnest", group: "shows", stage: "launching", tagline: "Ticketing (was Doors)", target: "Jan 2027", iconUrl: "/app-icons/ticketnest.png", initials: "TN", colour: "#E8A33D",
     whatItDoes: "Ticketing for small shows: seating, pricing, door scanning and payouts", whoUses: "Organisers and audiences", money: "Booking fee per ticket", company: "Ticketnest Ltd (to be registered)", domains: ["ticketnest.uk"], pinned: true },
   { key: "stagestruck", name: "Stagestruck", group: "shows", stage: "launching", tagline: "Youth and amateur companies", target: "Jan 2027", iconUrl: "/app-icons/stagestruck.png", colour: "#1FA6A0",
     whatItDoes: "Runs youth and amateur theatre companies: rehearsals, cast, parents and fees", whoUses: "Companies and parents", money: "Subscription plus fees on payments", company: PSG,
@@ -99,13 +99,13 @@ export const DEV_APPS_SEED: DevAppSeed[] = [
   { key: "psg-hub", name: "PSG Hub", group: "psg", stage: "live", tagline: "Internal · always building", iconUrl: "/psg-logo.png", colour: "#C9D2F0",
     whatItDoes: "PSG's own staff platform: productions, crew, rentals, finance, H&S and more", whoUses: "PSG and TWS staff, crew and freelancers", money: "Internal (not sold)", company: PSG,
     domains: ["hub.production-solutions.group"], repo: "TPD-PSG/psg-hub", liveUrl: "https://hub.production-solutions.group", pinned: true },
-  { key: "x-over", name: "x-over", group: "psg", stage: "building", tagline: "Theatre management suite", initials: "x", colour: "#E4572E",
+  { key: "x-over", name: "x-over", group: "psg", stage: "building", tagline: "Theatre management suite", iconUrl: "/app-icons/x-over.png", initials: "x", colour: "#E4572E",
     whatItDoes: "Theatre company management: company, schedules, money, deals and stage management", whoUses: "Producers, general managers and companies", money: "Subscription", company: PSG,
     domains: ["x-over.app"], repo: "X-OVER-app/x-over", liveUrl: "https://www.x-over.app", feedKey: "x-over" },
-  { key: "stagecycle", name: "Stagecycle", group: "psg", stage: "launching", tagline: "Sustainability · Green Book demo", initials: "SC", colour: "#7FD1A3",
+  { key: "stagecycle", name: "Stagecycle", group: "psg", stage: "launching", tagline: "Sustainability · Green Book demo", iconUrl: "/app-icons/stagecycle.png", initials: "SC", colour: "#7FD1A3",
     whatItDoes: "Theatre sustainability: Green Book reports and the set giveaway (Second Act)", whoUses: "Productions and venues", money: "Subscription per production or building", company: PSG,
     domains: ["stagecycle.app"], repo: "TPD-PSG/STAGECYCLE", liveUrl: "https://www.stagecycle.app", feedKey: "stagecycle" },
-  { key: "nightrun", name: "Nightrun", group: "psg", stage: "building", tagline: "Trucking", initials: "NR", colour: "#FF8A3D",
+  { key: "nightrun", name: "Nightrun", group: "psg", stage: "building", tagline: "Trucking", iconUrl: "/app-icons/nightrun.png", initials: "NR", colour: "#FF8A3D",
     whatItDoes: "Trucking and haulage for touring shows: jobs, drivers, vehicles and billing", whoUses: "Haulage companies and their clients", money: "Subscription", company: PSG,
     domains: ["night-run.app"], repo: "NIGHT-RUN-app/night-run", liveUrl: "https://www.night-run.app", feedKey: "nightrun" },
 ];

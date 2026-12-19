@@ -1,5 +1,13 @@
 [
  {
+  "key": "apps-icons-psg-products",
+  "shippedAt": "2026-12-20T00:40:00.000Z",
+  "area": "hub",
+  "link": "/apps",
+  "title": "PSG Apps: icons for x-over, Nightrun, Ticketnest and Stagecycle",
+  "summary": "x-over, Nightrun, Ticketnest and Stagecycle now show their own app icons in PSG Apps, instead of their initials."
+ },
+ {
   "key": "events-kit",
   "shippedAt": "2026-12-20T00:30:00Z",
   "area": "productions",

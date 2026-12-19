@@ -15,7 +15,7 @@ export default () => run("tws-billing", async ({ db, users, login, results }) =>
   const tag = crypto.randomBytes(3).toString("hex");
   const made = { entity: null, client: null, jobs: [], invoices: [] };
   try {
-    const ent = await db.entity.create({ data: { name: `ZZ Workshop ${tag}`, slug: `zz-ws-${tag}`, hasSpace: true, spaceKind: "workshop" } });
+    const ent = await db.entity.create({ data: { name: `ZZ Workshop ${tag}`, slug: `zz-ws-${tag}`, hasSpace: true, spaceKind: "workshop", sageBook: "tws" } });
     made.entity = ent.id;
     await db.companyProfile.create({ data: { entityId: ent.id, legalName: `ZZ Example Workshop Ltd ${tag}`, companyNumber: "00000000", tradingAddress: "1 ZZ Example Street\nZZ Town" } });
     const client = await db.client.create({ data: { name: `ZZ Example Build Client ${tag}`, type: "producer" } });
@@ -66,6 +66,12 @@ export default () => run("tws-billing", async ({ db, users, login, results }) =>
     ok(inv?.lines.length === 1 && inv.lines[0].description === `${j1.number}\nZZ Build Staged ${tag}\nStage payment 1 of 3 (50%)` && inv.lines[0].unitPrice === 5000 && inv.lines[0].vatRate === 20, "one line: the build number, its name and which payment");
     const pdf = await json(await send(a, `/api/invoices/${inv.id}/pdf`, "GET"));
     ok(pdf?.from?.own === true && pdf.from.name === `ZZ Example Workshop Ltd ${tag}` && pdf.from.companyNumber === "00000000" && pdf.footer === "", "it prints on the workshop's own invoice: its name and company number, not PSG's");
+    // 19 Dec 2026: with no legal name or VAT number on its profile it still prints as the workshop, never as PSG
+    const prof = await db.companyProfile.findUnique({ where: { entityId: ent.id } });
+    await db.companyProfile.update({ where: { entityId: ent.id }, data: { legalName: null, vatNumber: null } });
+    const bare = await json(await send(a, `/api/invoices/${inv.id}/pdf`, "GET"));
+    await db.companyProfile.update({ where: { entityId: ent.id }, data: { legalName: prof.legalName, vatNumber: prof.vatNumber } });
+    ok(bare?.from?.own === true && bare.from.name === ent.name && !/production solutions/i.test(bare.from.name) && bare.from.vatNumber === null && bare.footer === "", "with its profile half filled in it still prints as the workshop, and never borrows PSG's VAT number");
     r = await send(a, B(j1.id), "PUT", { billing: "staged", payments: v.payments.map((p, i) => ({ id: p.id, label: p.label, amount: p.amount, dueDate: i === 2 ? "2027-04-01" : p.dueDate })) });
     const moved = await db.financeFlag.findFirst({ where: { jobId: j1.id }, orderBy: { id: "desc" }, include: { salesInvoice: true } });
     ok(r.ok && moved?.dueDate?.toISOString().slice(0, 10) === "2027-04-01" && moved.salesInvoice?.dueDate?.toISOString().slice(0, 10) === "2027-04-01", "a manager moving a date updates the flag and its draft");

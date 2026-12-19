@@ -125,7 +125,7 @@ export async function invoiceForPdf(id: number) {
       payments: { select: { amount: true, paidOn: true } },
       entity: {
         select: {
-          id: true, name: true, shortName: true, slug: true, address: true, logoKey: true, logoData: true, logoMime: true,
+          id: true, name: true, shortName: true, slug: true, address: true, logoKey: true, logoData: true, logoMime: true, sageBook: true,
           bankAccountName: true, bankSortCode: true, bankAccountNumber: true, bankIban: true,
           bankWith: { select: { name: true, bankAccountName: true, bankSortCode: true, bankAccountNumber: true, bankIban: true } },
           companyProfile: { select: { legalName: true, companyNumber: true, vatNumber: true, registeredAddress: true, tradingAddress: true, email: true, phone: true, website: true } },
@@ -134,18 +134,19 @@ export async function invoiceForPdf(id: number) {
     },
   });
   if (!inv) return null;
-  // One VAT registration across the group: use the company's own VAT number, else the one on file
+  // Its own template (12 Dec 2026, Toby): a company of its own, e.g. TWS, prints its own name, address,
+  // numbers and logo; PSG and its divisions (Rentals, Apps) print PSG's from Invoice settings. Until
+  // 19 Dec 2026 TWS also needed its legal name filled in on its profile, or its invoices printed as PSG's:
+  // now a company in its own Sage books always prints as itself.
+  const own = !!(inv.entity && (inv.entity.sageBook === "tws" || (inv.entity.companyProfile?.legalName && !/^production solutions/i.test(inv.entity.name))));
+  // TWS is its own VAT registration (13 Dec 2026), so a company of its own never borrows another company's VAT number
   const vatNumber = inv.entity?.companyProfile?.vatNumber
-    ?? (await prisma.companyProfile.findFirst({ where: { vatNumber: { not: null } }, select: { vatNumber: true } }))?.vatNumber ?? null;
+    ?? (own ? null : (await prisma.companyProfile.findFirst({ where: { vatNumber: { not: null } }, select: { vatNumber: true } }))?.vatNumber ?? null);
   // No company on the invoice: the bank details of whichever company holds them
   const holder = inv.entity ? (inv.entity.bankWith ?? inv.entity)
     : await prisma.entity.findFirst({ where: { bankAccountNumber: { not: null }, bankWithId: null }, select: { name: true, bankAccountName: true, bankSortCode: true, bankAccountNumber: true, bankIban: true } });
   const settings = await invoiceSettings();
   const p = inv.entity?.companyProfile;
-  // Its own template (12 Dec 2026, Toby): a company other than PSG with its own details filled in on its
-  // company profile, e.g. TWS, prints its own name, address, numbers and logo. Everything else is PSG's,
-  // from Invoice settings.
-  const own = !!(inv.entity && p?.legalName && !/^production solutions/i.test(inv.entity.name));
   const blank = { name: "", address: "", companyNumber: "", vatNumber: "", email: "", phone: "" };
   const f = own ? blank : settings.from;
   return {

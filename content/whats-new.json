@@ -1,5 +1,14 @@
 [
   {
+    "key": "tws-invoice-own-details",
+    "shippedAt": "2026-12-19",
+    "area": "business",
+    "access": "module:finance",
+    "link": "/finance",
+    "title": "TWS invoices print as TWS",
+    "summary": "A TWS sales invoice or credit note now always downloads with The Workshop Stoke's own name, address and logo, not PSG's. Before, this only happened if TWS's company profile had its legal name filled in. It also no longer borrows PSG's VAT number: put TWS's own company and VAT numbers on its company profile so they print too."
+  },
+  {
     "key": "events-ask-claude",
     "shippedAt": "2026-12-19",
     "area": "productions",

@@ -10257,6 +10257,7 @@ model EventRecord {
   contracts    EventContract[] // the contract and its variations, signed online (stage 2.5)
   // Stage 3.1 (on the day): run sheets per day; radio channels [{ ch, label }]; site contacts [{ contactId, radio }]
   runSheets     EventRunSheet[]
+  issues        EventIssue[]
   radioChannels String?
   siteContacts  String?
   // Stage 3.1b, by event type: line-up (artists, speakers, presenters), cue sheet with script, stand artwork
@@ -10294,7 +10295,6 @@ model SupplierCertificate {
 model EventBooking {
   id              Int                 @id @default(autoincrement())
   eventRecordId   Int
-  issues        EventIssue[]
   eventRecord     EventRecord         @relation(fields: [eventRecordId], references: [id], onDelete: Cascade)
   supplierId      Int?
   supplier        Supplier?           @relation(fields: [supplierId], references: [id], onDelete: SetNull)
@@ -10331,6 +10331,40 @@ model EventBookingQuote {
 
 // Events stage 3.1 (19 Dec 2026, mock-up "On the day"): a day's run sheet, timed to the minute. rows is JSON
 // [{ id, time HH:MM, what, where, who, notes }], kept in time order. Ready = checked, to send to phones (3.2).
+// Events stage 3.3 (19 Dec 2026): live issues on the day, reported from phones (with photos) or in the Hub
+model EventIssue {
+  id             Int               @id @default(autoincrement())
+  eventRecordId  Int
+  eventRecord    EventRecord       @relation(fields: [eventRecordId], references: [id], onDelete: Cascade)
+  day            String // YYYY-MM-DD, London
+  time           String // HH:MM, London
+  text           String
+  place          String?
+  status         String            @default("open") // open | action | done
+  action         String? // what's being done: "Stewards sent"
+  fromPhone      Boolean           @default(false)
+  reportedById   Int?
+  reportedByName String
+  doneAt         DateTime?
+  doneById       Int?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  photos         EventIssuePhoto[]
+
+  @@index([eventRecordId, day])
+}
+
+model EventIssuePhoto {
+  id        Int        @id @default(autoincrement())
+  issueId   Int
+  issue     EventIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  name      String
+  mime      String
+  fileKey   String?
+  data      String     @default("")
+  createdAt DateTime   @default(now())
+}
+
 model EventRunSheet {
   id            Int         @id @default(autoincrement())
   eventRecordId Int
@@ -10368,40 +10402,6 @@ model EventProposal {
   status      String    @default("draft") // draft | sent | accepted | declined
   sections    String    @default("[]")
   createdById Int?
-// Events stage 3.3 (19 Dec 2026): live issues on the day, reported from phones (with photos) or in the Hub
-model EventIssue {
-  id             Int               @id @default(autoincrement())
-  eventRecordId  Int
-  eventRecord    EventRecord       @relation(fields: [eventRecordId], references: [id], onDelete: Cascade)
-  day            String // YYYY-MM-DD, London
-  time           String // HH:MM, London
-  text           String
-  place          String?
-  status         String            @default("open") // open | action | done
-  action         String? // what's being done: "Stewards sent"
-  fromPhone      Boolean           @default(false)
-  reportedById   Int?
-  reportedByName String
-  doneAt         DateTime?
-  doneById       Int?
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
-  photos         EventIssuePhoto[]
-
-  @@index([eventRecordId, day])
-}
-
-model EventIssuePhoto {
-  id        Int        @id @default(autoincrement())
-  issueId   Int
-  issue     EventIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
-  name      String
-  mime      String
-  fileKey   String?
-  data      String     @default("")
-  createdAt DateTime   @default(now())
-}
-
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   // Stage 2.8: sent as a link; tracked; the client picks an option, accepts and signs

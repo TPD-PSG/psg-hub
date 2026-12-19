@@ -10,6 +10,7 @@ import { CONSENT_SOURCES, consentLabel } from "@/lib/marketingEmailCore";
 import { card, inp, inpStyle, muted } from "./marketingTypes";
 import ReviewsPanel from "./ReviewsPanel";
 import ReviewRequestsPanel from "./ReviewRequestsPanel";
+import AppsNewsletterPanel from "./AppsNewsletterPanel";
 
 type Brand = { id: number; name: string; color: string | null; listSize: number; approves: boolean };
 type Newsletter = { id: number; brandId: number; subject: string; body: string; status: string; approvedAt: string | null; sentAt: string | null; recipients: number; sentCount: number; failedCount: number; lastError: string | null; createdAt: string; brand: { id: number; name: string; color: string | null } };
@@ -123,6 +124,9 @@ export default function EmailTab() {
 
   return (
     <div className="space-y-8 text-sm">
+      {/* ── PSG Apps newsletter (mailing list stage 6) ── */}
+      <AppsNewsletterPanel />
+
       {/* ── Newsletters ── */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

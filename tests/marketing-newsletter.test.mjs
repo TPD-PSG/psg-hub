@@ -1,4 +1,5 @@
 import { run } from "./lib.mjs";
+import { draftParts, draftDue, draftWords, issueBody, issueInput, monthLabel, partsFor, previousMonth, appsReason } from "../lib/appsNewsletterCore.ts";
 import { contactInput, canReceive, bodyHtml, newsletterEmail, reasonLine, cleanEmail, brandIdsOf, newsletterInput, consentLabel, chosenBrandIds, preferenceSections, preferencesPage, appContactInput, appContactPlan, appTokenEnv, isPersonalEmail, ICO_NUMBER, PRIVACY_EMAIL } from "../lib/marketingEmailCore.ts";
 
 // Marketing stage 3a (6 Dec 2026): newsletters and consent. Only example.test addresses; no email
@@ -56,6 +57,24 @@ export default () => run("marketing-newsletter", async ({ db, users, login, anon
   ok(isPersonalEmail("Sam@GMAIL.com") && isPersonalEmail("x@btinternet.com") && !isPersonalEmail("sam@leedsgrand.co.uk"), "free email services count as personal, company domains don't");
   ok(plan({ existing: true, email: "sam@gmail.com" }, null) === "personal" && plan({ existing: true, email: "sam@venue.co.uk" }, null) === "create" && plan({ email: "sam@gmail.com" }, null) === "create", "people already in an app join only with a work address; personal ones are asked in the app; new sign-ups saw the box");
   ok(appContactInput({ email: "a@example.test", source: "asked", existing: true }).existing === false && appContactInput({ email: "a@example.test", source: "customer", existing: true }).existing === true, "a yes given in the app is never treated as an existing contact");
+
+  // Mailing list stage 6: the monthly Apps newsletter (Toby, 19 Dec: sends when approved; quiet apps get "Coming soon")
+  const apps = [
+    { brandId: 1, name: "Stage Door", releases: [{ version: "1.4", notes: "- Fire roll call on tablets\nFaster sign-in\n" }, { version: "1.5", notes: "Faster sign-in\nVisitor badges" }], roadmap: [{ column: "now", title: "Ignored when there are releases" }] },
+    { brandId: 2, name: "Stagecycle", releases: [], roadmap: [{ column: "next", title: "Venue reports" }, { column: "now", title: "Carbon totals" }, { column: "later", title: "Not this" }] },
+    { brandId: 3, name: "x-over", releases: [], roadmap: [] },
+  ];
+  const parts = draftParts(apps);
+  ok(parts.length === 2 && parts[0].from === "releases" && parts[0].body === "New this month:\n- Fire roll call on tablets\n- Faster sign-in\n- Visitor badges", "an app's releases that month become its part, tidied and without repeats");
+  ok(parts[1].from === "roadmap" && parts[1].body === "Coming soon:\n- Carbon totals\n- Venue reports", "an app with no releases gets Coming soon from Now then Next; Later isn't used");
+  ok(!parts.some(p => p.brandId === 3), "an app with nothing to say has no part");
+  ok(partsFor(parts, [2, 9]).map(p => p.brandId).join() === "2" && issueBody("Hello", partsFor(parts, [2])) === "Hello\n\n## Stagecycle\n\nComing soon:\n- Carbon totals\n- Venue reports", "each person gets the intro and only their apps' parts");
+  ok(appsReason(parts) === "You get this because you use or asked about Stage Door and Stagecycle.", "the footer names their apps");
+  ok(monthLabel("2026-12") === "December 2026" && previousMonth("2027-01") === "2026-12" && draftWords("2026-12").subject.includes("December 2026"), "months");
+  ok(draftDue(1, false) && draftDue(7, false) && !draftDue(8, false) && !draftDue(1, true), "drafted on the 1st (up to the 7th if the server was down), once");
+  const ed = issueInput({ subject: " Hi ", intro: "Hello", parts: [{ brandId: 1, title: "Stage Door", body: "x", from: "releases" }, { brandId: 1, title: "Again", body: "y" }, { brandId: 2, title: "Stagecycle", body: "  " }, { brandId: 99, title: "Not an app", body: "z" }] }, [1, 2]);
+  ok(!("error" in ed) && ed.parts.length === 1 && ed.subject === "Hi", "an edit keeps app brands only, once each, and drops emptied parts");
+  ok("error" in issueInput({ subject: "Hi", intro: "Hello", parts: [] }, [1]), "an issue needs at least one part");
   ok(canReceive({ consentSource: "app", confirmedAt: new Date(), unsubscribedAt: null, brandIds: "[4]" }, 4) && /use or asked about Stage Door/.test(reasonLine("app", "Stage Door")), "app contacts may be sent the app's news, and are told why");
   ok(/PSG news/.test(pg) && /Apps news/.test(pg) && /value="2" checked/.test(pg) && !/value="1" checked/.test(pg) && /Unsubscribe from everything/.test(pg) && !/<script/.test(pg) && pg.includes("tok&lt;"), "the page shows both sections with their ticks and an unsubscribe-all button, and no scripts");
 

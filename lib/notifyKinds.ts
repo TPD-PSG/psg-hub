@@ -72,6 +72,7 @@ export const NOTIFY_KINDS = [
   { key: "marketing_switch", label: "Direct posting has had a clean month, so SocialPilot can be cancelled (admins)", area: "Business", audience: "staff", needs: { module: "marketing" } },
   { key: "venue_suggestion", label: "A venue change or new venue suggested from x-over, Night Run or Stagecycle, waiting on Venues › Suggestions (admins)", area: "Productions", audience: "staff", needs: { module: "venues" } },
   { key: "marketing_apps_newsletter", label: "The monthly PSG Apps newsletter draft is ready to check and approve (app brands' approvers)", area: "Business", audience: "staff", needs: { module: "marketing" }, email: true, ownEmail: true },
+  { key: "marketing_apps_newsletter", label: "The monthly PSG Apps newsletter draft is ready to check and approve (app brands' approvers)", area: "Business", audience: "staff", needs: { module: "marketing" }, email: true, ownEmail: true },
   { key: "marketing_ads", label: "Google Ads are paused for a brand you approve (cap reached, or cost per click too high)", area: "Business", audience: "staff", needs: { module: "marketing" } },
   { key: "intercompany_comment", label: "A comment on an inter-company month you approve or invoice", area: "Business", audience: "staff" },
   { key: "invoice_due", label: "An invoice is due", area: "Business", audience: "staff", needs: { module: "finance" } },

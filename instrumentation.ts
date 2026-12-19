@@ -129,6 +129,7 @@ export async function register() {
   const { runAds } = await import("./lib/marketingAds");
   const { runNewsletters } = await import("./lib/marketingEmail");
   const { runReviews } = await import("./lib/marketingGbp");
+  const { runAppsDraft, runAppsIssues } = await import("./lib/appsNewsletter");
   const { runPress } = await import("./lib/marketingPress");
   let running = false;
   let adsAt = 0;
@@ -141,10 +142,14 @@ export async function register() {
       // Stage 3a: approved newsletters, 30 emails a tick
       const nl = await runNewsletters(30);
       if (nl.sent || nl.failed) console.log(`[marketing newsletter] sent ${nl.sent}, failed ${nl.failed}`);
+      // PSG mailing list stage 6: the monthly Apps newsletter, sharing the 30 a tick
+      await runAppsIssues(30 - nl.sent - nl.failed).then(x => { if (x.sent || x.failed) console.log(`[apps newsletter] sent ${x.sent}, failed ${x.failed}`); }).catch(e => console.error("[apps newsletter]", e instanceof Error ? e.message : e));
       // Stage 3d-2: approved press releases, each journalist on their own, 30 a tick
       await runPress(30).then(p => { if (p.sent || p.failed) console.log(`[marketing press] sent ${p.sent}, failed ${p.failed}`); }).catch(e => console.error("[marketing press]", e instanceof Error ? e.message : e));
       if (Date.now() - adsAt >= 3600e3) {
         adsAt = Date.now();
+        // PSG mailing list stage 6: on the 1st, draft last month's Apps newsletter and tell the approvers
+        await runAppsDraft().then(d => { if (d.drafted) console.log(`[apps newsletter] drafted ${d.drafted}`); }).catch(e => console.error("[apps newsletter draft]", e instanceof Error ? e.message : e));
         // Stage 3b: Google reviews (on its own, so an Ads problem doesn't stop it)
         await runReviews().then(v => { if (v.added || v.failed.length) console.log(`[marketing reviews] ${v.added} new${v.failed.length ? `, problems: ${v.failed.join("; ")}` : ""}`); }).catch(e => console.error("[marketing reviews]", e instanceof Error ? e.message : e));
         const a = await runAds();

@@ -1,5 +1,14 @@
 [
   {
+    "key": "events-weather",
+    "shippedAt": "2026-12-19",
+    "area": "productions",
+    "access": "module:events",
+    "link": "/events",
+    "title": "Events: Met Office weather checked against supplier wind limits",
+    "summary": "The event Checklist now has a Weather panel: the Met Office forecast for each event day (up to 6 days ahead), the gusts, and a check against the lowest wind limit on the booked suppliers' certificates: OK, Near limit or Over limit. It uses the venue, or a site postcode you type for an open site. The events team are told when a day goes over the limit, and Open weather plan goes to Safety and licensing."
+  },
+  {
     "key": "psg-mailing-list-page",
     "shippedAt": "2026-12-19",
     "area": "business",

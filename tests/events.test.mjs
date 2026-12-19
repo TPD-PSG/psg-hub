@@ -1,6 +1,7 @@
 import { run } from "./lib.mjs";
 import { eventsRoleOf, visibleGroups, sectionOn, hiddenProdSections, eventNumber, datesLine, shortDates, eventDays, cleanTeamRoles, teamRowStatus, splitEventFee, weeklyFeePayments, checklistDue, checklistStatus, checklistOwner, cleanTemplateItems, roleSees, cleanRules, certSummary, bookingStatus, cleanPower, cleanPasses, passTotal, supplierSchedule, planHeadcount, empTemplate, cleanEmp, empLabel, cleanNumbers, licenceWhen, readLicence, cleanCancellation, cancellationRows, feeSummary, cleanInsurance, insuranceRows, isEventsEnquiry, cleanEnquiry, enquiryStatus, holdEnds } from "../lib/eventsCore.ts";
 import { BASE } from "./lib.mjs";
+import { readDaily, forecastLabel, windCheck, weatherRows, isStale, readSaved } from "../lib/eventWeatherCore.ts";
 import { cleanTime, cleanRows, cleanChannels, cleanSiteContacts, nowAndNext, typeParts, cleanLineup, cleanCues, cleanArtwork, actRows, typeChase, cleanIssue, issueWhen, issueCounts, breakDue, hoursCheck, workedMinutes, weekOf, hm } from "../lib/eventOnDayCore.ts";
 import { cleanSections, starterSections, sectionChip, proposalGaps, sectionHasContent, cleanBeat, trackingSummary, timeSpent, acceptPayments } from "../lib/eventProposalCore.ts";
 
@@ -107,6 +108,19 @@ export default () => run("events", async ({ db, users, login, check, results }) 
   ok(breakDue(t0, [{ kind: "tea", at: t0 + 3 * H }], t0 + 5 * H)?.kind === "meal" && breakDue(t0, [{ kind: "meal", at: t0 + 5 * H }], t0 + 9.9 * H) === null && JSON.stringify(breakDue(t0, [{ kind: "meal", at: t0 + 5 * H }], t0 + 10 * H)) === '{"kind":"meal","n":2}', "a 1 h meal break every 5 h, counted from the last meal");
   ok(hoursCheck(13 * 60, null).label === "Over 12 h · max 14" && hoursCheck(14 * 60, { kind: "meal" }).tone === "bad" && hoursCheck(600, { kind: "meal" }).label === "Meal break due" && hoursCheck(200, null).label === "OK", "the check shows the worst: over 14, over 12, meal, tea, OK");
   ok(JSON.stringify(weekOf("2027-06-12")) === '{"from":"2027-06-07","to":"2027-06-13"}' && hm(780) === "13 h" && hm(605) === "10 h 05", "this week runs Monday to Sunday; hours read 13 h, 10 h 05");
+  // Stage 3.5: weather
+  const mo = { type: "FeatureCollection", features: [{ properties: { location: { name: "Test Park" }, timeSeries: [
+    { time: "2027-06-11T00:00Z", midday10MWindSpeed: 3, midday10MWindGust: 8, midnight10MWindGust: 5, daySignificantWeatherCode: 1, dayMaxScreenTemperature: 21.6, dayProbabilityOfPrecipitation: 5 },
+    { time: "2027-06-12T00:00Z", midday10MWindGust: 13.9, midnight10MWindGust: 9, daySignificantWeatherCode: 10, dayMaxScreenTemperature: 19.2, dayProbabilityOfPrecipitation: 60 },
+    { time: "2027-06-13T00:00Z", midday10MWindGust: 15, midnight10MWindGust: 18.4, daySignificantWeatherCode: 7, dayMaxScreenTemperature: 17 },
+    { time: "bad" }] } }] };
+  const wx = readDaily(mo);
+  ok(wx?.place === "Test Park" && wx.days.length === 3 && wx.days[0].gustMph === 18 && wx.days[2].gustMph === 41 && wx.days[1].rainPct === 60 && readDaily({}) === null, "the Met Office daily reply reads as one row a day, gusts in mph (higher of midday and midnight)");
+  ok(forecastLabel(wx.days[0]) === "Sunny, 22°" && forecastLabel(wx.days[1]) === "Showers, 19°" && forecastLabel(wx.days[2]) === "Windy, 17°", "forecasts read Sunny, 22° / Showers, 19° / Windy, 17° like the mock-up");
+  ok(windCheck(18, 38).label === "OK" && windCheck(31, 38).label === "Near limit" && windCheck(41, 38).tone === "bad" && windCheck(41, null).label === "No wind limit on file", "gusts against the lowest wind limit: OK, near (75%), over");
+  const wrows = weatherRows(wx.days, [{ day: "2027-06-10", phase: "Build" }, { day: "2027-06-11", phase: "Live" }, { day: "2027-06-13", phase: "Live" }], 38);
+  ok(wrows.length === 2 && wrows[0].gusts === "18 mph" && wrows[1].check.label === "Over limit", "only the event's days in the forecast show");
+  ok(isStale(null) && isStale(new Date(Date.now() - 4 * 3600e3).toISOString()) && !isStale(new Date().toISOString()) && readSaved("nope") === null, "the saved forecast is refreshed after 3 hours");
   ok("error" in cleanSections([{ kind: "nope" }]) && "error" in cleanSections("x") && cleanSections([{ kind: "prices", options: [{ name: "Good", price: "-5", items: ["a", ""] }] }]).sections[0].options[0].price === null && cleanSections([{ kind: "prices", options: [{ name: "Good", price: "-5", items: ["a", ""] }] }]).sections[0].options[0].items.length === 1, "sections are checked: real kinds only, no negative prices, empty lines dropped");
   ok(proposalGaps(st0).includes("Price every option") && proposalGaps(st0).includes("Write the concept") && proposalGaps(st0.map(x => ({ ...x, status: "done", body: x.kind === "concept" ? "A warm evening" : x.body, options: x.options.map(o => ({ ...o, price: 1000 })) }))).length === 0, "Before it goes lists what's missing, and nothing once it's ready");
   ok(bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 0 }).label === "To book" && bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 1 }).label === "Quote in" && bookingStatus({ status: "to_book", purchaseOrderId: 5, quotes: 2 }).label === "Booked" && bookingStatus({ status: "cancelled", purchaseOrderId: 5, quotes: 0 }).label === "Cancelled", "bookings read like the mock-up: to book, quote in, booked");
@@ -393,6 +407,15 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     ok(saf.canEdit === true && saf.emp?.length >= 8 && saf.emp.every(p => p.show?.label) && saf.pack === null, "the EMP starts from the template (no H&S pack yet)");
     ok(saf.certificates?.some(c => c.supplierId === stagingCo.id && c.kinds.includes("Wind rating") && c.kinds.includes("PLI")) && saf.wind?.mph === 38, "booked suppliers' certificates and the lowest wind limit");
     ok(saf.emp.find(p => p.key === "weather")?.show.label === `Lowest wind limit 38 mph (${stagingCo.name})`, "the weather plan reads the wind limit");
+    // 3.5: weather (the dev server never asks the Met Office: a saved forecast stands in)
+    await db.eventRecord.update({ where: { id: ev.id }, data: { weather: JSON.stringify({ fetchedAt: new Date().toISOString(), lat: 52, lng: -2, place: "Test Park", alerted: [], days: [{ date: "2027-06-11", code: 1, maxC: 22, windMph: 7, gustMph: 18, rainPct: 5 }, { date: "2027-06-12", code: 10, maxC: 19, windMph: 15, gustMph: 31, rainPct: 60 }, { date: "2027-06-13", code: 7, maxC: 17, windMph: 22, gustMph: 41, rainPct: 10 }] }) } });
+    let wj = await (await m2(`/api/event-records/${ev.id}/weather`)).json();
+    ok(wj.rows?.map(x => x.check.label).join() === "OK,Near limit,Over limit" && wj.rows[2].forecast === "Windy, 17°" && wj.wind?.mph === 38 && wj.over === 1 && wj.near === 1, "the weather table: Fri OK, Sat near limit, Sun over limit against the 38 mph wind rating");
+    await check("member", "a site postcode must be a UK postcode", m2(`/api/event-records/${ev.id}/weather`, { method: "PUT", body: JSON.stringify({ weatherPostcode: "not a postcode" }) }), 400);
+    wj = await (await m2(`/api/event-records/${ev.id}/weather`, { method: "PUT", body: JSON.stringify({ weatherPostcode: "sw1a1aa" }) })).json();
+    ok(wj.weatherPostcode === "SW1A 1AA" && wj.rows.length === 3, "a site postcode is kept, tidied");
+    await check("member", "refresh asks again (nothing sent from the dev server)", m2(`/api/event-records/${ev.id}/weather`, { method: "POST", body: "{}" }), 200);
+    await db.eventRecord.update({ where: { id: ev.id }, data: { weather: null, weatherPostcode: null } });
     r = await m2(`/api/event-records/${ev.id}/safety`, { method: "PUT", body: JSON.stringify({ emp: saf.emp.map(p => (p.key === "fire" ? { ...p, status: "draft" } : p)).concat([{ title: "Test drone plan", status: "to_write" }]), numbers: { capacity: 5000, medical: 6, security: 24, stewards: 40 } }) });
     saf = await r.json();
     ok(r.status === 200 && saf.emp.find(p => p.key === "fire")?.status === "draft" && saf.emp.some(p => p.title === "Test drone plan") && saf.numbers.security === 24 && saf.emp.find(p => p.key === "numbers")?.show.label === "Numbers set", "save the EMP's parts and the numbers");
@@ -795,6 +818,7 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await check("member", "Finance: not the issues", m4(`/api/event-records/${ev.id}/issues`), 403);
     await check("member", "Finance: not crew hours", m4(`/api/event-records/${ev.id}/hours`), 403);
     await check("freelancer", "crew: not everyone's hours", f2(`/api/event-records/${ev.id}/hours`), 403);
+    await check("freelancer", "crew: not the weather panel", f2(`/api/event-records/${ev.id}/weather`), 403);
     await check("admin", "an issue logged by mistake is removed", a(`/api/event-records/${ev.id}/issues/${rep1.id}`, { method: "DELETE" }), 200);
     if (!adminOnTeam) await db.productionTeam.deleteMany({ where: { productionId: rec.productionId, userId: admin.id } });
     await db.crewPlanPick.update({ where: { id: phonePick.id }, data: { status: "released" } });

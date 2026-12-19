@@ -116,6 +116,7 @@ export const NOTIFY_KINDS = [
   { key: "event_run_sheet_sent", label: "An event's run sheet is sent to your phone", area: "Events", audience: "staff" },
   { key: "event_issue_reported", label: "Crew report a live issue from their phone at an event you're on", area: "Events", audience: "staff", needs: { module: "events" } },
   { key: "event_hours_over", label: "Crew at an event you're on pass 12 h (or the 14 h maximum) in a day", area: "Events", audience: "staff", needs: { module: "events" } },
+  { key: "event_weather_over", label: "The forecast for an event you're on goes over a supplier's wind limit", area: "Events", audience: "staff", needs: { module: "events" } },
   { key: "event_break_due", label: "Your tea or meal break is due at an event (crew)", area: "Events", audience: "staff" },
 ] as const satisfies readonly KindDef[];
 

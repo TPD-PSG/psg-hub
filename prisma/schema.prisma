@@ -10301,6 +10301,9 @@ model EventRecord {
   lineup        String?
   cues          String?
   artwork       String?
+  // Stage 3.5: the Met Office forecast kept for the event's place (JSON) and a postcode for open sites with no venue
+  weather         String?
+  weatherPostcode String?
   eventsLeadId Int? // a User; no relation, so the User model stays as it is
   createdById  Int?
   createdAt    DateTime   @default(now())

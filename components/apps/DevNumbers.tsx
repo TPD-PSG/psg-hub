@@ -6,7 +6,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Pencil, Plus } from "lucide-react";
-import { NUMBER_FIELDS, monthShort, monthsAround, pounds, revenueMonthly, type AppRevenueView, type DevAppView, type NumberRowView, type NumbersView } from "@/lib/devAppsCore";
+import { CUSTOMER_WORDS, NUMBER_FIELDS, customerWords, monthShort, monthsAround, pounds, revenueMonthly, type AppRevenueView, type DevAppView, type NumberRowView, type NumbersView } from "@/lib/devAppsCore";
 import { Panel, SidePanel, Tile, btnGhost, btnGhostStyle, btnSolid, btnSolidStyle, inputCls, inputStyle, muted, bad } from "@/components/apps/AppsUi";
 
 const Field = ({ label, children }: { label: string; children: React.ReactNode }) => (
@@ -22,6 +22,7 @@ export function NumbersTab({ app, initial, costsMonthly, costsMissing, revenue, 
   const latest = v.rows[0] ?? null;
   const live = v.live && v.live.ok ? v.live : null;
   const rev = revenueMonthly(revenue);
+  const words = customerWords(app.key);
   const months = monthsAround(v.thisMonth, 11, 0).reverse();
   const shown = months.filter(m => m === v.thisMonth || v.rows.some(r => r.month === m));
   const maxWeeks = Math.max(4, ...v.weeks.months.map(m => m.planned + m.pencilled));
@@ -30,7 +31,7 @@ export function NumbersTab({ app, initial, costsMonthly, costsMissing, revenue, 
   return (
     <div className="space-y-4">
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
-        <Tile label="Paying customers" value={live ? live.paying : n(latest?.paying ?? null)} sub={live ? "live from the app" : latest?.paying != null ? monthShort(latest.month) : "not typed in yet"} />
+        <Tile label={live && app.key in CUSTOMER_WORDS ? words.paying : "Paying customers"} value={live ? live.paying : n(latest?.paying ?? null)} sub={live ? "live from the app" : latest?.paying != null ? monthShort(latest.month) : "not typed in yet"} />
         <Tile label="Revenue a month" value={rev == null ? "—" : pounds(rev)} sub={revenue.source === "feed" ? "from the app (Square)" : revenue.source === "sage" ? "from Sage" : "set on Launch and money"} />
         <Tile label="Costs a month" value={pounds(costsMonthly)} sub={costsMissing ? `${costsMissing} subscription${costsMissing === 1 ? "" : "s"} with no cost yet` : "from Software & subscriptions"} />
         <Tile label="Build weeks so far" value={v.weeks.toDate} sub={v.weeks.ahead ? `${v.weeks.ahead} more planned` : v.weeks.first ? "none planned ahead" : "none on the dev schedule yet"} />
@@ -40,7 +41,7 @@ export function NumbersTab({ app, initial, costsMonthly, costsMissing, revenue, 
         <Panel title="Live from the app" note={v.live.ok ? undefined : `Couldn't reach the app just now: ${v.live.reason}`}>
           {live && (
             <dl className="grid gap-x-6 gap-y-2 grid-cols-2 sm:grid-cols-4 m-0 text-sm">
-              {[["Paying", live.paying], ["On trial", live.trial], ["Customers", live.total], ["New this month", live.newThisMonth], ...live.counts.map(c => [c.label, c.value] as [string, number])].map(([k, val]) => (
+              {[[words.paying, live.paying], [words.trial, live.trial], [words.total, live.total], [words.newThisMonth, live.newThisMonth], ...live.counts.map(c => [c.label, c.value] as [string, number])].map(([k, val]) => (
                 <div key={String(k)}><dt style={muted}>{k}</dt><dd className="m-0 text-white font-bold text-lg">{Number(val).toLocaleString("en-GB")}</dd></div>
               ))}
             </dl>

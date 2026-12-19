@@ -5,7 +5,7 @@
 // Money is integer pence GBP throughout. Browser-safe and importable by the tests (relative imports only).
 
 // ── The contract (copied exactly from the shared contract, v1) ────────────────────────────────────────────
-export type AppKey = "x-over" | "stage-door" | "stagecycle" | "nightrun" | "stagestruck";
+export type AppKey = "x-over" | "stage-door" | "stagecycle" | "nightrun" | "stagestruck" | "ticketnest";
 export type MonthMoney = { billedPence: number; paidPence: number; owedPence: number; failedPence: number }; // totals INCLUDING VAT (totalPence)
 export type InboxItem = {
   id: string;                       // stable, unique within the app, e.g. "ticket-1042"
@@ -44,7 +44,7 @@ export type Overview = {
 /** `stage: "building"`: the app has no Hub feed yet. The Hub never calls it (no feed, health, look-up, actions or
  *  New account), shows it as "Being built" and leaves it out of totals and "connected" counts. Remove the flag
  *  (and set APPS_FEED_TOKEN_<env> / APPS_ADMIN_TOKEN_<env>) and it behaves like any other app. */
-export type AppDef = { key: AppKey; name: string; colour: string; base: string; host: string; env: string; stage?: "building" };
+export type AppDef = { key: AppKey; name: string; colour: string; base: string; host: string; env: string; stage?: "building"; feedPath?: string };
 export const APPS: AppDef[] = [
   { key: "x-over", name: "x-over", colour: "#E4572E", base: "https://www.x-over.app", host: "www.x-over.app", env: "XOVER" },
   { key: "stage-door", name: "Stage Door", colour: "#FFB020", base: "https://www.stage-door.app", host: "www.stage-door.app", env: "STAGE_DOOR" },
@@ -53,6 +53,13 @@ export const APPS: AppDef[] = [
   // Being built (step 1 of 13): its step 11, "PSG admin overview", adds the feed. Then remove `stage`.
   { key: "stagestruck", name: "Stagestruck", colour: "#1FA6A0", base: "https://www.stage-struck.app", host: "www.stage-struck.app", env: "STAGESTRUCK", stage: "building" },
 ];
+/** Apps whose numbers show only on their PSG Apps › Numbers tab (19 Dec 2026): not on the admin portal's Apps page,
+ *  its totals, look-ups or New account. Ticketnest is its own company, so its feed sits at its own address. */
+export const NUMBERS_ONLY_APPS: AppDef[] = [
+  { key: "ticketnest", name: "Ticketnest", colour: "#D7263D", base: "https://app.ticketnest.uk", host: "app.ticketnest.uk", env: "TICKETNEST", feedPath: "/api/integrations/hub/overview" },
+];
+/** The feed for an app in PSG Apps (by its feed key), from either list. */
+export const feedDefFor = (key: string | null): AppDef | null => [...APPS, ...NUMBERS_ONLY_APPS].find(a => a.key === key) ?? null;
 /** True while an app has no Hub feed yet: never fetch it. */
 export const isBuilding = (app: Pick<AppDef, "stage">): boolean => app.stage === "building";
 /** The apps the Hub actually talks to. */

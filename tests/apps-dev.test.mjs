@@ -26,6 +26,14 @@ export default async () => {
   ok(["ticketnest", "x-over", "stagecycle", "nightrun"].every(k => by(k).iconUrl === `/app-icons/${k}.png`) && by("psg-hub").iconUrl === "/psg-logo.png" && S.filter(a => a.iconUrl?.startsWith("/app-icons/")).length === 16, "16 app icons (Ticketnest, x-over, Stagecycle and Nightrun added 19 Dec); PSG Hub the PSG logo");
   const fs = await import("node:fs");
   ok(S.filter(a => a.iconUrl).every(a => fs.existsSync("public" + a.iconUrl)), "every app icon file is there");
+  {
+    const F = await import("../lib/appsFeedCore.ts");
+    const tn = F.feedDefFor("ticketnest");
+    ok(by("ticketnest").feedKey === "ticketnest" && tn?.host === "app.ticketnest.uk" && tn.feedPath === "/api/integrations/hub/overview", "Ticketnest's numbers come from its own feed at its own address (19 Dec)");
+    ok(!F.APPS.some(a => a.key === "ticketnest") && !F.LIVE_APPS.some(a => a.key === "ticketnest"), "Ticketnest stays off the admin portal's Apps page, look-ups and New account");
+    ok(F.feedPlan(tn, {}, tn.feedPath).noToken === true, "no key in Railway: the Hub doesn't call Ticketnest");
+    ok(C.customerWords("ticketnest").paying === "Organisers approved" && C.customerWords("x-over").paying === "Paying", "Ticketnest's numbers say organisers, not paying customers");
+  }
   ok(C.initialsFor("Ticketnest", "TN") === "TN" && C.initialsFor("Friend of the House") === "FH" && C.initialsFor("Nightrun") === "NI" && C.initialsFor("x-over", "x") === "x", "initials");
   ok(by("ticketnest").company.startsWith("Ticketnest Ltd") && by("psg-hub").repo === "TPD-PSG/psg-hub", "company and repo come through");
 

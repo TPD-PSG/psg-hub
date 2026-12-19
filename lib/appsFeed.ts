@@ -13,7 +13,7 @@ const CACHE_MS = 60_000;
 const cache = new Map<string, { at: number; result: AppResult }>();
 
 async function askApp(app: AppDef): Promise<AppResult> {
-  const plan = feedPlan(app, process.env, FEED_PATH);
+  const plan = feedPlan(app, process.env, app.feedPath ?? FEED_PATH);
   if ("building" in plan) return buildingResult(app); // no feed yet: never asked
   const head = { key: app.key, name: app.name, colour: app.colour, fetchedAt: new Date().toISOString() };
   if ("noToken" in plan) return { ...head, ok: false, reason: failReason({ noToken: true }) };

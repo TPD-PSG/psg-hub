@@ -1,5 +1,13 @@
 [
  {
+  "key": "apps-ticketnest-numbers",
+  "shippedAt": "2026-12-20T00:50:00.000Z",
+  "area": "hub",
+  "link": "/apps",
+  "title": "Ticketnest: live numbers",
+  "summary": "Ticketnest's Numbers tab in PSG Apps now shows its numbers live from Ticketnest: interest sign-ups, organisers, shows on sale, tickets sold this month and booking fees by month."
+ },
+ {
   "key": "events-safety",
   "shippedAt": "2026-12-20T01:30:00Z",
   "area": "productions",

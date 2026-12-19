@@ -65,7 +65,7 @@ export type DevAppSeed = Omit<Partial<DevAppView>, "domains" | "initials" | "whi
 const PSG = "Production Solutions Group";
 export const DEV_APPS_SEED: DevAppSeed[] = [
   // Shows and audiences
-  { key: "ticketnest", name: "Ticketnest", group: "shows", stage: "launching", tagline: "Ticketing (was Doors)", target: "Jan 2027", iconUrl: "/app-icons/ticketnest.png", initials: "TN", colour: "#E8A33D",
+  { key: "ticketnest", name: "Ticketnest", group: "shows", stage: "launching", tagline: "Ticketing (was Doors)", target: "Jan 2027", iconUrl: "/app-icons/ticketnest.png", initials: "TN", colour: "#E8A33D", feedKey: "ticketnest",
     whatItDoes: "Ticketing for small shows: seating, pricing, door scanning and payouts", whoUses: "Organisers and audiences", money: "Booking fee per ticket", company: "Ticketnest Ltd (to be registered)", domains: ["ticketnest.uk"], pinned: true },
   { key: "stagestruck", name: "Stagestruck", group: "shows", stage: "launching", tagline: "Youth and amateur companies", target: "Jan 2027", iconUrl: "/app-icons/stagestruck.png", colour: "#1FA6A0",
     whatItDoes: "Runs youth and amateur theatre companies: rehearsals, cast, parents and fees", whoUses: "Companies and parents", money: "Subscription plus fees on payments", company: PSG,
@@ -786,6 +786,11 @@ export const rechargeNet = (weeks: number, rate: number | null) => (rate == null
 export type LiveNumbers = { ok: true; paying: number; trial: number; total: number; newThisMonth: number; counts: { label: string; value: number }[]; onSite: number | null } | { ok: false; reason: string };
 /** The feed count that's people on site right now (Stage Door), shown in its own section rather than with the other counts. */
 export const ON_SITE_KEY = "signedIn";
+/** What an app's live customer numbers mean, where it isn't paying customers and trials (Ticketnest: organisers). */
+export const CUSTOMER_WORDS: Record<string, { paying: string; trial: string; total: string; newThisMonth: string }> = {
+  ticketnest: { paying: "Organisers approved", trial: "Waiting for checks", total: "Organiser accounts", newThisMonth: "New organisers this month" },
+};
+export const customerWords = (key: string) => CUSTOMER_WORDS[key] ?? { paying: "Paying", trial: "On trial", total: "Customers", newThisMonth: "New this month" };
 export type NumbersView = { thisMonth: string; rows: NumberRowView[]; live: LiveNumbers | null; weeks: WeeksView; recharge: RechargeView[] };
 
 /** "2026-12" → "Dec 2026". */

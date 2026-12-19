@@ -714,8 +714,8 @@ export async function deleteDomain(appId: number, name: string, by: DevActor): P
  *  monthly figure typed in from Sage. Amounts in pounds. */
 export async function revenueFor(app: DevAppView): Promise<AppRevenueView> {
   if (app.feedKey) {
-    const { APPS, isBuilding } = await import("@/lib/appsFeedCore");
-    const def = APPS.find(a => a.key === app.feedKey);
+    const { feedDefFor, isBuilding } = await import("@/lib/appsFeedCore");
+    const def = feedDefFor(app.feedKey);
     if (def && !isBuilding(def)) {
       const { appResult } = await import("@/lib/appsFeed");
       const r = await appResult(def);
@@ -742,8 +742,8 @@ export async function numbersFor(app: DevAppView, opts: { live?: boolean } = {})
   ]);
   let live: import("@/lib/devAppsCore").LiveNumbers | null = null;
   if (opts.live !== false && app.feedKey) {
-    const { APPS, isBuilding } = await import("@/lib/appsFeedCore");
-    const def = APPS.find(a => a.key === app.feedKey);
+    const { feedDefFor, isBuilding } = await import("@/lib/appsFeedCore");
+    const def = feedDefFor(app.feedKey);
     if (def && !isBuilding(def)) {
       const { appResult } = await import("@/lib/appsFeed");
       const r = await appResult(def);

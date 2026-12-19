@@ -72,10 +72,10 @@ export default () => run("teams", async ({ db, users, login, anon, results }) =>
     ok(/Microsoft Teams/.test((await (await a("/admin/settings", { headers: { accept: "text/html" } })).text()).replace(/<!-- -->/g, "")), "Hub Settings has the Microsoft Teams section");
 
     // ── Each person's Teams tick ─────────────────────────────────────────────
-    const TEAMS_ON = ["ticket_new", "idea_new", "app_down"]; // on by default (8 Dec 2026; app_down 16 Dec: Toby asked for Teams messages when an app goes down)
+    const TEAMS_ON = ["ticket_new", "idea_new", "app_down", "event_proposal_opened", "event_proposal_accepted"]; // on by default (8 Dec 2026; app_down 16 Dec: Toby asked for Teams messages when an app goes down; Events proposals 19 Dec: the plan asks for a Teams alert when a client opens one)
     const S = "/api/notifications/settings";
     let s = await json(await mm(S));
-    ok(s.teams === false && s.teamsLinked === false && s.kinds.every(k => k.teams === TEAMS_ON.includes(k.key)), "everyone starts with Teams off (bar the help desk, roadmap and app-down alerts), and not connected");
+    ok(s.teams === false && s.teamsLinked === false && s.kinds.every(k => k.teams === TEAMS_ON.includes(k.key)), "everyone starts with Teams off (bar the help desk, roadmap, app-down and events proposal alerts), and not connected");
     s = await json(await mm(S, { method: "PUT", body: JSON.stringify({ kind: "task_assigned", hub: true, email: false, whatsapp: false, teams: true }) }));
     ok(s.kinds.find(k => k.key === "task_assigned").teams === true, "they tick Teams for a notification");
     s = await json(await mm(S, { method: "PUT", body: JSON.stringify({ kind: "task_assigned", hub: true, email: true, whatsapp: false }) }));
@@ -84,7 +84,7 @@ export default () => run("teams", async ({ db, users, login, anon, results }) =>
     const html = (await (await mm("/notifications?tab=settings", { headers: { accept: "text/html" } })).text()).replace(/<!-- -->/g, "");
     ok(html.includes("Microsoft Teams") && html.includes(">Teams<"), "My notifications → Settings has the Teams column and box");
     d = await json(await a("/api/admin/notification-defaults"));
-    ok(d.kinds.every(k => k.teams === TEAMS_ON.includes(k.key)), "the Hub's defaults have Teams too, off to start bar the help desk, roadmap and app-down alerts");
+    ok(d.kinds.every(k => k.teams === TEAMS_ON.includes(k.key)), "the Hub's defaults have Teams too, off to start bar the help desk, roadmap, app-down and events proposal alerts");
   } catch (e) {
     ok(false, `threw: ${e instanceof Error ? e.stack : e}`);
   } finally {

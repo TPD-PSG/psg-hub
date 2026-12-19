@@ -6549,6 +6549,7 @@ model MarketingContact {
   createdAt       DateTime                  @default(now())
   updatedAt       DateTime                  @updatedAt
   sends           MarketingNewsletterSend[]
+  appsSends       MarketingAppsIssueSend[]
 
   @@index([unsubscribedAt])
 }
@@ -6585,6 +6586,42 @@ model MarketingNewsletterSend {
   error        String?
 
   @@unique([newsletterId, contactId])
+}
+
+/// PSG mailing list stage 6 (19 Dec 2026): the monthly Apps newsletter. The Hub drafts it on the 1st from each app's
+/// releases that month, or a "Coming soon" line from its roadmap's Now and Next cards. Toby edits it and approves it,
+/// and it goes as soon as he does. Each person gets the intro and only the parts for the apps they've ticked.
+model MarketingAppsIssue {
+  id           Int                      @id @default(autoincrement())
+  month        String                   @unique // YYYY-MM it covers
+  subject      String
+  intro        String
+  parts        String                   @default("[]") // JSON [{ brandId, title, body, from: releases | roadmap | typed }]
+  status       String                   @default("draft") // draft | approved | sending | sent | cancelled
+  approvedById Int?
+  approvedAt   DateTime?
+  sentAt       DateTime?
+  recipients   Int                      @default(0)
+  sentCount    Int                      @default(0)
+  failedCount  Int                      @default(0)
+  lastError    String?
+  createdAt    DateTime                 @default(now())
+  updatedAt    DateTime                 @updatedAt
+  sends        MarketingAppsIssueSend[]
+
+  @@index([status])
+}
+
+model MarketingAppsIssueSend {
+  id        Int                @id @default(autoincrement())
+  issueId   Int
+  issue     MarketingAppsIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  contactId Int
+  contact   MarketingContact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  sentAt    DateTime?
+  error     String?
+
+  @@unique([issueId, contactId])
 }
 
 /// Marketing stage 3b: a Google review of a brand, and the business's reply. A reply goes on Google

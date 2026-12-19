@@ -1,7 +1,7 @@
 import { run } from "./lib.mjs";
 import { eventsRoleOf, visibleGroups, sectionOn, hiddenProdSections, eventNumber, datesLine, shortDates, eventDays, cleanTeamRoles, teamRowStatus, splitEventFee, weeklyFeePayments, checklistDue, checklistStatus, checklistOwner, cleanTemplateItems, roleSees, cleanRules, certSummary, bookingStatus, cleanPower, cleanPasses, passTotal, supplierSchedule, planHeadcount, empTemplate, cleanEmp, empLabel, cleanNumbers, licenceWhen, readLicence, cleanCancellation, cancellationRows, feeSummary, cleanInsurance, insuranceRows, isEventsEnquiry, cleanEnquiry, enquiryStatus, holdEnds } from "../lib/eventsCore.ts";
 import { BASE } from "./lib.mjs";
-import { cleanTime, cleanRows, cleanChannels, cleanSiteContacts, nowAndNext, typeParts, cleanLineup, cleanCues, cleanArtwork, actRows, typeChase, cleanIssue, issueWhen, issueCounts } from "../lib/eventOnDayCore.ts";
+import { cleanTime, cleanRows, cleanChannels, cleanSiteContacts, nowAndNext, typeParts, cleanLineup, cleanCues, cleanArtwork, actRows, typeChase, cleanIssue, issueWhen, issueCounts, breakDue, hoursCheck, workedMinutes, weekOf, hm } from "../lib/eventOnDayCore.ts";
 import { cleanSections, starterSections, sectionChip, proposalGaps, sectionHasContent, cleanBeat, trackingSummary, timeSpent, acceptPayments } from "../lib/eventProposalCore.ts";
 
 // Events (build plan, 18 Dec 2026). Stage 1.1: who gets Events and which events, New event, the list, an
@@ -100,6 +100,13 @@ export default () => run("events", async ({ db, users, login, check, results }) 
   ok("error" in cleanIssue({ text: "  " }) && cleanIssue({ text: "Bin full", place: "" }).place === null, "an issue needs saying what it is");
   ok(issueWhen("2027-06-12T11:20:00Z", nowD).toISOString() === "2027-06-12T11:20:00.000Z" && issueWhen("2027-06-10T11:20:00Z", nowD) === nowD && issueWhen("2027-06-12T14:00:00Z", nowD) === nowD && issueWhen("soon", nowD) === nowD, "a report sent later keeps the time it was made (within a day, never ahead)");
   ok(JSON.stringify(issueCounts([{ status: "open" }, { status: "action" }, { status: "done" }, { status: "open" }])) === '{"open":2,"action":1,"done":1}', "issue counts");
+  // Stage 3.4: crew hours
+  const H = 3600e3, t0 = Date.parse("2027-06-12T07:00:00Z");
+  ok(workedMinutes(t0, t0 + 2.5 * H, 0) === 150 && workedMinutes(t0, null, t0 + H) === 60, "minutes from sign-in to sign-out (or now)");
+  ok(breakDue(t0, [], t0 + 2.9 * H) === null && breakDue(t0, [], t0 + 3 * H)?.kind === "tea" && breakDue(t0, [{ kind: "tea", at: t0 + 3.1 * H }], t0 + 4 * H) === null, "a tea break is due at 3 h, until they've had a break");
+  ok(breakDue(t0, [{ kind: "tea", at: t0 + 3 * H }], t0 + 5 * H)?.kind === "meal" && breakDue(t0, [{ kind: "meal", at: t0 + 5 * H }], t0 + 9.9 * H) === null && JSON.stringify(breakDue(t0, [{ kind: "meal", at: t0 + 5 * H }], t0 + 10 * H)) === '{"kind":"meal","n":2}', "a 1 h meal break every 5 h, counted from the last meal");
+  ok(hoursCheck(13 * 60, null).label === "Over 12 h · max 14" && hoursCheck(14 * 60, { kind: "meal" }).tone === "bad" && hoursCheck(600, { kind: "meal" }).label === "Meal break due" && hoursCheck(200, null).label === "OK", "the check shows the worst: over 14, over 12, meal, tea, OK");
+  ok(JSON.stringify(weekOf("2027-06-12")) === '{"from":"2027-06-07","to":"2027-06-13"}' && hm(780) === "13 h" && hm(605) === "10 h 05", "this week runs Monday to Sunday; hours read 13 h, 10 h 05");
   ok("error" in cleanSections([{ kind: "nope" }]) && "error" in cleanSections("x") && cleanSections([{ kind: "prices", options: [{ name: "Good", price: "-5", items: ["a", ""] }] }]).sections[0].options[0].price === null && cleanSections([{ kind: "prices", options: [{ name: "Good", price: "-5", items: ["a", ""] }] }]).sections[0].options[0].items.length === 1, "sections are checked: real kinds only, no negative prices, empty lines dropped");
   ok(proposalGaps(st0).includes("Price every option") && proposalGaps(st0).includes("Write the concept") && proposalGaps(st0.map(x => ({ ...x, status: "done", body: x.kind === "concept" ? "A warm evening" : x.body, options: x.options.map(o => ({ ...o, price: 1000 })) }))).length === 0, "Before it goes lists what's missing, and nothing once it's ready");
   ok(bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 0 }).label === "To book" && bookingStatus({ status: "to_book", purchaseOrderId: null, quotes: 1 }).label === "Quote in" && bookingStatus({ status: "to_book", purchaseOrderId: 5, quotes: 2 }).label === "Booked" && bookingStatus({ status: "cancelled", purchaseOrderId: 5, quotes: 0 }).label === "Cancelled", "bookings read like the mock-up: to book, quote in, booked");
@@ -682,6 +689,18 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     od = await (await m2(`/api/event-records/${ev.id}/onday/sheets`, { method: "PUT", body: JSON.stringify({ day: "2027-06-12", rows: [...satSent.rows, { time: "15:00", what: "Trader restock window", where: "Service road" }] }) })).json();
     ok(od.sheets.find(x => x.day === "2027-06-12")?.changedSinceSent === true, "a change after sending shows as Changed since sent");
     await check("member", "staff can't open the crew phone view", m2(`/api/crew-app/events/${ev.id}`), 403);
+    // 3.4: crew hours
+    const clock = await db.crewClock.create({ data: { pickId: phonePick.id, date: "2027-06-12", inAt: new Date(Date.now() - 13 * 3600e3), inTime: "07:00" } });
+    let hrs = await (await m2(`/api/event-records/${ev.id}/hours?day=2027-06-12`)).json();
+    let hr = hrs.rows?.find(x => x.clockId === clock.id);
+    ok(hr && hr.onShift && hr.todayLabel.startsWith("13 h") && hr.check.label === "Over 12 h · max 14" && hrs.rows.some(x => x.clockId === null && x.check.label === "No sign-in") && hrs.alerts >= 1, "crew hours: signed in 13 h shows Over 12 h; booked without signing in shows too");
+    hrs = await (await m2(`/api/event-records/${ev.id}/hours`, { method: "POST", body: JSON.stringify({ clockId: clock.id, kind: "meal" }) })).json();
+    hr = hrs.rows.find(x => x.clockId === clock.id);
+    ok(hr.breaks.length === 1 && hr.breaks[0].kind === "meal", "a meal break is marked taken");
+    await check("member", "a break is tea or meal", m2(`/api/event-records/${ev.id}/hours`, { method: "POST", body: JSON.stringify({ clockId: clock.id, kind: "nap" }) }), 400);
+    await check("member", "only sign-ins on this event", m2(`/api/event-records/${ev.id}/hours`, { method: "POST", body: JSON.stringify({ clockId: 99999999, kind: "tea" }) }), 404);
+    await check("member", "a break is taken off", m2(`/api/event-records/${ev.id}/hours?break=${hr.breaks[0].id}`, { method: "DELETE" }), 200);
+    await db.crewClock.delete({ where: { id: clock.id } });
 
 
     await setPerms(member, { modules: ["productions", "events"], allProductions: false, eventsRole: "pm" });
@@ -774,6 +793,8 @@ export default () => run("events", async ({ db, users, login, check, results }) 
     await check("freelancer", "crew can't log one in the Hub", f2(`/api/event-records/${ev.id}/issues`, { method: "POST", body: JSON.stringify({ text: "x" }) }), 403);
     await check("freelancer", "crew can't change one", f2(`/api/event-records/${ev.id}/issues/${rep1.id}`, { method: "PUT", body: JSON.stringify({ status: "done" }) }), 403);
     await check("member", "Finance: not the issues", m4(`/api/event-records/${ev.id}/issues`), 403);
+    await check("member", "Finance: not crew hours", m4(`/api/event-records/${ev.id}/hours`), 403);
+    await check("freelancer", "crew: not everyone's hours", f2(`/api/event-records/${ev.id}/hours`), 403);
     await check("admin", "an issue logged by mistake is removed", a(`/api/event-records/${ev.id}/issues/${rep1.id}`, { method: "DELETE" }), 200);
     if (!adminOnTeam) await db.productionTeam.deleteMany({ where: { productionId: rec.productionId, userId: admin.id } });
     await db.crewPlanPick.update({ where: { id: phonePick.id }, data: { status: "released" } });

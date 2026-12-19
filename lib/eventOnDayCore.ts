@@ -201,3 +201,40 @@ export function issueWhen(reportedAt: unknown, now = new Date()): Date {
 export function issueCounts(list: { status: string }[]) {
   return { open: list.filter(i => i.status === "open").length, action: list.filter(i => i.status === "action").length, done: list.filter(i => i.status === "done").length };
 }
+
+// ---- Stage 3.4: crew hours from phone sign-in (mock-up "Crew hours": today, this week, check).
+// "Alerts: over 12 h a day (14 h max), 1 h meal break every 5 h, 20 min tea break once a session hits 3 h."
+export const HOURS_RULES = { warn: 12 * 60, max: 14 * 60, teaAt: 180, teaMins: 20, mealEvery: 300, mealMins: 60 } as const;
+export type Brk = { kind: "tea" | "meal"; at: number };
+
+/** Minutes worked on one clock-in, from in to out (or to now while still signed in). */
+export const workedMinutes = (inAt: number, outAt: number | null, now: number) => Math.max(0, Math.floor(((outAt ?? now) - inAt) / 60000));
+
+/** While signed in: the break that's due, if any. A meal every 5 h since signing in or since the last meal break;
+ * a tea break once the session hits 3 h, unless they've already had a break. `n` counts meals, for the alert key. */
+export function breakDue(inAt: number, breaks: Brk[], now: number): { kind: "tea" | "meal"; n: number } | null {
+  const meals = breaks.filter(b => b.kind === "meal" && b.at >= inAt).sort((a, b) => a.at - b.at);
+  const lastMeal = meals.length ? meals[meals.length - 1].at : inAt;
+  if (now - lastMeal >= HOURS_RULES.mealEvery * 60000) return { kind: "meal", n: meals.length + 1 };
+  if (now - inAt >= HOURS_RULES.teaAt * 60000 && !breaks.some(b => b.at >= inAt)) return { kind: "tea", n: 1 };
+  return null;
+}
+
+/** The Check column: worst first. */
+export function hoursCheck(today: number, due: { kind: "tea" | "meal" } | null): { label: string; tone: "good" | "warn" | "bad" } {
+  if (today >= HOURS_RULES.max) return { label: "Over 14 h max", tone: "bad" };
+  if (today >= HOURS_RULES.warn) return { label: "Over 12 h · max 14", tone: "warn" };
+  if (due?.kind === "meal") return { label: "Meal break due", tone: "warn" };
+  if (due?.kind === "tea") return { label: "Tea break due", tone: "warn" };
+  return { label: "OK", tone: "good" };
+}
+
+export const hm = (mins: number) => (mins % 60 ? `${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, "0")}` : `${mins / 60} h`);
+
+/** Monday to Sunday around a day, as YYYY-MM-DD. */
+export function weekOf(day: string): { from: string; to: string } {
+  const d = new Date(`${day}T12:00:00Z`);
+  const back = (d.getUTCDay() + 6) % 7;
+  const mon = new Date(d.getTime() - back * 864e5);
+  return { from: mon.toISOString().slice(0, 10), to: new Date(mon.getTime() + 6 * 864e5).toISOString().slice(0, 10) };
+}

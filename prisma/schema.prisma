@@ -10402,6 +10402,28 @@ model EventIssuePhoto {
   createdAt DateTime   @default(now())
 }
 
+// Events stage 3.4 (19 Dec 2026): crew hours from phone sign-in (CrewClock). Breaks the site team mark as taken,
+// and the alerts already sent for a day's clock-in (tea, meal1, meal2…, over12, over14), so each goes once.
+model EventCrewBreak {
+  id        Int      @id @default(autoincrement())
+  clockId   Int // CrewClock; no relation, so the crew models stay as they are
+  kind      String // tea | meal
+  at        DateTime @default(now())
+  byId      Int?
+  createdAt DateTime @default(now())
+
+  @@index([clockId])
+}
+
+model EventHoursAlert {
+  id      Int      @id @default(autoincrement())
+  clockId Int
+  kind    String
+  sentAt  DateTime @default(now())
+
+  @@unique([clockId, kind])
+}
+
 model EventRunSheet {
   id            Int         @id @default(autoincrement())
   eventRecordId Int

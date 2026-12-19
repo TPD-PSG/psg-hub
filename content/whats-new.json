@@ -1,5 +1,14 @@
 [
   {
+    "key": "events-crew-hours",
+    "shippedAt": "2026-12-19",
+    "area": "productions",
+    "access": "module:events",
+    "link": "/events",
+    "title": "Events: crew hours from phone sign-in, with break and long-day alerts",
+    "summary": "Run sheets and on the day now has Crew hours for each day: everyone booked on the event, their hours today and this week (from signing in on their phone), and a check worst first: over 12 h (14 h is the maximum), meal break due (1 h every 5 h) or tea break due (20 min once they hit 3 h). Mark a tea or meal break taken with + Tea and + Meal. Crew get a phone notification when a break is due, and the events team are told when someone passes 12 h or 14 h."
+  },
+  {
     "key": "psg-apps-newsletter",
     "shippedAt": "2026-12-19",
     "area": "business",

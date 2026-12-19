@@ -54,6 +54,13 @@ export async function register() {
     setTimeout(wise, 160e3);
     setInterval(wise, 3600e3);
   }
+  // Events stage 3.4 (19 Dec 2026): every 15 minutes, tell crew at an event when a tea or meal break is due, and the
+  // events team when someone passes 12 h or 14 h (once each)
+  const eventHours = () => import("./lib/eventHours").then(m => m.runEventHoursAlerts())
+    .then(n => { if (n) console.log(`[event hours] ${n} alert${n === 1 ? "" : "s"}`); })
+    .catch(e => console.error("[event hours]", e instanceof Error ? e.message : e));
+  setTimeout(eventHours, 165e3);
+  setInterval(eventHours, 900e3);
   // Apps development stage 4 (15 Dec 2026): once an hour, post Hub notices whose start date has come to Teams (once each)
   const hubNotices = () => import("./lib/devApps").then(m => m.postDueNotices())
     .then(n => { if (n) console.log(`[hub notices] posted ${n} to Teams`); })
